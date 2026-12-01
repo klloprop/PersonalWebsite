@@ -402,7 +402,7 @@
       output.append(heading(abilityGroups[kind], list));
     }
     applyPlayFilter();
-    refreshKeyText(output);
+    refreshSheetText(output);
   }
 
   function renderExtraChoices() {
@@ -602,16 +602,19 @@
     return data ? rules.unlockedFeatures(data.features, { ...current, companionSize }) : [];
   }
 
-  const keyText = new WeakMap();
-  function refreshKeyText(root = editor) {
-    if (!sheetTotals || !character().className) return;
+  const sheetText = new WeakMap();
+  function refreshSheetText(root = editor) {
+    const { className, level } = character();
+    if (!sheetTotals || !className) return;
+    const values = { key: sheetTotals.key, level, maxHP: Math.max(0, sheetTotals.metrics["Max HP"].total) };
     for (const description of root.querySelectorAll(".feature-description, .spell-description")) {
       const walker = document.createTreeWalker(description, NodeFilter.SHOW_TEXT);
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-        const formula = keyText.get(text) ?? text.data;
-        if (!/\bKEY\b/.test(formula)) continue;
-        keyText.set(text, formula);
-        text.data = sheetRules.resolveKey(formula, sheetTotals.key, Number(levelSelect.value));
+        const formula = sheetText.get(text) ?? text.data;
+        const resolved = sheetRules.resolveSheetText(formula, values);
+        if (resolved === text.data) continue;
+        sheetText.set(text, formula);
+        text.data = resolved;
       }
     }
   }
@@ -921,7 +924,7 @@
     }
     renderSheetChoices(current, ancestry, features);
     renderSheetEquipment(current, features, ancestry, refreshOnly);
-    if (refreshOnly) refreshKeyText();
+    if (refreshOnly) refreshSheetText();
   }
 
   function renderSheetChoices(current, ancestry, features) {
@@ -1528,7 +1531,7 @@
     renderSheet(current, features);
     if (data) renderClassFeatures(current, features, data);
     renderPlayMode();
-    refreshKeyText();
+    refreshSheetText();
   }
 
   function renderClassFeatures(current, features, data, draft, include = () => true) {
@@ -1648,7 +1651,7 @@
         }
         unlockedSection.hidden = !unlocked.childElementCount;
         applyPlayFilter();
-        refreshKeyText();
+        refreshSheetText();
       }
       function rerenderPick(key) {
         if (draft) {

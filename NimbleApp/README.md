@@ -134,7 +134,9 @@ size, replace the PNGs with higher-resolution originals using the same names,
 proportions, and transparent padding.
 Rebuild the offline bundle after settling on your CSS changes.
 The **KEY** badges mark class key stats. Abilities and spells use the highest
-current total among those stats. Hover over or focus a class resource for
+current total among those stats. Sheet rules show `LVL` as the character's
+level and display the character's max HP in parentheses where referenced.
+Hover over or focus a class resource for
 its full rules.
 
 Use **Level up** to preview new class features, take the flat HP increase or

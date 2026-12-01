@@ -78,6 +78,16 @@ test("KEY resolves fixed arithmetic but preserves dice and key stat choice wordi
   assert.equal(sheetRules.resolveKey("LVL + KEY damage or KEY + LVL healing.", 3, 5), "8 damage or 8 healing.");
 });
 
+test("sheet rules show numeric levels and annotate only the character's max HP", () => {
+  const values = { key: 3, level: 5, maxHP: 13 };
+  assert.equal(sheetRules.resolveSheetText("1d6 + LVL damage, or heal KEY + LVL HP.", values),
+    "1d6 + 5 damage, or heal 8 HP.");
+  assert.equal(sheetRules.resolveSheetText("While living, add your max HP to a melee attack.", values),
+    "While living, add your max HP (13) to a melee attack.");
+  assert.equal(sheetRules.resolveSheetText("+ max HP; half your maximum HP; their max HP; +5 max HP.", values),
+    "+ max HP (13); half your maximum HP (13); their max HP; +5 max HP.");
+});
+
 test("Construct increases the Hit Die without replacing recorded HP gains", () => {
   const mage = { className: "Mage", level: 2 };
   const normal = sheetRules.derived(mage, {}, [], {});

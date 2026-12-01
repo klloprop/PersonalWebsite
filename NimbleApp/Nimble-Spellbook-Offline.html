@@ -1816,6 +1816,12 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       });
   }
 
+  function resolveSheetText(text, { key, level, maxHP }) {
+    return resolveKey(text, key, level)
+      .replace(/\bLVL\b/g, String(level))
+      .replace(/(\byour\s+|\+\s*)max(?:imum)?\s+HP\b/gi, (term) => `${term} (${maxHP})`);
+  }
+
   function saveMode(character, sheet, stat) {
     const [advantage, disadvantage] = classes[character.className][3].split(" ");
     return sheet[`save:${stat}`] ?? (stat === advantage ? "Advantage"
@@ -2049,7 +2055,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, derived, keyStats, resolveKey, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -2954,7 +2960,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       output.append(heading(abilityGroups[kind], list));
     }
     applyPlayFilter();
-    refreshKeyText(output);
+    refreshSheetText(output);
   }
 
   function renderExtraChoices() {
@@ -3154,16 +3160,19 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     return data ? rules.unlockedFeatures(data.features, { ...current, companionSize }) : [];
   }
 
-  const keyText = new WeakMap();
-  function refreshKeyText(root = editor) {
-    if (!sheetTotals || !character().className) return;
+  const sheetText = new WeakMap();
+  function refreshSheetText(root = editor) {
+    const { className, level } = character();
+    if (!sheetTotals || !className) return;
+    const values = { key: sheetTotals.key, level, maxHP: Math.max(0, sheetTotals.metrics["Max HP"].total) };
     for (const description of root.querySelectorAll(".feature-description, .spell-description")) {
       const walker = document.createTreeWalker(description, NodeFilter.SHOW_TEXT);
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-        const formula = keyText.get(text) ?? text.data;
-        if (!/\bKEY\b/.test(formula)) continue;
-        keyText.set(text, formula);
-        text.data = sheetRules.resolveKey(formula, sheetTotals.key, Number(levelSelect.value));
+        const formula = sheetText.get(text) ?? text.data;
+        const resolved = sheetRules.resolveSheetText(formula, values);
+        if (resolved === text.data) continue;
+        sheetText.set(text, formula);
+        text.data = resolved;
       }
     }
   }
@@ -3473,7 +3482,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     }
     renderSheetChoices(current, ancestry, features);
     renderSheetEquipment(current, features, ancestry, refreshOnly);
-    if (refreshOnly) refreshKeyText();
+    if (refreshOnly) refreshSheetText();
   }
 
   function renderSheetChoices(current, ancestry, features) {
@@ -4080,7 +4089,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     renderSheet(current, features);
     if (data) renderClassFeatures(current, features, data);
     renderPlayMode();
-    refreshKeyText();
+    refreshSheetText();
   }
 
   function renderClassFeatures(current, features, data, draft, include = () => true) {
@@ -4200,7 +4209,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         }
         unlockedSection.hidden = !unlocked.childElementCount;
         applyPlayFilter();
-        refreshKeyText();
+        refreshSheetText();
       }
       function rerenderPick(key) {
         if (draft) {
