@@ -94,7 +94,20 @@
 
   const languageOptions = ["Celestial", "Deep Speak", "Draconic", "Dwarvish", "Elvish", "Goblin", "Infernal", "Primordial", "Thieves’ Cant"];
   const languageSlots = (intelligence) => Math.min(languageOptions.length, Math.max(0, intelligence));
-  function knownLanguages(manual, ancestry, intelligence, sheet = {}, features = []) {
+  function activeBackgrounds({ background, secondBackground } = {}) {
+    return [background, background === "Made a BAD Choice" && secondBackground !== background ? secondBackground : ""].filter(Boolean);
+  }
+
+  function backgroundRest(character, { inWild = false, nearWater = false } = {}) {
+    const backgrounds = activeBackgrounds(character);
+    const homeAtSea = nearWater && backgrounds.includes("Home at Sea");
+    return {
+      extraPerDie: inWild && backgrounds.includes("Wild One"),
+      recoveryMultiplier: homeAtSea ? 2 : 1
+    };
+  }
+
+  function knownLanguages(manual, ancestry, intelligence, sheet = {}, features = [], character = {}) {
     const ancestryLanguages = {
       Dwarf: "Dwarvish", Elf: "Elvish", Gnome: "Dwarvish", Dragonborn: "Draconic", Goblin: "Goblin",
       Orc: "Goblin", Kobold: "Draconic", Fiendkin: "Infernal", Celestial: "Celestial",
@@ -105,7 +118,8 @@
     const choices = Array.from({ length: languageSlots(intelligence) }, (_, index) => sheet[`language:${index + 1}`])
       .filter((language) => languageOptions.includes(language));
     const thievesCant = features.some(({ name }) => /^thieves[’'] cant$/i.test(name)) ? "Thieves’ Cant" : "";
-    for (const language of [...(manual || "").split(/[,;\n]/), granted, thievesCant, ...choices]) {
+    const backgroundLanguage = activeBackgrounds(character).includes("Raised by Goblins") ? "Goblin" : "";
+    for (const language of [...(manual || "").split(/[,;\n]/), granted, thievesCant, backgroundLanguage, ...choices]) {
       const name = language?.trim();
       if (name && !languages.has(name.toLowerCase())) languages.set(name.toLowerCase(), name);
     }
@@ -199,6 +213,18 @@
     const { className, level, ancestry } = character;
     const origin = Object.hasOwn(ancestryBonuses, ancestry) ? ancestryBonuses[ancestry] : {};
     const ancestryPart = (bonus) => bonus ? [[origin.trait, bonus]] : [];
+    const backgrounds = activeBackgrounds(character);
+    const backgroundBonuses = {
+      "Back Out of Retirement": { "Max Wounds": -1 },
+      "Devoted Protector": { "Max Wounds": sheet.protectedAllyNearby === "yes" ? 3 : 0 },
+      Fearless: { Initiative: 1, Defense: -1 },
+      Survivalist: { "Hit Dice": 1 },
+      "Wild One": { Naturecraft: 1 }
+    };
+    const backgroundParts = (stat) => backgrounds.flatMap((name) => {
+      const bonus = Object.hasOwn(backgroundBonuses, name) ? backgroundBonuses[name][stat] : 0;
+      return bonus ? [[name, bonus]] : [];
+    });
     const [, classDie, startingHP] = classes[className];
     const hitDie = ancestry === "Oozeling/Construct" ? ({ 4: 6, 6: 8, 8: 10, 10: 12, 12: 20 })[classDie] ?? classDie : classDie;
     const totals = statTotals(character, sheet, features, picks);
@@ -215,7 +241,8 @@
     if (sheet.shield && Object.hasOwn(shields, sheet.shield)) defense.push([sheet.shield, shields[sheet.shield]]);
     if (ancestry === "Ratfolk" && sheet.scurry === "yes") defense.push(["Scurry (moved last turn)", 2]);
     const swift = !gear && has("Swift Feet") ? (has("Swift Feet (2)") ? 4 : 2) : 0;
-    const measure = (key, parts) => breakdown([...parts, ...ancestryPart(origin[key]), ["Manual bonus", number(sheet[`bonus:${key}`])]]);
+    const measure = (key, parts) => breakdown([...parts, ...ancestryPart(origin[key]), ...backgroundParts(key),
+      ["Manual bonus", number(sheet[`bonus:${key}`])]]);
     const skilled = {};
     for (const feature of features.filter(({ name }) => name === "Skilled Hero")) {
       for (const match of feature.description.matchAll(/([+–-]\d+)\s+(?:to\s+)?([^+–-]+)/g)) {
@@ -245,6 +272,7 @@
         [stat, value(stat)], ["Skilled Hero", skilled[skill] || 0], ["Allocated points", grants[skill]],
         ["Level-up transfers", transfers[skill]],
         ...ancestryPart(origin.allSkills ?? origin[skill]),
+        ...backgroundParts(skill),
         ...(ancestry === "Changeling" && sheet.shiftingSkill === skill ? [["New Place, New Face", 2]] : []),
         ["Manual points / override", number(sheet[`skill:${skill}`])]
       ])]))
@@ -290,7 +318,7 @@
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, derived, keyStats, resolveKey, saveMode, knownLanguages, languageOptions, languageSlots, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, derived, keyStats, resolveKey, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -108,6 +108,37 @@ test("Dwarf applies Stout to Hit Dice, wounds, and Speed alongside manual bonuse
   }
 });
 
+test("background bonuses apply to sheet totals, including a permitted second background", () => {
+  const character = { className: "Hunter", level: 1, ancestry: "Dwarf" };
+  const sheet = { "bonus:Max Wounds": "2" };
+  const totals = (background, secondBackground, fields = {}) =>
+    sheetRules.derived({ ...character, background, secondBackground }, { ...sheet, ...fields }, [], {});
+  const base = totals("");
+  const metric = (name, background, second, fields) => totals(background, second, fields).metrics[name].total;
+  assert.equal(base.metrics["Max Wounds"].total, 9);
+  assert.equal(metric("Max Wounds", "Back Out of Retirement"), 8);
+  assert.equal(metric("Max Wounds", "Made a BAD Choice", "Back Out of Retirement"), 8);
+  assert.equal(metric("Max Wounds", "Survivalist", "Back Out of Retirement"), 9);
+  assert.equal(metric("Max Wounds", "Devoted Protector"), 9);
+  assert.equal(metric("Max Wounds", "Devoted Protector", "", { protectedAllyNearby: "yes" }), 12);
+  assert.equal(metric("Hit Dice", "Survivalist"), base.metrics["Hit Dice"].total + 1);
+  assert.equal(metric("Initiative", "Fearless"), base.metrics.Initiative.total + 1);
+  assert.equal(metric("Defense", "Fearless"), base.metrics.Defense.total - 1);
+  assert.equal(totals("Wild One").skills.Naturecraft.total, base.skills.Naturecraft.total + 1);
+});
+
+test("background language and recovery rules respect their conditions", () => {
+  const goblin = { background: "Made a BAD Choice", secondBackground: "Raised by Goblins" };
+  assert.equal(sheetRules.knownLanguages("", "", -1, {}, [], goblin), "Common, Goblin");
+  assert.equal(sheetRules.knownLanguages("Goblin", "Gnome", 0, {}, [], goblin), "Common, Goblin, Dwarvish");
+  assert.deepEqual(sheetRules.backgroundRest({ background: "Wild One" }),
+    { extraPerDie: false, recoveryMultiplier: 1 });
+  assert.deepEqual(sheetRules.backgroundRest({ background: "Wild One" }, { inWild: true, nearWater: true }),
+    { extraPerDie: true, recoveryMultiplier: 1 });
+  assert.deepEqual(sheetRules.backgroundRest({ background: "Home at Sea" }, { nearWater: true }),
+    { extraPerDie: false, recoveryMultiplier: 2 });
+});
+
 test("other fixed ancestry modifiers update the relevant sheet totals", () => {
   const character = { className: "Hunter", level: 1 };
   const totals = (ancestry) => sheetRules.derived({ ...character, ancestry }, {}, [], {});

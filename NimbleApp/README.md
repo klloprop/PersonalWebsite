@@ -102,6 +102,13 @@ inventory, and languages remain visible farther down the sheet. Edit gold,
 silver, and copper directly beside the inventory slot counter. Hover or focus
 an equipped weapon, the inventory slot counter, or an active condition badge
 for details. Weapon attacks and ability costs appear on the play tabs.
+
+Backgrounds with fixed bonuses or penalties update the sheet automatically.
+Use the controls by the wound tracker and rest buttons for Devoted Protector,
+Wild One, and Home at Sea. The creation wizard also offers Academy Dropout's
+Utility Spell and Made a BAD Choice's GM-approved second background and starting
+gold. Background rules that depend on a roll or GM adjudication are shown on
+their ability cards rather than being applied unconditionally.
 From Hunter level 2, **Actions** and **Reactions** show the Thrill of the Hunt
 charge rules. The dashboard keeps the editable charge counter.
 

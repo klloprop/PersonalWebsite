@@ -490,7 +490,8 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-wound-label { font-size: .75rem; color: var(--play-caption); }
 .play-rest-buttons { margin-top: 6px; justify-content: center; }
 #my-field-options { margin-top: 7px; display: grid; gap: 6px; }
-#my-field-options input { width: 100%; }
+#my-field-options input[type="number"] { width: 100%; }
+.play-rest > label:not([hidden]) { display: block; margin-top: 6px; }
 .play-body { max-width: 850px; margin: 24px auto; font-family: Arial, sans-serif; }
 .play-tabs { justify-content: center; margin-bottom: 14px; }
 .hero-sheet .play-tabs [role="tab"] { font-size: clamp(1.05rem, 3vw, 1.65rem); padding: 8px 12px; }

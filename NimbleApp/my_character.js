@@ -248,7 +248,8 @@
 
   function character() {
     const level = Number(levelSelect.value);
-    return { className: classSelect.value, subclass: level >= 3 ? subclassSelect.value : "", level, ancestry: ancestrySelect.value };
+    return { className: classSelect.value, subclass: level >= 3 ? subclassSelect.value : "", level, ancestry: ancestrySelect.value,
+      background: backgroundSelect.value, secondBackground: secondBackground.value };
   }
 
   function updateSubclass(selected = "") {
@@ -322,8 +323,8 @@
   const backgrounds = new Map(origins.backgrounds.map((entry) => [entry.name, entry]));
   const skillOptions = [["", "Unallocated"], ...Object.keys(sheetRules.skills).sort().map((name) => [name, name])];
   const starterPointOptions = ["0", "1", "2", "3", "4"].map((count) => [count, count]);
-  function languageChoices(intelligence, ancestry, values, features = []) {
-    const granted = sheetRules.knownLanguages("", ancestry, intelligence, {}, features).split(", ");
+  function languageChoices(intelligence, current, values, features = []) {
+    const granted = sheetRules.knownLanguages("", current.ancestry, intelligence, {}, features, current).split(", ");
     const available = sheetRules.languageOptions.filter((language) => !granted.includes(language));
     const slots = Array.from({ length: Math.min(available.length, sheetRules.languageSlots(intelligence)) }, (_, index) => `language:${index + 1}`);
     return slots.map((key, index) => [
@@ -334,6 +335,12 @@
   const utilities = new Map(spells.filter((spell) => spell.is_utility && !Object.hasOwn(rules.classes, spell.school))
     .map((spell) => [JSON.stringify([spell.school, spell.name]), spell]));
   const alphabetical = (a, b) => a.name.localeCompare(b.name);
+  const backgroundUtilities = [...utilities].sort((a, b) => alphabetical(a[1], b[1]))
+    .map(([key, spell]) => [key, `${spell.name} (${spell.school})`]);
+  const backgroundRequirements = {
+    "So Dumb I’m Smart Sometimes": "INT", "Wily Underdog": "STR",
+    Bumblewise: "WIL", "Accidental Acrobat": "DEX"
+  };
   ancestrySelect.add(new Option("None selected", ""));
   for (const rarity of ["Common", "Uncommon", "Exotic"]) {
     const group = node("optgroup");
@@ -351,9 +358,7 @@
   ancestrySelect.add(new Option("Custom — add below", "__custom"));
   backgroundSelect.add(new Option("Custom — add below", "__custom"));
   backgroundSpell.add(new Option("None selected", ""));
-  for (const [key, spell] of [...utilities].sort((a, b) => alphabetical(a[1], b[1]))) {
-    backgroundSpell.add(new Option(`${spell.name} (${spell.school})`, key));
-  }
+  for (const [key, label] of backgroundUtilities) backgroundSpell.add(new Option(label, key));
 
   function resetExtraForm() {
     editingExtra = -1;
@@ -370,7 +375,7 @@
     byId("my-second-background-field").hidden = !hasSecond;
     secondBackground.disabled = !hasSecond;
     if (!hasSecond) secondBackground.value = "";
-    const selectedBackgrounds = [background, backgrounds.get(secondBackground.value)].filter(Boolean);
+    const selectedBackgrounds = sheetRules.activeBackgrounds(character()).map((name) => backgrounds.get(name)).filter(Boolean);
     const hasUtility = selectedBackgrounds.some((entry) => entry.utilitySpell);
     byId("my-background-spell-field").hidden = !hasUtility;
     backgroundSpell.disabled = !hasUtility;
@@ -463,6 +468,7 @@
         extraKind.value = select === ancestrySelect ? "Ancestry" : "Background";
         extraName.focus();
       }
+      if (!sheetRules.activeBackgrounds(character()).includes("Devoted Protector")) delete sheet.protectedAllyNearby;
       renderOrigins();
       if (select !== ancestrySelect) render();
       autosave();
@@ -757,6 +763,11 @@
       playField("Current mana", "currentMana", tracked("currentMana", pool.total), { max: pool.total }),
       playTotal("Mana", "Maximum mana", pool)
     ] : []));
+    const selectedBackgrounds = sheetRules.activeBackgrounds(current);
+    byId("my-protected-ally-field").hidden = !selectedBackgrounds.includes("Devoted Protector");
+    byId("my-protected-ally").checked = sheet.protectedAllyNearby === "yes";
+    byId("my-rest-water-field").hidden = !selectedBackgrounds.includes("Home at Sea");
+    byId("my-rest-wild-field").hidden = !selectedBackgrounds.includes("Wild One");
     renderConditions();
     const maxWounds = Math.max(1, metrics["Max Wounds"].total);
     const wounds = Math.min(maxWounds, Math.max(0, sheetRules.number(sheet.wounds)));
@@ -800,6 +811,7 @@
   }
   function renderConditions() {
     const selected = (sheet.conditions || "").split("|");
+    const fearless = sheetRules.activeBackgrounds(character()).includes("Fearless");
     const options = byId("my-condition-options");
     const badges = byId("my-condition-badges");
     if (!options.childElementCount) {
@@ -818,13 +830,18 @@
       }
     }
     badges.replaceChildren(...window.NimbleCoreConditions.map(([name, effect], index) => {
-      if (!selected.includes(name)) return null;
+      if (!selected.includes(name) || (fearless && name === "Frightened")) return null;
       const badge = node("span", "play-condition-badge");
       badge.append(node("span", "", name));
       attachSheetHint(badge, `condition-hint-${index}`, effect);
       return badge;
     }).filter(Boolean));
-    for (const input of options.querySelectorAll("input")) input.checked = selected.includes(input.value);
+    for (const input of options.querySelectorAll("input")) {
+      input.disabled = fearless && input.value === "Frightened";
+      input.checked = !input.disabled && selected.includes(input.value);
+      if (input.value === "Frightened") input.parentElement.title = input.disabled ? "Fearless: immune to Frightened" :
+        window.NimbleCoreConditions.find(([name]) => name === "Frightened")[1];
+    }
   }
   function renderActionPoints() {
     const metric = sheetTotals.metrics.Actions;
@@ -915,8 +932,8 @@
     const field = (label, key, choices, value = sheet[key] ?? "") => sheetInput(label, key, { choices, value });
     const options = (values) => [["", "Choose"], ...values.map((value) => [value, value])];
     const ancestryOptions = sheetRules.ancestryChoices(current, ancestry?.size);
-    const languages = languageChoices(intelligence, current.ancestry, sheet, features);
-    const inherited = sheetRules.knownLanguages("", current.ancestry, intelligence, {}, features);
+    const languages = languageChoices(intelligence, current, sheet, features);
+    const inherited = sheetRules.knownLanguages("", current.ancestry, intelligence, {}, features, current);
     ancestryFields.replaceChildren(node("p", "character-note", `Automatic languages: ${inherited}.`),
       sheetGrid(...[...ancestryOptions, ...languages].map(([key, label, values]) => field(label, key, options(values)))));
     if (ancestry) ancestryFields.prepend(node("p", "character-note", `${ancestry.trait}: ${ancestry.description}`));
@@ -1083,6 +1100,15 @@
       byId("my-sheet-status").textContent = "Actions refreshed.";
     });
     const fieldOptions = byId("my-field-options");
+    const restWater = byId("my-rest-water");
+    const restWild = byId("my-rest-wild");
+    function restEffects() {
+      return sheetRules.backgroundRest(character(), { nearWater: restWater.checked, inWild: restWild.checked });
+    }
+    byId("my-protected-ally").addEventListener("change", (event) => {
+      writeSheet("protectedAllyNearby", event.target.checked ? "yes" : "");
+      refreshPlay();
+    });
     function setFieldOptions(open) {
       fieldOptions.hidden = !open;
       byId("my-field-rest").setAttribute("aria-expanded", String(open));
@@ -1100,11 +1126,13 @@
       delete sheet.currentHitDice;
       if (!manaPool(character())?.encounter) delete sheet.currentMana;
       for (const key of ["resource:Judgment Dice", "resource:Futuresight Dice"]) delete sheet[key];
-      sheet.wounds = String(Math.max(0, sheetRules.number(sheet.wounds) - 1));
+      const wounds = restEffects().recoveryMultiplier;
+      sheet.wounds = String(Math.max(0, sheetRules.number(sheet.wounds) - wounds));
+      restWater.checked = restWild.checked = false;
       autosave();
       refreshPlay();
       setFieldOptions(false);
-      byId("my-sheet-status").textContent = "Safe Rest applied: restored HP and Hit Dice, refreshed rest-based resources, and healed up to one Wound.";
+      byId("my-sheet-status").textContent = `Safe Rest applied: restored HP and Hit Dice, refreshed rest-based resources, and healed up to ${wounds} ${wounds === 1 ? "Wound" : "Wounds"}.`;
     });
     fieldOptions.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -1118,9 +1146,12 @@
       const takeMax = character().ancestry === "Oozeling/Construct" || byId("my-field-method").value === "max";
       const maxHP = metrics["Max HP"].total;
       const before = tracked("currentHP", maxHP);
+      const { extraPerDie, recoveryMultiplier } = restEffects();
       let restored = 0;
-      for (let die = 0; die < spent; die++) restored += Math.max(0, (takeMax ? hitDie : 1 + Math.floor(Math.random() * hitDie)) + stats.STR.total);
-      sheet.currentHP = String(Math.min(maxHP, before + restored));
+      for (let die = 0; die < spent; die++) restored += Math.max(0,
+        (takeMax ? hitDie : 1 + Math.floor(Math.random() * hitDie)) + stats.STR.total + (extraPerDie ? sheetTotals.key : 0));
+      sheet.currentHP = String(Math.min(maxHP, before + restored * recoveryMultiplier));
+      restWater.checked = restWild.checked = false;
       sheet.currentHitDice = String(remaining - spent);
       autosave();
       refreshPlay();
@@ -1229,7 +1260,7 @@
     const adjustments = byId("my-sheet-adjustments");
     const climbs = features.some(({ name }) => name === "Explorer of the Wilds") ? " Class movement: climbing Speed (Explorer of the Wilds)." : "";
     byId("my-sheet-traits-summary").replaceChildren(...[
-      ["Known languages", sheetRules.knownLanguages(sheet.languages, ancestry?.name, stats.INT.total, sheet, features)],
+      ["Known languages", sheetRules.knownLanguages(sheet.languages, ancestry?.name, stats.INT.total, sheet, features, current)],
       ["Size", sheet.size || (ancestry?.size === "Small or Medium" && sheet.ancestrySize) || ancestry?.size || "Medium"]
     ].map(([label, text]) => {
       const pair = node("div", "");
@@ -1973,6 +2004,7 @@
     resetExtraForm();
     renderExtraChoices();
     sheet = { ...saved?.sheet };
+    restWater.checked = restWild.checked = false;
     closePortraitCrop();
     portrait = saved?.portrait || "";
     renderPortrait();
@@ -2097,7 +2129,7 @@
   const createNext = byId("my-create-next");
   const createCancel = byId("my-create-cancel");
   const createSteps = ["Choose a class", "Choose an ancestry", "Choose a background", "Set base stats",
-    "Choose languages and skills", "Choose starting equipment", "Name and review"];
+    "Choose origin options, languages and skills", "Choose starting equipment", "Name and review"];
   const classFlavor = {
     "Manawright (Artificer)": "Turn a workshop's worth of wild ideas into armor, gadgets, and inventions you can take into battle.",
     Berserker: "Meet danger head-on and turn the fury of a fight into the strength to finish it.",
@@ -2202,7 +2234,9 @@
     } else if (createStep === 1) {
       createFields.replaceChildren(createCards("Ancestry", "ancestry", originsFor(ancestries)));
     } else if (createStep === 2) {
-      createFields.replaceChildren(createCards("Background", "background", originsFor(backgrounds)));
+      createFields.replaceChildren(createCards("Background", "background", originsFor(backgrounds), {
+        change: () => { draft.secondBackground = draft.backgroundSpell = draft.backgroundGold = ""; }
+      }));
     } else if (createStep === 3) {
       const setArray = (name) => {
         draft.base = sheetRules.baseArray(draft.className, name);
@@ -2237,7 +2271,22 @@
     } else if (createStep === 4) {
       const int = Number(draft.INT);
       const ancestry = ancestries.get(draft.ancestry);
-      const languages = languageChoices(int, draft.ancestry, draft);
+      const secondOptions = [...backgrounds.values()].sort(alphabetical)
+        .filter(({ name }) => name !== "Made a BAD Choice" &&
+          (!Object.hasOwn(backgroundRequirements, name) || Number(draft[backgroundRequirements[name]]) <= 0))
+        .map(({ name }) => [name, name]);
+      if (!secondOptions.some(([name]) => name === draft.secondBackground)) draft.secondBackground = "";
+      const hasSecond = draft.background === "Made a BAD Choice";
+      const hasUtility = sheetRules.activeBackgrounds(draft).some((name) => backgrounds.get(name)?.utilitySpell);
+      if (!hasUtility) draft.backgroundSpell = "";
+      const secondField = hasSecond ? createField("Second background (GM approval)", "secondBackground", {
+        choices: [["", "None"], ...secondOptions], change: () => {
+          renderCreateStep();
+          createFields.querySelector('[name="create-secondBackground"]').focus();
+        }
+      }) : null;
+      if (secondField) secondField.querySelector("select").name = "create-secondBackground";
+      const languages = languageChoices(int, draft, draft);
       const ancestryOptions = sheetRules.ancestryChoices(draft, ancestry?.size);
       const selection = ([key, label, values]) => {
         if (!values.includes(draft[key])) delete draft[key];
@@ -2246,7 +2295,10 @@
           required: true, change: key.startsWith("language:") ? () => renderCreateStep() : undefined });
       };
       createFields.replaceChildren(
-        hint(`Automatic languages: ${sheetRules.knownLanguages("", draft.ancestry, int)}.`),
+        ...[secondField, hasUtility ? createField("Background Utility Spell", "backgroundSpell", {
+          choices: [["", "Choose a Utility Spell"], ...backgroundUtilities], required: true
+        }) : null].filter(Boolean),
+        hint(`Automatic languages: ${sheetRules.knownLanguages("", draft.ancestry, int, {}, [], draft)}.`),
         sheetGrid(...ancestryOptions.map(selection), ...languages.map(selection)),
         createField("Optional starting skill points (GM approval)", "extraSkillPoints", { choices: starterPointOptions, change: () => renderCreateStep() }),
         sheetGrid(...sheetRules.skillSlots(1, draft).map(([key, label]) => createField(label, key, {
@@ -2258,16 +2310,21 @@
         { value: "class", name: "Class starting gear", rules: [["", gear]] },
         { value: "gold", name: "25 gp", rules: [["", "Start with 25 gp and buy your own equipment."]] },
         { value: "custom", name: "Add my own later", rules: [["", "Start without gear or gold and add your equipment on the finished sheet."]] }
-      ]));
+      ]), ...(draft.background === "Made a BAD Choice" ? [createField("Extra starting reward (GM approval)", "backgroundGold", {
+        choices: [["", "Handle with the GM (for example, an item)"], ["500", "500 gp"], ["1000", "1,000 gp"]]
+      })] : []));
     } else {
       const review = node("ul", "sheet-list");
       for (const text of [
         `Level 1 ${draft.className}`, `Ancestry: ${draft.ancestry || "Choose later"}`, `Background: ${draft.background || "Choose later"}`,
+        ...(draft.secondBackground ? [`Second background: ${draft.secondBackground}`] : []),
+        ...(utilities.has(draft.backgroundSpell) ? [`Background Utility Spell: ${utilities.get(draft.backgroundSpell).name}`] : []),
         sheetRules.stats.map((stat) => `${stat} ${draft[stat]}`).join(" · "),
-        `Languages: ${sheetRules.knownLanguages("", draft.ancestry, Number(draft.INT), draft)}`,
+        `Languages: ${sheetRules.knownLanguages("", draft.ancestry, Number(draft.INT), draft, [], draft)}`,
         ...sheetRules.ancestryChoices(draft, ancestries.get(draft.ancestry)?.size).map(([key, label]) => `${label}: ${draft[key]}`),
         ...sheetRules.skillSlots(1, draft).map(([key, label]) => `${label}: ${draft[key]}`),
-        { class: "Class starting gear", gold: "25 gp", custom: "Equipment to be added later" }[draft.equipment]
+        { class: "Class starting gear", gold: "25 gp", custom: "Equipment to be added later" }[draft.equipment],
+        ...(draft.backgroundGold ? [`Extra starting gold: ${draft.backgroundGold} gp`] : [])
       ]) review.append(node("li", "", text));
       createFields.replaceChildren(createField("Character name", "name", { required: true }), review);
     }
@@ -2322,6 +2379,13 @@
     event.preventDefault();
     if (creating) return;
     if (createStep < createSteps.length - 1) {
+      if (createStep === 3 && Object.hasOwn(backgroundRequirements, draft.background)) {
+        const stat = backgroundRequirements[draft.background];
+        if (Number(draft[stat]) > 0) {
+          createError.textContent = `${draft.background} requires starting ${stat} of 0 or lower. Adjust the score or go back to choose another background.`;
+          return;
+        }
+      }
       createStep += 1;
       renderCreateStep();
       return;
@@ -2335,14 +2399,18 @@
     const newSheet = Object.fromEntries(sheetRules.stats.map((stat) => [`base:${stat}`, draft[stat]]));
     newSheet.extraSkillPoints = draft.extraSkillPoints;
     for (const [key] of [...sheetRules.ancestryChoices(draft, ancestries.get(draft.ancestry)?.size),
-      ...languageChoices(Number(draft.INT), draft.ancestry, draft), ...sheetRules.skillSlots(1, draft)]) {
+      ...languageChoices(Number(draft.INT), draft, draft), ...sheetRules.skillSlots(1, draft)]) {
       if (draft[key]) newSheet[key] = draft[key];
     }
     if (draft.equipment === "class") Object.assign(newSheet, sheetRules.startingGear(draft.className));
     else if (draft.equipment === "gold") newSheet.gold = "25";
+    if (draft.background === "Made a BAD Choice" && draft.backgroundGold) {
+      newSheet.gold = String(Number(newSheet.gold || 0) + Number(draft.backgroundGold));
+    }
     const profile = {
       className: draft.className, level: 1, subclass: "", ancestry: draft.ancestry, background: draft.background,
-      secondBackground: "", backgroundSpell: "", notePages: [{ title: "General", text: "" }],
+      secondBackground: draft.secondBackground || "", backgroundSpell: draft.backgroundSpell || "",
+      notePages: [{ title: "General", text: "" }],
       extraAbilities: [], picks: {}, featurePicks: {}, manaStats: {}, sheet: newSheet
     };
     creating = true;
