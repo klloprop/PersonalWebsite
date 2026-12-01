@@ -91,6 +91,8 @@ Common and eligible ancestry languages are listed automatically; add other
 languages manually. The creation wizard uses a responsive grid of selectable
 cards with class flavor and rules, ancestry and background traits, starting arrays, and
 equipment details. Cards grow to fit their text; only the wizard body scrolls.
+In the Tavern, the Library embed expands while the wizard is open, even when
+no character is loaded.
 Choose INT languages and applicable ancestry options during
 creation or under **Advanced setup → Origin & abilities**. Fixed ancestry modifiers, such as Dwarf's extra Hit Dice
 and Wound, are included in the displayed totals. Use manual adjustments for

@@ -2275,23 +2275,30 @@
     createTitle.focus();
   }
 
+  const createFrame = window.frameElement?.matches(".nimble-reference") ? window.frameElement : null;
+  const createViewport = createFrame ? window.parent : null;
+
   function positionCreateDialog() {
-    const frame = window.frameElement;
-    if (!frame?.matches(".nimble-reference") || !createDialog.open) return;
-    const rect = frame.getBoundingClientRect();
+    if (!createFrame || !createDialog.open) return;
+    const height = createViewport.innerHeight;
+    createFrame.style.setProperty("--nimble-dialog-height", `${height}px`);
+    const rect = createFrame.getBoundingClientRect();
     const top = Math.max(0, -rect.top);
-    const bottom = Math.min(rect.height, window.parent.innerHeight - rect.top);
-    if (bottom <= top) return;
+    const bottom = Math.min(rect.height, height - rect.top);
+    if (bottom - top <= 16) return;
     createDialog.style.setProperty("--create-top", `${top + 8}px`);
     createDialog.style.setProperty("--create-height", `${bottom - top - 16}px`);
   }
 
-  const createViewport = window.frameElement?.matches(".nimble-reference") ? window.parent : null;
   createButton.addEventListener("click", () => {
     draft = { className: "", ancestry: "", background: "", equipment: "class", name: "", extraSkillPoints: "0" };
     createStep = 0;
     createDialog.showModal();
     positionCreateDialog();
+    if (createFrame && createFrame.getBoundingClientRect().top > createViewport.innerHeight / 4) {
+      createFrame.scrollIntoView({ block: "start", behavior: "instant" });
+      positionCreateDialog();
+    }
     createViewport?.addEventListener("scroll", positionCreateDialog, { passive: true });
     createViewport?.addEventListener("resize", positionCreateDialog);
     renderCreateStep();
@@ -2300,6 +2307,7 @@
     if (createDialog.open) return;
     createViewport?.removeEventListener("scroll", positionCreateDialog);
     createViewport?.removeEventListener("resize", positionCreateDialog);
+    createFrame?.style.removeProperty("--nimble-dialog-height");
     draft = null;
   });
   createDialog.addEventListener("cancel", (event) => {
