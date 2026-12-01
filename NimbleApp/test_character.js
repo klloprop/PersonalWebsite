@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const sheetRules = require("./sheet.js");
 const { availability, castingResource, featureCategory, maxTier, featureSummary, rageSummary,
   unlockedFeatures, resolveFeaturePicks, companionOptions, epicBoons,
-  artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource,
+  artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource, hasOngoingChoiceRules,
   abilityUpgradeSummary, characterSpellDescription, arcaneCommandOptions } = require("./character.js");
 
 const offlineHtml = readFileSync(join(__dirname, "Nimble-Spellbook-Offline.html"), "utf8");
@@ -155,6 +155,44 @@ test("optional starting and level skill points can be reassigned without adding 
   const moved = sheetRules.skillGrants(2, { ...sheet, "startSkill:1": "Finesse" });
   assert.deepEqual([moved.Might, moved.Lore, moved.Finesse], [1, 1, 1]);
   assert.equal(Object.values(moved).reduce((sum, value) => sum + value, 0), 3);
+});
+
+test("level-up skill transfers adjust total skills independently of new allocations", () => {
+  const sheet = {
+    "base:STR": "0", "levelSkill:2": "Lore", "skillMove:2": "Might|Finesse",
+    "skillMove:3": "Finesse|Lore"
+  };
+  const totals = (level, model) => sheetRules.derived({ className: "Hunter", level }, model, [], {}).skills;
+  for (const [level, changes] of [[1, [0, 0, 0]], [2, [-1, 1, 0]], [3, [-1, 0, 1]]]) {
+    const before = totals(level, { ...sheet, "skillMove:2": "", "skillMove:3": "" });
+    const after = totals(level, sheet);
+    assert.deepEqual(["Might", "Finesse", "Lore"].map((skill) => after[skill].total - before[skill].total), changes);
+  }
+  assert.equal(totals(1, sheet).Might.total, 0);
+  assert.equal(sheetRules.skillGrants(2, sheet).Lore, 1);
+});
+
+test("Hunter charge rules remain available with later levels and Beastmaster picks", () => {
+  const resource = (level, subclass = "") => secondaryResource({ className: "Hunter", level, subclass });
+  assert.equal(resource(1), null);
+  for (const info of [resource(2), resource(18), resource(18, "Beastmaster (story)")]) {
+    assert.match(info.value, /hit your Quarry in melee, crit it at range, or it dies/);
+    assert.match(info.value, /expire at the end of combat/);
+  }
+  assert.match(resource(18, "Beastmaster (story)").value, /companion's attacks count/);
+  assert.match(resource(18).value, /start of each of your turns/);
+});
+
+test("mixed class features keep their ongoing rule as well as their pick", () => {
+  for (const [className, name] of [
+    ["Mage", "Power Surge (2)"], ["Mage", "Spellshaper"], ["Stormshifter", "Chimeric Boon"],
+    ["Revenant", "Elemental Mastery"], ["Hexbinder", "Hexbinder’s Familiar"]
+  ]) {
+    const feature = classSheets[className].features.find((entry) => entry.name === name);
+    assert.ok(feature && hasOngoingChoiceRules(feature), `${className}: ${name}`);
+  }
+  const pickOnly = classSheets.Hunter.features.find(({ name }) => name === "Thrill of the Hunt (2)");
+  assert.equal(hasOngoingChoiceRules(pickOnly), false);
 });
 
 test("equipped armor contribution excludes shield and manual Defense bonuses", () => {

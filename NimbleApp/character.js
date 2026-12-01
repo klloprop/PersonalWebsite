@@ -396,12 +396,22 @@
     }
     if (className === "Psion") return { label: "Strain Dice", value: level >= 13 ? "d10" : "d8" };
     if (className === "Hunter" && level >= 2) {
-      return { label: "Thrill of the Hunt Charges", value: level >= 18 ? "Gain 1 at the start of your turn; expire after combat" : "Earned against your Quarry; expire after combat" };
+      return { label: "Thrill of the Hunt Charges", combatRule: "Thrill of the Hunt", value: [
+        "Gain 1 charge when you hit your Quarry in melee, crit it at range, or it dies.",
+        subclass === "Beastmaster (story)" && level >= 3 ? "Your companion's attacks count as yours." : "",
+        level >= 18 ? "Also gain 1 charge at the start of each of your turns." : "",
+        "Unspent charges expire at the end of combat."
+      ].filter(Boolean).join(" ") };
     }
     if (className === "Zephyr") {
       return { label: "Momentum", value: "Gain 1 per space moved; lost when damaged or combat ends" };
     }
     return null;
+  }
+
+  function hasOngoingChoiceRules({ name, subclass, choice }) {
+    return choice && (/^(?:Fit for Any Battlefield|Weapon Mastery|Hexbinder’s Familiar|Beastmaster Companion|Spellshaper|Power Surge \(2\)|Shadowrime|We’ll ALL Burn!|Electrical Dedication|(?:Mighty |Elemental )Avatar|Elemental Prowess|A “People“ Person|Chimeric Boon)$/.test(name) ||
+      (name === "Elemental Mastery" && subclass === "Elemental Lord"));
   }
 
   function featureCategory({ name, description = "" }) {
@@ -567,7 +577,7 @@
 
   const api = { classes, availability, explanation, castingResource, featureCategory, maxTier, featureChains,
     featureSummary, rageSummary, unlockedFeatures, resolveFeaturePicks, companionOptions, epicBoons,
-    artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource,
+    artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource, hasOngoingChoiceRules,
     abilityUpgradeSummary, characterSpellDescription, arcaneCommandOptions };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterRules = api;

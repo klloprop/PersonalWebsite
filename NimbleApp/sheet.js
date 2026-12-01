@@ -161,6 +161,18 @@
       chosen.filter((picked) => picked === skill).length]));
   }
 
+  function skillTransfers(level, sheet) {
+    const changes = Object.fromEntries(Object.keys(skills).map((skill) => [skill, 0]));
+    for (let at = 2; at <= level; at++) {
+      const [from, to] = (sheet[`skillMove:${at}`] || "").split("|");
+      if (from !== to && Object.hasOwn(skills, from) && Object.hasOwn(skills, to)) {
+        changes[from]--;
+        changes[to]++;
+      }
+    }
+    return changes;
+  }
+
   function statTotals(character, sheet, features, picks) {
     const { className } = character;
     const defaults = baseArray(className, "Standard");
@@ -215,6 +227,7 @@
     const hpSteps = Array.from({ length: level - 1 }, (_, index) =>
       [`Level ${index + 2} HP`, number(sheet[`hp:${index + 2}`], hitDie / 2)]);
     const grants = skillGrants(level, sheet);
+    const transfers = skillTransfers(level, sheet);
     return {
       stats: totals, hitDie, key, armorDefense, initiativeAdvantage: Boolean(origin.initiativeAdvantage),
       metrics: {
@@ -230,6 +243,7 @@
       },
       skills: Object.fromEntries(Object.entries(skills).map(([skill, stat]) => [skill, breakdown([
         [stat, value(stat)], ["Skilled Hero", skilled[skill] || 0], ["Allocated points", grants[skill]],
+        ["Level-up transfers", transfers[skill]],
         ...ancestryPart(origin.allSkills ?? origin[skill]),
         ...(ancestry === "Changeling" && sheet.shiftingSkill === skill ? [["New Place, New Face", 2]] : []),
         ["Manual points / override", number(sheet[`skill:${skill}`])]

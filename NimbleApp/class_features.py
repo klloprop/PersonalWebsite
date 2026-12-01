@@ -259,6 +259,7 @@ def feature_index(folder: Path) -> dict:
                     base_name = re.sub(r" \(\d+\)$", "", name)
                     choice = (bool(CHOICE.match(body)) and name != "NO"
                               or base_name in EMBEDDED_CHOICES.get(class_name, ()) and name != "Weapon Mastery (3)"
+                              or class_name == "Mage" and name == "Power Surge (2)"
                               or "Stat Increase" in name or name in {"+Key Stat", "+Secondary Stat"})
                     key = (subclass, level_number, name)
                     if key not in seen:

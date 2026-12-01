@@ -88,8 +88,11 @@ spell choices**. Select **Upload image** in the portrait square to upload a PNG,
 choose a square crop. Only that crop saves with the character. Hover over an
 existing portrait or select it to reveal the replace and remove controls.
 Common and eligible ancestry languages are listed automatically; add other
-languages manually. Choose INT languages and applicable ancestry options during
-creation or under **Origin & Other Ability Choices**. Fixed ancestry modifiers, such as Dwarf's extra Hit Dice
+languages manually. The creation wizard uses a responsive grid of selectable
+cards with class flavor and rules, ancestry and background traits, starting arrays, and
+equipment details. Cards grow to fit their text; only the wizard body scrolls.
+Choose INT languages and applicable ancestry options during
+creation or under **Advanced setup → Origin & abilities**. Fixed ancestry modifiers, such as Dwarf's extra Hit Dice
 and Wound, are included in the displayed totals. Use manual adjustments for
 bonuses that depend on a choice or a combat trigger. Hover over or focus equipped armor to see its Defense
 contribution. Equipment, gold,
@@ -97,6 +100,8 @@ inventory, and languages remain visible farther down the sheet. Edit gold,
 silver, and copper directly beside the inventory slot counter. Hover or focus
 an equipped weapon, the inventory slot counter, or an active condition badge
 for details. Weapon attacks and ability costs appear on the play tabs.
+From Hunter level 2, **Actions** and **Reactions** show the Thrill of the Hunt
+charge rules. The dashboard keeps the editable charge counter.
 
 ## Live character-sheet styling preview
 
@@ -124,11 +129,14 @@ current total among those stats. Hover over or focus a class resource for
 its full rules.
 
 Use **Level up** to preview new class features, take the flat HP increase or
-enter a roll, allocate the new skill point, and optionally move one previously
-allocated point. The creation wizard also supports up to four optional starting
+enter a roll, allocate the new skill point, and optionally transfer one point
+from a skill whose current total is zero or higher to a different skill. The
+transfer does not use up the new point. The creation wizard also supports up to four optional starting
 points with GM approval. Use **Allocate & reassign skill points** on the sheet
-to fill in or correct an existing allocation without changing manual bonuses. Subclass choices are offered
-at level 3; other choices are available after applying the level. The direct
+to fill in or correct an existing allocation without changing manual bonuses.
+Choose your subclass at level 3 and make new class feature and spell picks in
+the level-up screen. **Apply level** saves the picks; **Cancel** discards them.
+You can review or change the picks later in **Feature Choices**. The direct
 level selector still works for imported characters. Conditional effects and
 unmodeled bonuses can be applied manually.
 

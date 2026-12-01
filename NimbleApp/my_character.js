@@ -22,7 +22,19 @@
   const notesInput = byId("my-notes");
   const notePagesSelect = byId("my-note-pages");
   const noteTitle = byId("my-note-title");
-  const choicePanel = byId("my-choices");
+  const setupButtons = [...document.querySelectorAll(".character-setup-controls > button")];
+  function showSetupPanel(id) {
+    for (const button of setupButtons) {
+      const panel = button.getAttribute("aria-controls");
+      const active = panel === id;
+      button.setAttribute("aria-expanded", String(active));
+      button.classList.toggle("active", active);
+      byId(panel).hidden = !active;
+    }
+  }
+  for (const button of setupButtons) {
+    button.addEventListener("click", () => showSetupPanel(button.getAttribute("aria-expanded") === "true" ? "" : button.getAttribute("aria-controls")));
+  }
   const featureChoices = byId("my-feature-choices");
   const manaInput = byId("my-mana-stat");
   const status = byId("my-status");
@@ -49,6 +61,7 @@
   let portrait = "";
   let sheetTotals;
   let pendingLevel = 0;
+  let levelDraft;
   let notePages = [{ title: "General", text: "" }];
   let activeNotePage = 0;
   let featurePicks = {};
@@ -264,7 +277,7 @@
     byId("my-resource-label").textContent = artificer ? "Max Mana Dice" : "Mana";
     byId("my-mana-box").hidden = !resource.stat && Boolean(secondary);
     byId("my-tier-box").hidden = Boolean(secondary) && (!resource.stat || artificer);
-    byId("my-dice-box").hidden = !secondary;
+    byId("my-dice-box").hidden = !secondary || Boolean(secondary.combatRule);
     byId("my-dice-label").textContent = secondary?.label || "";
     byId("my-dice").textContent = secondary?.value || "";
     byId("my-casting").hidden = false;
@@ -577,9 +590,9 @@
     return field;
   }
 
-  function currentFeatures(current = character()) {
+  function currentFeatures(current = character(), values = featurePicks) {
     const data = classIndex[current.className];
-    const companionSize = featurePicks[JSON.stringify([current.className, current.subclass, 3, "Beastmaster Companion"])];
+    const companionSize = values[JSON.stringify([current.className, current.subclass, 3, "Beastmaster Companion"])];
     return data ? rules.unlockedFeatures(data.features, { ...current, companionSize }) : [];
   }
 
@@ -732,7 +745,7 @@
         const fieldKey = `resource:${secondary.label}`;
         const field = playField(caption, fieldKey, sheetRules.number(sheet[fieldKey], starting));
         field.querySelector("input").setAttribute("aria-label", secondary.label);
-        resourceCards.push(resourceHelp(field, secondary.label, info));
+        resourceCards.push(secondary.combatRule ? field : resourceHelp(field, secondary.label, info));
       }
       if (die) resourceCards.push(playResourceHint(secondary.label === "Mana Die Size" ? "Die size" : "Dice", die, secondary.label, info));
     }
@@ -888,16 +901,6 @@
     } else {
       statFields.replaceChildren(preset, sheetGrid(...statCards), node("h3", "", "Skills"),
         node("p", "character-note", "These are manual adjustments. Use Allocate & reassign skill points for progression points."), skillsGrid);
-      const final = sheetRules.capstone(features);
-      if (final) {
-        const options = [["", "Choose a stat"], ...sheetRules.stats.map((stat) => [stat, stat])];
-        statFields.prepend(sheetGrid(sheetInput(`${final.name}: first +1`, "capstoneFirst", { choices: options }),
-          sheetInput(`${final.name}: second +1`, "capstoneSecond", { choices: options })));
-      }
-    }
-    for (const [key, other] of [["capstoneFirst", "capstoneSecond"], ["capstoneSecond", "capstoneFirst"]]) {
-      const input = statFields.querySelector(`[data-sheet-field="${key}"]`);
-      if (input) for (const option of input.options) option.disabled = Boolean(option.value && option.value === sheet[other]);
     }
     renderSheetChoices(current, ancestry, features);
     renderSheetEquipment(current, features, ancestry, refreshOnly);
@@ -959,12 +962,16 @@
       }
       return [...modes];
     }
-    function tagPlayAbility(item, rows) {
-      const modesByRow = rows.map(abilityModes);
+    function tagPlayAbility(item, rows, infoModes) {
+      const modesByRow = rows.map((row) => infoModes || abilityModes(row));
       item.dataset.playMode = [...new Set(modesByRow.flat())].join(" ");
       item.classList.add("play-ability");
       const badge = node("span", "play-cost");
       for (const mode of ["exploration", "actions", "reactions"]) {
+        if (infoModes?.includes(mode)) {
+          badge.dataset[mode] = "Combat rule";
+          continue;
+        }
         const matching = rows.filter((_, index) => modesByRow[index].includes(mode));
         const costs = [...new Set(matching.map((row) => sheetRules.abilityCost(row, mode)))];
         const listed = costs.filter((cost) => cost !== "No listed cost");
@@ -1274,39 +1281,78 @@
 
   function closeLevelGuide() {
     pendingLevel = 0;
+    levelDraft = undefined;
+    byId("my-new-features").replaceChildren();
     byId("my-level-guide").hidden = true;
     byId("my-sheet-status").textContent = "";
   }
 
-  function previewLevel() {
+  function capstoneChoices(final, values, changed) {
+    const fields = ["capstoneFirst", "capstoneSecond"].map((key, index) => {
+      const field = node("label", "character-feature-note", `${final.name}: ${index ? "second" : "first"} +1`);
+      const select = node("select");
+      select.dataset.featurePick = key;
+      select.add(new Option("Choose a stat", ""));
+      for (const stat of sheetRules.stats) select.add(new Option(stat, stat));
+      select.value = values[key] || "";
+      select.addEventListener("change", () => {
+        values[key] = select.value;
+        refreshOptions();
+        changed?.();
+      });
+      field.append(select);
+      return field;
+    });
+    function refreshOptions() {
+      const [first, second] = fields.map((field) => field.querySelector("select"));
+      for (const [select, other] of [[first, second], [second, first]]) {
+        for (const option of select.options) option.disabled = Boolean(option.value && option.value === other.value);
+      }
+    }
+    refreshOptions();
+    return sheetGrid(...fields);
+  }
+
+  function previewLevel(focusKey) {
     const current = character();
     const subclass = pendingLevel === 3 ? byId("my-level-subclass").value : current.subclass;
     const old = new Set(currentFeatures(current).map((row) => JSON.stringify([row.level, row.subclass, row.name])));
     const next = { ...current, level: pendingLevel, subclass };
-    const fresh = [...currentFeatures(next), ...rules.automaticAbilities(classIndex[current.className], next).filter(({ level }) => level === pendingLevel)].filter((row, index, rows) =>
+    const features = currentFeatures(next, levelDraft.featurePicks);
+    const fresh = [...features, ...rules.automaticAbilities(classIndex[current.className], next).filter(({ level }) => level === pendingLevel)].filter((row, index, rows) =>
       rows.findIndex((other) => other.name === row.name && other.level === row.level) === index &&
       !old.has(JSON.stringify([row.level, row.subclass, row.name])));
-    const list = byId("my-new-features");
-    list.replaceChildren(...fresh.map((row) => {
-      const item = node("li", "", `${row.name}${row.choice ? " · choice" : ""}`);
+    const container = byId("my-new-features");
+    const choices = renderClassFeatures(next, features, classIndex[current.className], levelDraft, (row) =>
+      fresh.includes(row));
+    const automatic = node("ul", "character-feature-list");
+    automatic.append(...fresh.filter((row) => !choices.shown.has(row)).map((row) => {
+      const item = node("li", "", row.name);
       if (row.description) item.append(node("p", "character-note", row.description));
       return item;
     }));
-    if (!fresh.length) list.append(node("li", "", "No additional features listed at this level."));
+    container.replaceChildren(choices.list);
+    if (automatic.childElementCount) container.append(automatic);
+    if (!fresh.length) container.append(node("p", "character-note", "No additional features listed at this level."));
+    const final = sheetRules.capstone(fresh);
+    if (final) container.append(capstoneChoices(final, levelDraft));
+    if (focusKey) [...container.querySelectorAll("select")].find((item) => item.dataset.featurePick === focusKey)?.focus();
   }
 
   byId("my-level-up").addEventListener("click", () => {
     const { className, level } = character();
     if (!className || level >= 20) return;
     pendingLevel = level + 1;
+    levelDraft = { featurePicks: { ...featurePicks }, capstoneFirst: sheet.capstoneFirst, capstoneSecond: sheet.capstoneSecond };
     byId("my-level-guide-title").textContent = `Level up to ${pendingLevel}`;
     byId("my-level-hp").value = sheet[`hp:${pendingLevel}`] ?? sheetTotals.hitDie / 2;
     byId("my-level-roll-result").textContent = "The default is the flat HP increase. Roll or enter your own result.";
     byId("my-level-skill").replaceChildren(...skillOptions.map(([value, label]) => new Option(label, value)));
     byId("my-level-skill").value = sheet[`levelSkill:${pendingLevel}`] || "";
-    const movable = sheetRules.skillSlots(level, sheet).filter(([key]) => Object.hasOwn(sheetRules.skills, sheet[key]));
+    const movable = Object.entries(sheetTotals.skills).filter(([, { total }]) => total >= 0);
     const move = byId("my-level-move-skill");
-    move.replaceChildren(new Option("Keep current allocations", ""), ...movable.map(([key, label]) => new Option(`${label}: ${sheet[key]}`, key)));
+    move.replaceChildren(new Option("Keep current skills", ""), ...movable.sort(([a], [b]) => a.localeCompare(b))
+      .map(([skill, { total }]) => new Option(`${skill} (${total})`, skill)));
     move.disabled = !movable.length;
     updateLevelSkillMove();
     const subclass = byId("my-level-subclass");
@@ -1320,13 +1366,13 @@
   function updateLevelSkillMove() {
     const source = byId("my-level-move-skill").value;
     const target = byId("my-level-move-to");
-    target.replaceChildren(new Option("Choose a skill", ""), ...skillOptions.filter(([value]) => value && value !== sheet[source])
+    target.replaceChildren(new Option("Choose a skill", ""), ...skillOptions.filter(([value]) => value && value !== source)
       .map(([value, label]) => new Option(label, value)));
     target.disabled = !source;
     target.required = Boolean(source);
   }
   byId("my-level-move-skill").addEventListener("change", updateLevelSkillMove);
-  byId("my-level-subclass").addEventListener("change", previewLevel);
+  byId("my-level-subclass").addEventListener("change", () => previewLevel());
   byId("my-level-roll").addEventListener("click", () => {
     const size = sheetTotals.hitDie;
     const roll = () => Math.floor(Math.random() * size) + 1;
@@ -1344,30 +1390,33 @@
     const move = byId("my-level-move-skill").value;
     const destination = byId("my-level-move-to");
     if (move && !destination.reportValidity()) return;
+    if (move && (!(sheetTotals.skills[move]?.total >= 0) || move === destination.value || !Object.hasOwn(sheetRules.skills, destination.value))) {
+      byId("my-level-roll-result").textContent = "Choose a nonnegative skill and a different destination.";
+      return;
+    }
     const level = pendingLevel;
     const skill = byId("my-level-skill").value;
     sheet[`hp:${level}`] = String(sheetRules.number(byId("my-level-hp").value, sheetTotals.hitDie / 2));
     if (skill) sheet[`levelSkill:${level}`] = skill;
     else delete sheet[`levelSkill:${level}`];
-    if (move) sheet[move] = destination.value;
+    if (move) sheet[`skillMove:${level}`] = `${move}|${destination.value}`;
+    else delete sheet[`skillMove:${level}`];
     const subclass = level === 3 ? byId("my-level-subclass").value : current.subclass;
+    for (const { dataset: { featurePick: key } } of byId("my-new-features").querySelectorAll("[data-feature-pick]")) {
+      if (key === "capstoneFirst" || key === "capstoneSecond") {
+        if (levelDraft[key]) sheet[key] = levelDraft[key];
+        else delete sheet[key];
+      } else if (Object.hasOwn(levelDraft.featurePicks, key)) {
+        featurePicks[key] = levelDraft.featurePicks[key];
+      }
+    }
     closeLevelGuide();
     levelSelect.value = String(level);
     updateSubclass(subclass);
     render();
     autosave();
-    byId("my-sheet-status").textContent = `Level ${level} applied. Review any new picks in Feature Choices.`;
-    if (sheetRules.capstone(currentFeatures())) {
-      byId("my-sheet-stats").hidden = false;
-      byId("my-sheet-stats").open = true;
-      byId("my-sheet-status").textContent = `Level ${level} applied. Choose your two stat increases in Stats, saves & skills.`;
-      byId("my-sheet-stats").querySelector('[data-sheet-field="capstoneFirst"]')?.focus();
-      return;
-    }
-    const choices = byId("my-choices");
-    choices.open = true;
-    const latest = featureChoices.querySelector(`[data-unlock-level="${level}"] select:not(:disabled)`);
-    (latest || byId("my-choices-summary")).focus();
+    byId("my-sheet-status").textContent = `Level ${level} applied.`;
+    byId(level === 20 ? "my-sheet-title" : "my-level-up").focus();
   });
   function spellList(entries, decorateCard, describeSpell) {
     const list = node("div", "character-spell-list");
@@ -1435,7 +1484,7 @@
 
   function render() {
     const current = character();
-    const { className, subclass, level } = current;
+    const { className } = current;
     output.replaceChildren();
     spellOutput.replaceChildren();
     spellChoicesOutput.replaceChildren();
@@ -1446,12 +1495,19 @@
     const data = classIndex[className];
     const features = currentFeatures(current);
     renderSheet(current, features);
-    if (data) {
+    if (data) renderClassFeatures(current, features, data);
+    renderPlayMode();
+    refreshKeyText();
+  }
+
+  function renderClassFeatures(current, features, data, draft, include = () => true) {
+      const { className, subclass, level } = current;
+      const values = draft ? draft.featurePicks : featurePicks;
       const entries = spells.flatMap((spell) => {
         const state = rules.availability(spell, current);
         return state ? [{ spell, state }] : [];
       });
-      renderCasting(current, entries);
+      if (!draft) renderCasting(current, entries);
       const selectedOptions = [];
       const upgradeSlots = [];
       const automatic = rules.automaticAbilities(data, current);
@@ -1460,37 +1516,49 @@
       const knownFeatures = [...features.filter((feature) => !feature.choice).map(({ name }) => name),
         ...automatic.filter(({ source }) => !["Pestilential Reign", "Chimeric Sovereign"].includes(source)).map(({ name }) => name)];
       const optionRows = (beforeLevel = Infinity) => {
-        const { duplicates } = rules.resolveFeaturePicks(selectedOptions, featurePicks, knownFeatures);
+        const { duplicates } = rules.resolveFeaturePicks(selectedOptions, values, knownFeatures);
         return selectedOptions.flatMap(({ feature, storedKey, options }) => {
-          const pick = options.get(featurePicks[storedKey]);
+          const pick = options.get(values[storedKey]);
           return pick && feature.level <= beforeLevel && !duplicates.includes(storedKey)
             ? [{ ...pick, level: feature.level, subclass: feature.subclass, source: feature.replacement || feature.name }] : [];
         });
       };
       function refreshFeaturePicks() {
-        const { claimed, duplicates } = rules.resolveFeaturePicks(selectedOptions, featurePicks, knownFeatures);
-        for (const { storedKey, options, select, explanation } of selectedOptions) {
+        const { claimed, duplicates } = rules.resolveFeaturePicks(selectedOptions, values, knownFeatures);
+        for (const { storedKey, options, select, explanation, custom } of selectedOptions) {
           for (const item of select.options) {
             const option = options.get(item.value);
             if (!option) continue;
             item.disabled = !option.repeatable && claimed.has(option.name) && claimed.get(option.name) !== storedKey;
             const spell = option.spell;
-            const label = spell ? `${option.name} (${spell.tier ? "tier 1" : spell.is_utility ? "utility cantrip" : "cantrip"})` : option.name;
+            const label = spell ? `${option.name} (${spell.tier ? `tier ${spell.tier}` : spell.is_utility ? "utility spell" : "cantrip"})` : option.name;
             item.textContent = item.disabled ? `${label} (already learned)` : label;
           }
-          const value = featurePicks[storedKey];
+          const value = values[storedKey];
           select.value = !duplicates.includes(storedKey) && (options.has(value) || value === "__custom") ? value : "";
           const pick = options.get(select.value);
           explanation.textContent = pick?.description || pick?.spell?.description || "";
           explanation.hidden = !explanation.textContent;
+          if (custom) custom.hidden = select.value !== "__custom";
         }
       }
       const spellChoices = new Map();
       const unlocked = node("div", "ability-categories");
       const unlockedSection = heading("Unlocked class features", unlocked);
-      output.append(unlockedSection);
+      if (!draft) output.append(unlockedSection);
       function renderAbilities() {
         unlocked.replaceChildren();
+        const resource = rules.secondaryResource(current);
+        if (resource?.combatRule) {
+          const section = node("section", "ability-category");
+          const list = node("ul", "character-feature-list");
+          const item = node("li");
+          item.append(node("strong", "ability-name", resource.combatRule), node("p", "feature-description", resource.value));
+          tagPlayAbility(item, [resource], ["actions", "reactions"]);
+          list.append(item);
+          section.append(node("h3", "", "Combat rules"), list);
+          unlocked.append(section);
+        }
         const selected = optionRows().filter(({ description }) => description)
           .map((row) => ({ ...row, category: /^Savage Arsenal\b/.test(row.source) ? "Attacks & combat actions" : featureCategory(row) }));
         const uniquePicks = selected.filter((item, index) => selected.findIndex((other) =>
@@ -1498,7 +1566,7 @@
         const granted = automatic.filter((row) => !uniquePicks.some((pick) => pick.name === row.name));
         const upgrades = upgradeSlots.map(({ select, options }) => options.get(select.value)).filter(Boolean);
         const groups = groupFeatures([...features.filter((f) => (!f.choice && !replacedByAbility.has(f.name)) ||
-          /^(?:Fit for Any Battlefield|Weapon Mastery|Shadowrime|We’ll ALL Burn!|Electrical Dedication|(?:Mighty |Elemental )Avatar|Elemental Prowess)$/.test(f.name)), ...uniquePicks, ...granted]
+          rules.hasOngoingChoiceRules(f)), ...uniquePicks, ...granted]
           .sort((a, b) => a.level - b.level), className);
         for (const category of ["Attacks & combat actions", "Reactions", "Utility & support", "Passives & upgrades", "Progression"]) {
           const items = groups.filter(({ rows }) => featureCategory(rows[0]) === category);
@@ -1552,9 +1620,14 @@
         refreshKeyText();
       }
       function rerenderPick(key) {
+        if (draft) {
+          previewLevel(key);
+          return;
+        }
         render();
         [...featureChoices.querySelectorAll("select")].find((item) => item.dataset.featurePick === key)?.focus();
       }
+      const shown = new Set();
       const makeFeatureList = (items) => {
         const list = node("ul", "character-feature-list");
         const applied = new Set();
@@ -1578,12 +1651,12 @@
             select.dataset.featurePick = key;
             select.add(new Option(pool.length ? "No upgrade selected" : "No eligible upgrades", ""));
             for (const name of options.keys()) select.add(new Option(name, name));
-            select.value = options.has(featurePicks[key]) ? featurePicks[key] : "";
+            select.value = options.has(values[key]) ? values[key] : "";
             select.disabled = !pool.length;
             if (select.value) applied.add(select.value);
             select.addEventListener("change", () => {
-              featurePicks[key] = select.value;
-              autosave();
+              values[key] = select.value;
+              if (!draft) autosave();
               rerenderPick(key);
             });
             label.append(select);
@@ -1596,7 +1669,10 @@
               if (grant) {
                 automatic.push(grant);
                 knownFeatures.push(grant.name);
-                list.append(item);
+                if (include(f)) {
+                  list.append(item);
+                  shown.add(f);
+                }
                 continue;
               }
             }
@@ -1622,25 +1698,28 @@
                 : f.name === "At Any Cost" ? spellPair("Necrotic")
                 : f.name === "Tempest Mage" ? spellPair("Wind")
                 : f.name === "Electrical Dedication" ? [spellOptions((spell) => spell.school === "Fire" && !spell.is_utility && spell.tier <= rules.maxTier({ ...current, level: f.level }))]
+                : f.name === "Power Surge (2)" ? [spellOptions((spell) => spell.school === "Wind" && !spell.is_utility && spell.tier <= rules.maxTier({ ...current, level: f.level }))]
                 : f.name === "Elemental Avatar" ? Array.from({ length: 3 }, avatarOptions)
                 : f.name === "Mighty Avatar" ? [avatarOptions()]
-                : /^I Know Just the Song/.test(f.name) ? ["Wind", featurePicks[JSON.stringify([className, "", 2, "Wind Spellcasting and…"])]]
+                : /^I Know Just the Song/.test(f.name) ? ["Wind", values[JSON.stringify([className, "", 2, "Wind Spellcasting and…"])]]
                     .filter(Boolean).map((school) => spellOptions((spell) => spell.school === school && spell.is_utility))
                 : f.name === "A “People“ Person" ? [[], []]
                 : two ? [availableOptions, availableOptions] : [availableOptions];
-            let hasSpellChoices = false;
-            for (const [slot, pool] of pools.entries()) {
+            for (const [slot, candidates] of pools.entries()) {
+              let pool = candidates;
               const storedKey = slot === 0 ? key : `${key}:${slot}`;
-              if (pool.length && pool.every((option) => option.spell)) {
-                const available = pool.map(({ spell }) => spell).filter((spell) => rules.availability(spell, current) !== "known");
-                if (!available.length) continue;
-                hasSpellChoices = true;
-                const choice = { feature: f, storedKey, spells: available };
-                for (const spell of choice.spells) {
-                  if (!spellChoices.has(spell)) spellChoices.set(spell, []);
-                  spellChoices.get(spell).push(choice);
+              const spellOnly = pool.length && pool.every((option) => option.spell);
+              if (spellOnly) {
+                pool = pool.filter(({ spell }) => rules.availability(spell, current) !== "known" &&
+                  spell !== utilities.get(backgroundSpell.value));
+                if (!pool.length) continue;
+                if (!draft) {
+                  const choice = { feature: f, storedKey, spells: pool.map(({ spell }) => spell) };
+                  for (const spell of choice.spells) {
+                    if (!spellChoices.has(spell)) spellChoices.set(spell, []);
+                    spellChoices.get(spell).push(choice);
+                  }
                 }
-                continue;
               }
               const label = node("label", "character-feature-note");
               label.append(node("span", "", `Your pick${pools.length > 1 ? ` ${slot + 1}` : ""} for ${f.name} (level ${f.level})`));
@@ -1649,8 +1728,12 @@
               if (f.name === "A “People“ Person") {
                 const input = node("input");
                 input.maxLength = 120;
-                input.value = featurePicks[storedKey] ?? "";
-                input.addEventListener("change", () => { featurePicks[storedKey] = input.value; autosave(); });
+                input.dataset.featurePick = storedKey;
+                input.value = values[storedKey] ?? "";
+                input.addEventListener("input", () => {
+                  values[storedKey] = input.value;
+                  if (!draft) autosave();
+                });
                 label.append(input);
                 item.append(label);
                 continue;
@@ -1658,21 +1741,39 @@
               select.dataset.featurePick = storedKey;
               select.add(new Option("Not selected", ""));
               for (const name of options.keys()) select.add(new Option(name, name));
-              if (!f.replacement) select.add(new Option("Other — record in notes", "__custom"));
+              let custom;
+              if (!f.replacement && !spellOnly) {
+                select.add(new Option("Other", "__custom"));
+                custom = node("label", "character-feature-note", "Custom choice notes");
+                const text = node("textarea");
+                const noteKey = `${storedKey}:note`;
+                text.rows = 2;
+                text.maxLength = 1000;
+                text.dataset.featurePick = noteKey;
+                text.value = values[noteKey] ?? "";
+                text.addEventListener("input", () => {
+                  values[noteKey] = text.value;
+                  if (!draft) autosave();
+                });
+                custom.append(text);
+              }
               const explanation = node("p", "feature-description");
-              selectedOptions.push({ feature: f, options, storedKey, select, explanation });
+              selectedOptions.push({ feature: f, options, storedKey, select, explanation, custom });
               select.addEventListener("change", () => {
                 const value = select.value;
                 if (select.selectedOptions[0]?.disabled) {
                   refreshFeaturePicks();
                   return;
                 }
-                const { duplicates } = rules.resolveFeaturePicks(selectedOptions, featurePicks, knownFeatures);
-                for (const duplicate of duplicates) delete featurePicks[duplicate];
-                featurePicks[storedKey] = value;
+                const { duplicates } = rules.resolveFeaturePicks(selectedOptions, values, knownFeatures);
+                if (!draft) for (const duplicate of duplicates) delete values[duplicate];
+                values[storedKey] = value;
+                if (draft) {
+                  rerenderPick(storedKey);
+                  return;
+                }
                 autosave();
-                if (value === "__custom") byId("my-notes-panel").open = true;
-                if (f.replacement || /^(?:Wind Spellcasting|Eureka!|Powerful Mind)/.test(f.name) || f.name === "Beastmaster Companion") {
+                if (spellOnly || f.replacement || /^(?:Wind Spellcasting|Eureka!|Powerful Mind)/.test(f.name) || f.name === "Beastmaster Companion") {
                   rerenderPick(storedKey);
                   return;
                 }
@@ -1682,27 +1783,13 @@
               });
               label.append(select);
               item.append(label, explanation);
-            }
-            if (hasSpellChoices) {
-              const hint = node("p", "character-note", "Choose the spells for this feature in the ");
-              const link = node("a", "", "Manage spell choices");
-              link.href = "#my-selectable-spells";
-              link.addEventListener("click", (event) => {
-                event.preventDefault();
-                const panel = byId("my-selectable-spells");
-                if (!panel) {
-                  byId("my-spells-title")?.focus();
-                  return;
-                }
-                openSections.add("spells");
-                panel.open = true;
-                panel.querySelector("summary").focus();
-              });
-              hint.append(link, ".");
-              item.append(hint);
+              if (custom) item.append(custom);
             }
           }
-          list.append(item);
+          if (include(f)) {
+            list.append(item);
+            shown.add(f);
+          }
         }
         return list;
       };
@@ -1710,12 +1797,16 @@
         !(subclass === "Fang & Claw" && f.level >= 15 && /^Chimeric Boon/.test(f.name))) ||
         ["Aetheric Infusions (2)", "Shieldstorm"].includes(f.name));
       const subclassLabel = subclass || "Choose subclass";
-      byId("my-choices-summary").textContent = `Feature Choices · ${choices.length} ${choices.length === 1 ? "option" : "options"}${subclassSelect.disabled ? "" : ` · ${subclassLabel}`}`;
-      if (choices.length) featureChoices.append(makeFeatureList(choices));
-      if (subclass === "Spellblade (story)") {
-        for (const [spell, slots] of spellChoices) {
-          if (slots.some(({ storedKey }) => featurePicks[storedKey] === spell.name)) knownFeatures.push(spell.name);
-        }
+      const list = makeFeatureList(choices);
+      if (!draft) {
+        const final = sheetRules.capstone(features);
+        const count = choices.length + Number(Boolean(final));
+        byId("my-choices-summary").textContent = `Feature Choices · ${count} ${count === 1 ? "option" : "options"}${subclassSelect.disabled ? "" : ` · ${subclassLabel}`}`;
+        if (choices.length) featureChoices.append(list);
+        if (final) featureChoices.append(capstoneChoices(final, sheet, () => {
+          autosave();
+          renderSheet(current, features, true);
+        }));
       }
       const appliedUpgrades = new Set(upgradeSlots.map(({ select }) => select.value).filter(Boolean));
       for (const { select } of upgradeSlots) {
@@ -1724,6 +1815,7 @@
         }
       }
       refreshFeaturePicks();
+      if (draft) return { list, shown };
       renderAbilities();
       const notes = node("div", "class-sheet-notes");
       for (const note of data.notes) {
@@ -1817,9 +1909,6 @@
         }
       }
       if (subclass.endsWith(" (story)")) output.append(node("p", "character-note", "Story-based subclasses require GM approval."));
-    }
-    renderPlayMode();
-    refreshKeyText();
   }
 
   classSelect.addEventListener("change", () => { closeLevelGuide(); updateSubclass(); render(); autosave(); });
@@ -2007,10 +2096,70 @@
   const createBack = byId("my-create-back");
   const createNext = byId("my-create-next");
   const createCancel = byId("my-create-cancel");
-  const createSteps = ["Choose a class", "Choose your origin", "Set base stats", "Choose languages and skills", "Choose starting equipment", "Name and review"];
+  const createSteps = ["Choose a class", "Choose an ancestry", "Choose a background", "Set base stats",
+    "Choose languages and skills", "Choose starting equipment", "Name and review"];
+  const classFlavor = {
+    "Manawright (Artificer)": "Turn a workshop's worth of wild ideas into armor, gadgets, and inventions you can take into battle.",
+    Berserker: "Meet danger head-on and turn the fury of a fight into the strength to finish it.",
+    Commander: "Read the battlefield, rally your allies, and turn a scattered party into a coordinated force.",
+    Hexbinder: "Lay curses on your foes and watch their misfortunes pile up.",
+    Hunter: "Read the wilds, pick out your quarry, and strike when it gives you an opening.",
+    Mage: "Shape raw elements into spells, from a carefully placed spark to a storm that changes the battlefield.",
+    Oathsworn: "Carry a sacred vow into battle. Shield the vulnerable, mend the wounded, and bring judgment to your foes.",
+    Psion: "Reach out with your mind to strike, shield, and move what others can only touch.",
+    Revenant: "Death didn't keep you. Return with an otherworldly strength that grows as your wounds mount.",
+    Shadowmancer: "Make a pact with something beyond the light and steal power from the magic around you.",
+    Shepherd: "Walk the border between life and death, wielding healing and decay with equal care.",
+    Songweaver: "Turn a melody into a rallying cry, a cutting insult, or a gust that sweeps across the room.",
+    Stormshifter: "Call on the storm or take the shape of a direbeast and meet danger tooth and claw.",
+    "The Cheat": "Fight unfairly. Let your allies draw attention, then slip in where nobody thought to look.",
+    Zephyr: "Stay in motion, slip past danger, and turn every step into momentum for your next strike."
+  };
   let draft;
   let createStep = 0;
   let creating = false;
+
+  function createCards(label, key, choices, { required = false, change } = {}) {
+    const group = node("fieldset", "create-card-group");
+    group.dataset.choice = key;
+    const grid = node("div", "create-card-grid");
+    group.append(node("legend", "", label), grid);
+    for (const { value, name, flavor, summary, rules = [] } of choices) {
+      const card = node("label", "create-card");
+      const input = node("input");
+      input.type = "radio";
+      input.name = `create-${key}`;
+      input.value = value;
+      input.required = required;
+      input.checked = value === draft[key];
+      input.addEventListener("change", () => {
+        draft[key] = input.value;
+        change?.(input.value);
+      });
+      const content = node("span", "create-card-content");
+      const title = node("strong", "", name);
+      title.id = `${input.name}-${grid.childElementCount}`;
+      input.setAttribute("aria-labelledby", title.id);
+      content.append(title);
+      const description = node("span", "create-card-description");
+      if (flavor) description.append(node("span", "create-card-flavor", flavor));
+      if (summary) description.append(node("span", "create-card-summary", summary));
+      for (const [heading, text] of rules) {
+        const paragraph = node("span", "create-card-rule");
+        if (heading) paragraph.append(node("strong", "", `${heading}: `));
+        if (text) paragraph.append(document.createTextNode(text));
+        description.append(paragraph);
+      }
+      if (description.childElementCount) {
+        description.id = `${title.id}-description`;
+        input.setAttribute("aria-describedby", description.id);
+        content.append(description);
+      }
+      card.append(input, content);
+      grid.append(card);
+    }
+    return group;
+  }
 
   function createField(label, key, { choices, type = "text", required = false, change } = {}) {
     const field = node("label", "sheet-control", label);
@@ -2039,60 +2188,77 @@
     createBack.hidden = createStep === 0;
     createNext.textContent = createStep === createSteps.length - 1 ? "Create Character" : "Next";
     const hint = (text) => node("p", "character-note", text);
-    const view = (value) => [...value.keys()].sort().map((name) => [name, name]);
+    const originsFor = (entries) => [{ value: "", name: "Choose later" },
+      ...[...entries.values()].sort(alphabetical).map(({ name, size, trait, description }) => ({
+        value: name, name, summary: size && `Size: ${size}`, rules: [[trait, description]]
+      }))];
     if (createStep === 0) {
       createFields.replaceChildren(hint("Start at level 1 and use the sheet’s Level up button to advance."),
-        createField("Class", "className", { required: true,
-          choices: [["", "Choose a class"], ...sheetOptions(rules.classes)], change: () => { draft.base = null; } }));
+        createCards("Class", "className", Object.entries(sheetRules.classes).map(([name, [key, die, hp]]) => ({
+          value: name, name, flavor: classFlavor[name],
+          summary: `Key stats: ${key.replace(" ", " / ")} · Hit Die: d${die} · ${hp} starting HP`,
+          rules: currentFeatures({ className: name, subclass: "", level: 1 }, {}).map(({ name, description }) => [name, description])
+        })), { required: true, change: () => { draft.base = null; } }));
     } else if (createStep === 1) {
-      const description = hint(ancestries.get(draft.ancestry)?.description || "");
-      createFields.replaceChildren(hint("Choose an ancestry and background now, or leave them for later."),
-        createField("Ancestry", "ancestry", { choices: [["", "Choose later"], ...view(ancestries)],
-          change: (name) => { description.textContent = ancestries.get(name)?.description || ""; } }), description,
-        createField("Background", "background", { choices: [["", "Choose later"], ...view(backgrounds)] }));
+      createFields.replaceChildren(createCards("Ancestry", "ancestry", originsFor(ancestries)));
     } else if (createStep === 2) {
+      createFields.replaceChildren(createCards("Background", "background", originsFor(backgrounds)));
+    } else if (createStep === 3) {
       const setArray = (name) => {
         draft.base = sheetRules.baseArray(draft.className, name);
         for (const stat of sheetRules.stats) draft[stat] = String(draft.base[stat]);
       };
       if (!draft.base) setArray(draft.array = "Standard");
-      const preset = createField("Starting array", "array", {
-        choices: [...sheetOptions(sheetRules.arrays), ["Custom", "Custom"]],
+      const preset = createCards("Starting array", "array", [
+        ...Object.keys(sheetRules.arrays).map((name) => ({
+          value: name, name,
+          summary: Object.entries(sheetRules.baseArray(draft.className, name)).map(([stat, value]) => `${stat} ${value}`).join(" · ")
+        })),
+        { value: "Custom", name: "Custom", summary: "Enter your own scores below." }
+      ], {
         change: (name) => {
-          if (name !== "Custom") setArray(name);
-          renderCreateStep();
+          if (name === "Custom") return;
+          setArray(name);
+          for (const [stat, input] of scores) input.value = draft[stat];
         }
       });
+      const custom = preset.querySelector('[value="Custom"]');
       const scores = sheetRules.stats.map((stat) => {
         const field = createField(stat, stat, { type: "number", required: true });
-        field.querySelector("input").addEventListener("input", () => {
+        const input = field.querySelector("input");
+        input.addEventListener("input", () => {
           draft.array = "Custom";
-          preset.querySelector("select").value = draft.array;
+          custom.checked = true;
         });
-        return field;
+        return [stat, input, field];
       });
       createFields.replaceChildren(hint(`Key stats: ${sheetRules.classes[draft.className][0].replace(" ", " and ")}. Choose an array or edit the scores.`),
-        preset, sheetGrid(...scores));
-    } else if (createStep === 3) {
+        preset, sheetGrid(...scores.map(([, , field]) => field)));
+    } else if (createStep === 4) {
       const int = Number(draft.INT);
       const ancestry = ancestries.get(draft.ancestry);
       const languages = languageChoices(int, draft.ancestry, draft);
       const ancestryOptions = sheetRules.ancestryChoices(draft, ancestry?.size);
       const selection = ([key, label, values]) => {
         if (!values.includes(draft[key])) delete draft[key];
-        return createField(label, key, { choices: [["", "Choose"], ...values.map((value) => [value, value])],
+        return createField(label, key, { choices: [["", "Choose"], ...values.map((value) =>
+          [value, key === "shiftingSkill" ? `${value} (${sheetRules.skills[value]})` : value])],
           required: true, change: key.startsWith("language:") ? () => renderCreateStep() : undefined });
       };
       createFields.replaceChildren(
         hint(`Automatic languages: ${sheetRules.knownLanguages("", draft.ancestry, int)}.`),
         sheetGrid(...ancestryOptions.map(selection), ...languages.map(selection)),
         createField("Optional starting skill points (GM approval)", "extraSkillPoints", { choices: starterPointOptions, change: () => renderCreateStep() }),
-        sheetGrid(...sheetRules.skillSlots(1, draft).map(([key, label]) => createField(label, key, { choices: skillOptions, required: true }))));
-    } else if (createStep === 4) {
+        sheetGrid(...sheetRules.skillSlots(1, draft).map(([key, label]) => createField(label, key, {
+          choices: skillOptions.map(([value, name]) => [value, value ? `${name} (${sheetRules.skills[value]})` : name]), required: true
+        }))));
+    } else if (createStep === 5) {
       const gear = Object.values(sheetRules.startingGear(draft.className)).filter(Boolean).join(", ");
-      createFields.replaceChildren(createField("Starting equipment", "equipment", { choices: [
-        ["class", "Class starting gear"], ["gold", "25 gp to buy equipment"], ["custom", "Add my own later"]
-      ] }), hint(`Class starting gear: ${gear}. You can edit equipment and add background gear on the finished sheet.`));
+      createFields.replaceChildren(createCards("Starting equipment", "equipment", [
+        { value: "class", name: "Class starting gear", rules: [["", gear]] },
+        { value: "gold", name: "25 gp", rules: [["", "Start with 25 gp and buy your own equipment."]] },
+        { value: "custom", name: "Add my own later", rules: [["", "Start without gear or gold and add your equipment on the finished sheet."]] }
+      ]));
     } else {
       const review = node("ul", "sheet-list");
       for (const text of [
