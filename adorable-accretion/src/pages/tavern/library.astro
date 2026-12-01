@@ -16,7 +16,7 @@ import SearchBar from '../../components/SearchBar.astro';
 import type { SearchItem } from '../../components/SearchBar.astro';
 import { SITE_TITLE } from '../../consts';
 
-const user = Astro.locals.user!;
+const user = Astro.locals.user;
 const libraryPath = '/tavern/library';
 const nimblePath = `${libraryPath}?view=nimble`;
 const showNimble = Astro.url.searchParams.get('view') !== 'files';
@@ -806,15 +806,16 @@ function fileIcon(ext: string): string {
 			<div class="library-header">
 				<h1>Nimble Player Reference</h1>
 				<div class="library-meta">
-					<span>Logged in as <strong>{user.username}</strong></span>
-					<button type="button" class="btn-secondary" data-library-logout>Log Out</button>
+					{user ? <><span>Logged in as <strong>{user.username}</strong></span>
+					<button type="button" class="btn-secondary" data-library-logout>Log Out</button></> :
+						<a href="/tavern/login">Sign in for files and characters</a>}
 				</div>
 			</div>
 			<p>Browse spells and conditions, or save characters and notes to your Tavern account.</p>
 			<iframe class="nimble-reference" title="Nimble player reference"
 				src={showNimble ? referenceSrc : undefined} data-src={referenceSrc}></iframe>
 		</main>
-		<div class="library-layout" id="library-files" hidden={showNimble}>
+		{user && <div class="library-layout" id="library-files" hidden={showNimble}>
 			<button class="sidebar-mobile-toggle" id="sidebar-mobile-toggle">
 				<span class="toggle-label">Browse Collections</span>
 				<svg class="toggle-chevron" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"/></svg>
@@ -985,7 +986,7 @@ function fileIcon(ext: string): string {
 				</div>
 				<div class="preview-body" id="preview-body"></div>
 			</div>
-		</div>
+		</div>}
 
 		<Footer />
 
@@ -1016,7 +1017,7 @@ function fileIcon(ext: string): string {
 
 			libraryNav?.addEventListener('click', (event) => {
 				const link = event.target instanceof Element ? event.target.closest('a') : null;
-				if (!link || event.defaultPrevented || event.button !== 0 ||
+				if (!filesPanel || !link || event.defaultPrevented || event.button !== 0 ||
 					event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 				event.preventDefault();
 				if (link.href !== location.href) history.pushState(null, '', link.href);
@@ -1124,11 +1125,12 @@ function fileIcon(ext: string): string {
 			const previewableExts = new Set(['pdf', 'png', 'jpg', 'jpeg', 'webp']);
 
 			function initPreview() {
-				const overlay = document.getElementById('preview-overlay')!;
-				const body = document.getElementById('preview-body')!;
-				const title = document.getElementById('preview-title')!;
-				const download = document.getElementById('preview-download') as HTMLAnchorElement;
-				const closeBtn = document.getElementById('preview-close')!;
+				const overlay = document.getElementById('preview-overlay');
+				const body = document.getElementById('preview-body');
+				const title = document.getElementById('preview-title');
+				const download = document.querySelector<HTMLAnchorElement>('#preview-download');
+				const closeBtn = document.getElementById('preview-close');
+				if (!overlay || !body || !title || !download || !closeBtn) return;
 
 				function openPreview(url: string, name: string, ext: string) {
 					title.textContent = name;

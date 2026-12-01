@@ -88,7 +88,8 @@ spell choices**. Select **Upload image** in the portrait square to upload a PNG,
 choose a square crop. Only that crop saves with the character. Hover over an
 existing portrait or select it to reveal the replace and remove controls.
 Common and eligible ancestry languages are listed automatically; add other
-languages manually. Fixed ancestry modifiers, such as Dwarf's extra Hit Dice
+languages manually. Choose INT languages and applicable ancestry options during
+creation or under **Origin & Other Ability Choices**. Fixed ancestry modifiers, such as Dwarf's extra Hit Dice
 and Wound, are included in the displayed totals. Use manual adjustments for
 bonuses that depend on a choice or a combat trigger. Hover over or focus equipped armor to see its Defense
 contribution. Equipment, gold,
@@ -123,7 +124,10 @@ current total among those stats. Hover over or focus a class resource for
 its full rules.
 
 Use **Level up** to preview new class features, take the flat HP increase or
-enter a roll, and allocate the new skill point. Subclass choices are offered
+enter a roll, allocate the new skill point, and optionally move one previously
+allocated point. The creation wizard also supports up to four optional starting
+points with GM approval. Use **Allocate & reassign skill points** on the sheet
+to fill in or correct an existing allocation without changing manual bonuses. Subclass choices are offered
 at level 3; other choices are available after applying the level. The direct
 level selector still works for imported characters. Conditional effects and
 unmodeled bonuses can be applied manually.

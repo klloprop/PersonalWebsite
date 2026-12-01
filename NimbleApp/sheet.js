@@ -88,10 +88,13 @@
   function saveMode(character, sheet, stat) {
     const [advantage, disadvantage] = classes[character.className][3].split(" ");
     return sheet[`save:${stat}`] ?? (stat === advantage ? "Advantage"
-      : stat === disadvantage && character.ancestry !== "Celestial" ? "Disadvantage" : "Normal");
+      : stat === disadvantage && character.ancestry !== "Celestial" ? "Disadvantage"
+      : character.ancestry === "Fiendkin" && stat === sheet.flamebornSave && stat !== disadvantage ? "Advantage" : "Normal");
   }
 
-  function knownLanguages(manual, ancestry, intelligence) {
+  const languageOptions = ["Celestial", "Deep Speak", "Draconic", "Dwarvish", "Elvish", "Goblin", "Infernal", "Primordial", "Thieves’ Cant"];
+  const languageSlots = (intelligence) => Math.min(languageOptions.length, Math.max(0, intelligence));
+  function knownLanguages(manual, ancestry, intelligence, sheet = {}, features = []) {
     const ancestryLanguages = {
       Dwarf: "Dwarvish", Elf: "Elvish", Gnome: "Dwarvish", Dragonborn: "Draconic", Goblin: "Goblin",
       Orc: "Goblin", Kobold: "Draconic", Fiendkin: "Infernal", Celestial: "Celestial",
@@ -99,11 +102,35 @@
     };
     const languages = new Map([["common", "Common"]]);
     const granted = intelligence >= 0 && Object.hasOwn(ancestryLanguages, ancestry) ? ancestryLanguages[ancestry] : "";
-    for (const language of [...(manual || "").split(/[,;\n]/), granted]) {
+    const choices = Array.from({ length: languageSlots(intelligence) }, (_, index) => sheet[`language:${index + 1}`])
+      .filter((language) => languageOptions.includes(language));
+    const thievesCant = features.some(({ name }) => /^thieves[’'] cant$/i.test(name)) ? "Thieves’ Cant" : "";
+    for (const language of [...(manual || "").split(/[,;\n]/), granted, thievesCant, ...choices]) {
       const name = language?.trim();
       if (name && !languages.has(name.toLowerCase())) languages.set(name.toLowerCase(), name);
     }
     return [...languages.values()].join(", ");
+  }
+
+  function ancestryChoices(character, size) {
+    const choices = [];
+    if (size === "Small or Medium") choices.push(["ancestrySize", "Character size", ["Small", "Medium"]]);
+    if (character.ancestry === "Fiendkin") {
+      const saves = classes[character.className][3].split(" ");
+      choices.push(["flamebornSave", "Flameborn: give a neutral save advantage", stats.filter((stat) => !saves.includes(stat))]);
+    }
+    if (character.ancestry === "Changeling") {
+      choices.push(["shiftingSkill", "Shifting skill (+2)", Object.keys(skills).sort()]);
+    }
+    return choices;
+  }
+
+  function ancestryMovement(ancestry, armorName) {
+    if (ancestry !== "Birdfolk") return "";
+    if (armorName === "Custom") return "Hollow Bones: Can fly if the GM confirms this armor is Leather or lighter.";
+    return ["Rusty Mail", "Chain Shirt", "Scale Mail", "Dragonscale", "Rusty Plate", "Half Plate", "Full Plate", "Adamantine Plate"].includes(armorName)
+      ? "Hollow Bones: Flight unavailable in armor heavier than Leather."
+      : "Flying Speed (Hollow Bones)";
   }
 
   function startingGear(className) {
@@ -120,9 +147,18 @@
       /(?:increase any 2 stats by 1|\+1 to any 2 of your stats)/i.test(description));
   }
 
+  function skillSlots(level, sheet) {
+    const starting = Math.max(0, Math.min(4, number(sheet.extraSkillPoints)));
+    return [
+      ...Array.from({ length: starting }, (_, index) => [`startSkill:${index + 1}`, `Starting skill point ${index + 1}`]),
+      ...Array.from({ length: level - 1 }, (_, index) => [`levelSkill:${index + 2}`, `Level ${index + 2} skill point`])
+    ];
+  }
+
   function skillGrants(level, sheet) {
+    const chosen = skillSlots(level, sheet).map(([key]) => sheet[key]);
     return Object.fromEntries(Object.keys(skills).map((skill) => [skill,
-      Array.from({ length: level - 1 }, (_, index) => sheet[`levelSkill:${index + 2}`]).filter((picked) => picked === skill).length]));
+      chosen.filter((picked) => picked === skill).length]));
   }
 
   function statTotals(character, sheet, features, picks) {
@@ -165,6 +201,7 @@
       : [["DEX (unarmored)", value("DEX")], ...(className === "Zephyr" ? [["Iron Defense", value("STR") * (level >= 5 ? 3 : 1)]] : [])]);
     const defense = [...armorDefense.parts];
     if (sheet.shield && Object.hasOwn(shields, sheet.shield)) defense.push([sheet.shield, shields[sheet.shield]]);
+    if (ancestry === "Ratfolk" && sheet.scurry === "yes") defense.push(["Scurry (moved last turn)", 2]);
     const swift = !gear && has("Swift Feet") ? (has("Swift Feet (2)") ? 4 : 2) : 0;
     const measure = (key, parts) => breakdown([...parts, ...ancestryPart(origin[key]), ["Manual bonus", number(sheet[`bonus:${key}`])]]);
     const skilled = {};
@@ -192,8 +229,9 @@
         "Inventory slots": measure("Inventory slots", [["Base", 10], ["STR", value("STR")]])
       },
       skills: Object.fromEntries(Object.entries(skills).map(([skill, stat]) => [skill, breakdown([
-        [stat, value(stat)], ["Skilled Hero", skilled[skill] || 0], ["Level-up points", grants[skill]],
+        [stat, value(stat)], ["Skilled Hero", skilled[skill] || 0], ["Allocated points", grants[skill]],
         ...ancestryPart(origin.allSkills ?? origin[skill]),
+        ...(ancestry === "Changeling" && sheet.shiftingSkill === skill ? [["New Place, New Face", 2]] : []),
         ["Manual points / override", number(sheet[`skill:${skill}`])]
       ])]))
     };
@@ -238,7 +276,7 @@
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, derived, keyStats, resolveKey, saveMode, knownLanguages, capstone, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, derived, keyStats, resolveKey, saveMode, knownLanguages, languageOptions, languageSlots, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

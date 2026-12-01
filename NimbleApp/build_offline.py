@@ -64,7 +64,7 @@ def build() -> str:
         for path in images
     ) + "}"
     scripts = "\n".join(
-        f"<script>\n{(ROOT / filename).read_text(encoding='utf-8')}\n</script>"
+        f"<script{ ' id=\"offline-character-script\"' if filename == 'my_character.js' else ''}>\n{(ROOT / filename).read_text(encoding='utf-8')}\n</script>"
         for filename in ("character.js", "sheet.js", "app.js", "conditions.js", "my_character.js")
     )
     spells_markup = re.sub(r'\s*<label class="secret-toggle">.*?</label>', "", main_markup("index.html"))
@@ -84,7 +84,7 @@ def build() -> str:
     <main>
       <div id="offline-spell-view">{spells_markup}</div>
       <div id="offline-condition-view" hidden>{conditions_markup}</div>
-      <div id="offline-character-view" hidden>{character_markup}</div>
+      <!-- character-view-start --><div id="offline-character-view" hidden>{character_markup}</div><!-- character-view-end -->
     </main>
     <footer>
       <span>NIMBLE <b>&#10022;</b> OFFLINE PLAYER REFERENCE</span>
@@ -109,10 +109,12 @@ def build() -> str:
         document.body.classList.add("reference-embedded");
       }}
       function showPage() {{
-        const view = location.hash === "#conditions" ? "condition" : location.hash === "#character" ? "character" : "spell";
+        const view = location.hash === "#conditions" ? "condition"
+          : location.hash === "#character" && document.getElementById("offline-character-view") ? "character" : "spell";
         const panel = document.getElementById(`offline-${{view}}-view`);
         for (const id of ["spell", "condition", "character"]) {{
-          document.getElementById(`offline-${{id}}-view`).hidden = id !== view;
+          const section = document.getElementById(`offline-${{id}}-view`);
+          if (section) section.hidden = id !== view;
         }}
         const title = panel.querySelector("h1");
         document.title = `Nimble ${{title.textContent}} | Offline`;

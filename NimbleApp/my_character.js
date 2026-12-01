@@ -307,6 +307,17 @@
   };
   const ancestries = new Map(origins.ancestries.map((entry) => [entry.name, entry]));
   const backgrounds = new Map(origins.backgrounds.map((entry) => [entry.name, entry]));
+  const skillOptions = [["", "Unallocated"], ...Object.keys(sheetRules.skills).sort().map((name) => [name, name])];
+  const starterPointOptions = ["0", "1", "2", "3", "4"].map((count) => [count, count]);
+  function languageChoices(intelligence, ancestry, values, features = []) {
+    const granted = sheetRules.knownLanguages("", ancestry, intelligence, {}, features).split(", ");
+    const available = sheetRules.languageOptions.filter((language) => !granted.includes(language));
+    const slots = Array.from({ length: Math.min(available.length, sheetRules.languageSlots(intelligence)) }, (_, index) => `language:${index + 1}`);
+    return slots.map((key, index) => [
+      key, `INT language ${index + 1}`, available.filter((language) =>
+        !slots.some((other) => other !== key && values[other] === language))
+    ]);
+  }
   const utilities = new Map(spells.filter((spell) => spell.is_utility && !Object.hasOwn(rules.classes, spell.school))
     .map((spell) => [JSON.stringify([spell.school, spell.name]), spell]));
   const alphabetical = (a, b) => a.name.localeCompare(b.name);
@@ -668,7 +679,8 @@
     byId("my-play-defense").replaceChildren(tempHP, defense);
     byId("my-play-dice").replaceChildren(diceHint,
       playField("Current Hit Dice", "currentHitDice", tracked("currentHitDice", dice), { max: dice }), playTotal("Hit Dice", "Max Hit Dice", metrics["Hit Dice"]));
-    const extraMovement = [sheet.movement, features.some(({ name }) => name === "Explorer of the Wilds") && "Climbing Speed"].filter(Boolean);
+    const extraMovement = [sheet.movement, sheetRules.ancestryMovement(current.ancestry, sheet.armor),
+      features.some(({ name }) => name === "Explorer of the Wilds") && "Climbing Speed"].filter(Boolean);
     const speed = playTotal("Speed", "Speed", metrics.Speed, {}, extraMovement.join(" · "));
     const initiative = playTotal("Initiative", initiativeAdvantage ? "Initiative (Adv.)" : "Initiative",
       metrics.Initiative, { min: -9999 }, initiativeAdvantage ? "Lithe: Roll Initiative with advantage." : "");
@@ -839,6 +851,8 @@
     panel.hidden = !className;
     if (!className) {
       sheetTotals = undefined;
+      byId("my-ancestry-choices").replaceChildren();
+      byId("my-skill-choices").replaceChildren();
       return;
     }
     const ancestry = ancestries.get(ancestrySelect.value);
@@ -866,19 +880,14 @@
           choices: ["Normal", "Advantage", "Disadvantage"].map((value) => [value, value]) }));
       return card;
     });
-    const grants = sheetRules.skillGrants(level, sheet);
-    const allocated = Object.keys(skills).reduce((sum, skill) => sum + grants[skill] + sheetRules.number(sheet[`skill:${skill}`]), 0);
-    const budget = level - 1 + sheetRules.number(sheet.extraSkillPoints);
     const skillsGrid = sheetGrid(...Object.keys(skills).map((skill) => sheetInput(`${skill} points / adjustment`, `skill:${skill}`)));
-    const skillBudget = `${allocated} allocated · ${budget} available from levels and optional points. Overrides are allowed.`;
     if (refreshOnly) {
       for (const stat of sheetRules.stats) {
         statFields.querySelector(`[data-sheet-field="base:${stat}"]`).value = sheet[`base:${stat}`] ?? base[stat];
       }
-      statFields.querySelector(".character-note").textContent = skillBudget;
     } else {
       statFields.replaceChildren(preset, sheetGrid(...statCards), node("h3", "", "Skills"),
-        node("p", "character-note", skillBudget), sheetInput("Extra skill points", "extraSkillPoints"), skillsGrid);
+        node("p", "character-note", "These are manual adjustments. Use Allocate & reassign skill points for progression points."), skillsGrid);
       const final = sheetRules.capstone(features);
       if (final) {
         const options = [["", "Choose a stat"], ...sheetRules.stats.map((stat) => [stat, stat])];
@@ -890,8 +899,32 @@
       const input = statFields.querySelector(`[data-sheet-field="${key}"]`);
       if (input) for (const option of input.options) option.disabled = Boolean(option.value && option.value === sheet[other]);
     }
+    renderSheetChoices(current, ancestry, features);
     renderSheetEquipment(current, features, ancestry, refreshOnly);
     if (refreshOnly) refreshKeyText();
+  }
+
+  function renderSheetChoices(current, ancestry, features) {
+    const intelligence = sheetTotals.stats.INT.total;
+    const ancestryFields = byId("my-ancestry-choices");
+    const skillFields = byId("my-skill-choices");
+    const focused = document.activeElement?.dataset.sheetField;
+    const field = (label, key, choices, value = sheet[key] ?? "") => sheetInput(label, key, { choices, value });
+    const options = (values) => [["", "Choose"], ...values.map((value) => [value, value])];
+    const ancestryOptions = sheetRules.ancestryChoices(current, ancestry?.size);
+    const languages = languageChoices(intelligence, current.ancestry, sheet, features);
+    const inherited = sheetRules.knownLanguages("", current.ancestry, intelligence, {}, features);
+    ancestryFields.replaceChildren(node("p", "character-note", `Automatic languages: ${inherited}.`),
+      sheetGrid(...[...ancestryOptions, ...languages].map(([key, label, values]) => field(label, key, options(values)))));
+    if (ancestry) ancestryFields.prepend(node("p", "character-note", `${ancestry.trait}: ${ancestry.description}`));
+    if (current.ancestry === "Ratfolk") ancestryFields.append(field("Scurry: moved on the previous turn", "scurry", [["", "No"], ["yes", "Yes (+2 Defense)"]]));
+    const slots = sheetRules.skillSlots(current.level, sheet);
+    skillFields.replaceChildren(node("p", "character-note",
+      `${slots.filter(([key]) => Object.hasOwn(sheetRules.skills, sheet[key])).length} of ${slots.length} points assigned. Change any selection to reassign that point.`),
+      field("Optional starting skill points (GM approval)", "extraSkillPoints", starterPointOptions, String(Math.min(4, Math.max(0, sheetRules.number(sheet.extraSkillPoints))))),
+      sheetGrid(...slots.map(([key, label]) => field(label, key, skillOptions))));
+    if (focused) [...ancestryFields.querySelectorAll("select"), ...skillFields.querySelectorAll("select")]
+      .find((input) => input.dataset.sheetField === focused)?.focus({ preventScroll: true });
   }
 
     const heroic = {
@@ -1189,7 +1222,8 @@
     const adjustments = byId("my-sheet-adjustments");
     const climbs = features.some(({ name }) => name === "Explorer of the Wilds") ? " Class movement: climbing Speed (Explorer of the Wilds)." : "";
     byId("my-sheet-traits-summary").replaceChildren(...[
-      ["Known languages", sheetRules.knownLanguages(sheet.languages, ancestry?.name, stats.INT.total)], ["Size", sheet.size || ancestry?.size || "Medium"]
+      ["Known languages", sheetRules.knownLanguages(sheet.languages, ancestry?.name, stats.INT.total, sheet, features)],
+      ["Size", sheet.size || (ancestry?.size === "Small or Medium" && sheet.ancestrySize) || ancestry?.size || "Medium"]
     ].map(([label, text]) => {
       const pair = node("div", "");
       pair.append(node("dt", "sheet-label", label), node("dd", "", text));
@@ -1268,9 +1302,13 @@
     byId("my-level-guide-title").textContent = `Level up to ${pendingLevel}`;
     byId("my-level-hp").value = sheet[`hp:${pendingLevel}`] ?? sheetTotals.hitDie / 2;
     byId("my-level-roll-result").textContent = "The default is the flat HP increase. Roll or enter your own result.";
-    byId("my-level-skill").replaceChildren(new Option("Allocate later", ""));
-    for (const skill of Object.keys(sheetRules.skills)) byId("my-level-skill").add(new Option(skill));
+    byId("my-level-skill").replaceChildren(...skillOptions.map(([value, label]) => new Option(label, value)));
     byId("my-level-skill").value = sheet[`levelSkill:${pendingLevel}`] || "";
+    const movable = sheetRules.skillSlots(level, sheet).filter(([key]) => Object.hasOwn(sheetRules.skills, sheet[key]));
+    const move = byId("my-level-move-skill");
+    move.replaceChildren(new Option("Keep current allocations", ""), ...movable.map(([key, label]) => new Option(`${label}: ${sheet[key]}`, key)));
+    move.disabled = !movable.length;
+    updateLevelSkillMove();
     const subclass = byId("my-level-subclass");
     subclass.replaceChildren(new Option("Choose later", ""));
     for (const option of rules.classes[className]) subclass.add(new Option(option));
@@ -1279,6 +1317,15 @@
     previewLevel();
     byId("my-level-guide-title").focus();
   });
+  function updateLevelSkillMove() {
+    const source = byId("my-level-move-skill").value;
+    const target = byId("my-level-move-to");
+    target.replaceChildren(new Option("Choose a skill", ""), ...skillOptions.filter(([value]) => value && value !== sheet[source])
+      .map(([value, label]) => new Option(label, value)));
+    target.disabled = !source;
+    target.required = Boolean(source);
+  }
+  byId("my-level-move-skill").addEventListener("change", updateLevelSkillMove);
   byId("my-level-subclass").addEventListener("change", previewLevel);
   byId("my-level-roll").addEventListener("click", () => {
     const size = sheetTotals.hitDie;
@@ -1294,11 +1341,15 @@
   byId("my-level-apply").addEventListener("click", () => {
     const current = character();
     if (pendingLevel !== current.level + 1 || pendingLevel > 20 || !byId("my-level-hp").reportValidity()) return;
+    const move = byId("my-level-move-skill").value;
+    const destination = byId("my-level-move-to");
+    if (move && !destination.reportValidity()) return;
     const level = pendingLevel;
     const skill = byId("my-level-skill").value;
     sheet[`hp:${level}`] = String(sheetRules.number(byId("my-level-hp").value, sheetTotals.hitDie / 2));
     if (skill) sheet[`levelSkill:${level}`] = skill;
     else delete sheet[`levelSkill:${level}`];
+    if (move) sheet[move] = destination.value;
     const subclass = level === 3 ? byId("my-level-subclass").value : current.subclass;
     closeLevelGuide();
     levelSelect.value = String(level);
@@ -1956,7 +2007,7 @@
   const createBack = byId("my-create-back");
   const createNext = byId("my-create-next");
   const createCancel = byId("my-create-cancel");
-  const createSteps = ["Choose a class", "Choose your origin", "Set base stats", "Choose starting equipment", "Name and review"];
+  const createSteps = ["Choose a class", "Choose your origin", "Set base stats", "Choose languages and skills", "Choose starting equipment", "Name and review"];
   let draft;
   let createStep = 0;
   let creating = false;
@@ -1990,12 +2041,14 @@
     const hint = (text) => node("p", "character-note", text);
     const view = (value) => [...value.keys()].sort().map((name) => [name, name]);
     if (createStep === 0) {
-      createFields.replaceChildren(hint("Your character starts at level 1. You can level up or set another level on the finished sheet."),
+      createFields.replaceChildren(hint("Start at level 1 and use the sheet’s Level up button to advance."),
         createField("Class", "className", { required: true,
           choices: [["", "Choose a class"], ...sheetOptions(rules.classes)], change: () => { draft.base = null; } }));
     } else if (createStep === 1) {
+      const description = hint(ancestries.get(draft.ancestry)?.description || "");
       createFields.replaceChildren(hint("Choose an ancestry and background now, or leave them for later."),
-        createField("Ancestry", "ancestry", { choices: [["", "Choose later"], ...view(ancestries)] }),
+        createField("Ancestry", "ancestry", { choices: [["", "Choose later"], ...view(ancestries)],
+          change: (name) => { description.textContent = ancestries.get(name)?.description || ""; } }), description,
         createField("Background", "background", { choices: [["", "Choose later"], ...view(backgrounds)] }));
     } else if (createStep === 2) {
       const setArray = (name) => {
@@ -2021,6 +2074,21 @@
       createFields.replaceChildren(hint(`Key stats: ${sheetRules.classes[draft.className][0].replace(" ", " and ")}. Choose an array or edit the scores.`),
         preset, sheetGrid(...scores));
     } else if (createStep === 3) {
+      const int = Number(draft.INT);
+      const ancestry = ancestries.get(draft.ancestry);
+      const languages = languageChoices(int, draft.ancestry, draft);
+      const ancestryOptions = sheetRules.ancestryChoices(draft, ancestry?.size);
+      const selection = ([key, label, values]) => {
+        if (!values.includes(draft[key])) delete draft[key];
+        return createField(label, key, { choices: [["", "Choose"], ...values.map((value) => [value, value])],
+          required: true, change: key.startsWith("language:") ? () => renderCreateStep() : undefined });
+      };
+      createFields.replaceChildren(
+        hint(`Automatic languages: ${sheetRules.knownLanguages("", draft.ancestry, int)}.`),
+        sheetGrid(...ancestryOptions.map(selection), ...languages.map(selection)),
+        createField("Optional starting skill points (GM approval)", "extraSkillPoints", { choices: starterPointOptions, change: () => renderCreateStep() }),
+        sheetGrid(...sheetRules.skillSlots(1, draft).map(([key, label]) => createField(label, key, { choices: skillOptions, required: true }))));
+    } else if (createStep === 4) {
       const gear = Object.values(sheetRules.startingGear(draft.className)).filter(Boolean).join(", ");
       createFields.replaceChildren(createField("Starting equipment", "equipment", { choices: [
         ["class", "Class starting gear"], ["gold", "25 gp to buy equipment"], ["custom", "Add my own later"]
@@ -2030,6 +2098,9 @@
       for (const text of [
         `Level 1 ${draft.className}`, `Ancestry: ${draft.ancestry || "Choose later"}`, `Background: ${draft.background || "Choose later"}`,
         sheetRules.stats.map((stat) => `${stat} ${draft[stat]}`).join(" · "),
+        `Languages: ${sheetRules.knownLanguages("", draft.ancestry, Number(draft.INT), draft)}`,
+        ...sheetRules.ancestryChoices(draft, ancestries.get(draft.ancestry)?.size).map(([key, label]) => `${label}: ${draft[key]}`),
+        ...sheetRules.skillSlots(1, draft).map(([key, label]) => `${label}: ${draft[key]}`),
         { class: "Class starting gear", gold: "25 gp", custom: "Equipment to be added later" }[draft.equipment]
       ]) review.append(node("li", "", text));
       createFields.replaceChildren(createField("Character name", "name", { required: true }), review);
@@ -2051,7 +2122,7 @@
 
   const createViewport = window.frameElement?.matches(".nimble-reference") ? window.parent : null;
   createButton.addEventListener("click", () => {
-    draft = { className: "", ancestry: "", background: "", equipment: "class", name: "" };
+    draft = { className: "", ancestry: "", background: "", equipment: "class", name: "", extraSkillPoints: "0" };
     createStep = 0;
     createDialog.showModal();
     positionCreateDialog();
@@ -2088,6 +2159,11 @@
       return;
     }
     const newSheet = Object.fromEntries(sheetRules.stats.map((stat) => [`base:${stat}`, draft[stat]]));
+    newSheet.extraSkillPoints = draft.extraSkillPoints;
+    for (const [key] of [...sheetRules.ancestryChoices(draft, ancestries.get(draft.ancestry)?.size),
+      ...languageChoices(Number(draft.INT), draft.ancestry, draft), ...sheetRules.skillSlots(1, draft)]) {
+      if (draft[key]) newSheet[key] = draft[key];
+    }
     if (draft.equipment === "class") Object.assign(newSheet, sheetRules.startingGear(draft.className));
     else if (draft.equipment === "gold") newSheet.gold = "25";
     const profile = {

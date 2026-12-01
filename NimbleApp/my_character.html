@@ -10,10 +10,13 @@
     </div>
     <section class="character-filter" aria-label="Character setup">
       <button type="button" class="school-button active" id="my-create">Create Character</button>
-      <div class="character-fields character-setup-fields">
-        <label><span>CLASS</span><select id="my-class"><option value="">Choose a class</option></select></label>
-        <label><span>LEVEL</span><select id="my-level"></select></label>
-      </div>
+      <details class="character-options" id="my-manual-setup">
+        <summary>Advanced: change class or level manually</summary>
+        <div class="character-fields character-setup-fields">
+          <label><span>CLASS</span><select id="my-class"><option value="">Choose a class</option></select></label>
+          <label><span>LEVEL</span><select id="my-level"></select></label>
+        </div>
+      </details>
       <details class="character-options character-choice-panel" id="my-choices">
         <summary id="my-choices-summary">Feature Choices</summary>
         <label class="character-feature-note"><span>Subclass (optional)</span><select id="my-subclass" disabled><option value="">None selected</option></select></label>
@@ -28,6 +31,7 @@
           <label class="character-feature-note" id="my-second-background-field" hidden>Second background (GM approval)<select id="my-second-background"></select></label>
           <label class="character-feature-note" id="my-background-spell-field" hidden>Background Utility Spell<select id="my-background-spell"></select></label>
         </div>
+        <div id="my-ancestry-choices"></div>
         <form id="my-extra-form">
           <div class="origin-fields">
             <label class="character-feature-note">Ability source
@@ -85,7 +89,10 @@
           <li>Increase maximum Hit Dice by 1.</li>
           <li><label for="my-level-skill">Allocate your new skill point (optional)</label>
             <select id="my-level-skill"></select>
-            <p class="character-note">You can move a point between skills in the sheet after leveling up.</p>
+            <label for="my-level-move-skill">Move one previously allocated point (optional)</label>
+            <select id="my-level-move-skill"></select>
+            <label for="my-level-move-to">Move it to</label>
+            <select id="my-level-move-to" disabled></select>
           </li>
           <li id="my-level-subclass-field" hidden><label for="my-level-subclass">Choose a subclass</label>
             <select id="my-level-subclass"></select></li>
@@ -180,6 +187,10 @@
       <details class="character-options" id="my-sheet-stats" hidden>
         <summary>Edit stats, saves &amp; skills</summary>
         <div id="my-sheet-stat-fields"></div>
+      </details>
+      <details class="character-options" id="my-skill-allocation">
+        <summary>Allocate &amp; reassign skill points</summary>
+        <div id="my-skill-choices"></div>
       </details>
       <section class="sheet-panel" aria-labelledby="my-inventory-title">
         <div class="sheet-panel-heading">

@@ -77,8 +77,9 @@ prepared locally; it is not in the previously published GitHub version.
 ## Tavern integration
 
 The Library's **Nimble** view is `/tavern/library?view=nimble`. The site serves
-this folder's built HTML through an authenticated, non-cached route rather
-than exposing a public static copy. Keep `NimbleApp/Nimble-Spellbook-Offline.html`
+this folder's built HTML through a non-cached route. Guests receive spells and
+conditions without the character editor or account script. The Files view and
+profiles API still require sign-in. Keep `NimbleApp/Nimble-Spellbook-Offline.html`
 in the deployment's source tree. If Vercel's Root Directory is
 `adorable-accretion`, enable **Include source files outside of the Root Directory
 in the Build Step**. Confirm publication rights before deploying.

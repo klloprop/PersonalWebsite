@@ -131,6 +131,30 @@ test("ancestry languages are derived at INT zero or higher without duplicating m
   assert.equal(sheetRules.knownLanguages("Elvish", "Celestial", 0), "Common, Elvish, Celestial");
   assert.equal(sheetRules.knownLanguages("Elvish", "Celestial", -1), "Common, Elvish");
   assert.equal(sheetRules.knownLanguages("common, Dwarvish", "Gnome", 2), "Common, Dwarvish");
+  assert.equal(sheetRules.knownLanguages("", "Elf", 1, { "language:1": "Goblin", "language:2": "Dwarvish" }), "Common, Elvish, Goblin");
+  assert.equal(sheetRules.knownLanguages("", "Elf", 0, { "language:1": "Goblin" }), "Common, Elvish");
+  assert.equal(sheetRules.knownLanguages("", "Elf", -1, {}, [{ name: "Thieves’ Cant" }]), "Common, Thieves’ Cant");
+});
+
+test("selected ancestry abilities apply only while eligible", () => {
+  const fiendkin = { className: "Hunter", level: 1, ancestry: "Fiendkin" };
+  assert.equal(sheetRules.saveMode(fiendkin, { flamebornSave: "WIL" }, "WIL"), "Advantage");
+  assert.equal(sheetRules.saveMode(fiendkin, { flamebornSave: "INT" }, "INT"), "Disadvantage");
+  assert.equal(sheetRules.saveMode({ ...fiendkin, className: "Mage" }, { flamebornSave: "STR" }, "STR"), "Disadvantage");
+  const result = (ancestry, shiftingSkill) => sheetRules.derived({ ...fiendkin, ancestry }, { shiftingSkill }, [], {}).skills;
+  assert.equal(result("Changeling", "Might").Might.total, result("Human", "Might").Might.total + 1);
+  assert.equal(result("Changeling", "Arcana").Might.total, result("", "Might").Might.total);
+  assert.match(sheetRules.ancestryMovement("Birdfolk", "Cheap Hides"), /Flying Speed/);
+  assert.match(sheetRules.ancestryMovement("Birdfolk", "Rusty Mail"), /unavailable/);
+});
+
+test("optional starting and level skill points can be reassigned without adding extra points", () => {
+  const sheet = { extraSkillPoints: "2", "startSkill:1": "Might", "startSkill:2": "Might", "levelSkill:2": "Lore" };
+  assert.equal(sheetRules.skillGrants(1, sheet).Might, 2);
+  assert.equal(sheetRules.skillGrants(1, sheet).Lore, 0);
+  const moved = sheetRules.skillGrants(2, { ...sheet, "startSkill:1": "Finesse" });
+  assert.deepEqual([moved.Might, moved.Lore, moved.Finesse], [1, 1, 1]);
+  assert.equal(Object.values(moved).reduce((sum, value) => sum + value, 0), 3);
 });
 
 test("equipped armor contribution excludes shield and manual Defense bonuses", () => {

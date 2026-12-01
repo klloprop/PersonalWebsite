@@ -5,15 +5,19 @@ import tavernStyle from '../../../styles/nimble-frame.css?raw';
 
 export const prerender = false;
 
-const hostedReference = reference
-	.replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*)"/, "$1; connect-src 'self'\"")
-	.replace('</head>', () => `<style>${tavernStyle}</style>\n</head>`);
+const hostedReference = reference.replace('</head>', () => `<style>${tavernStyle}</style>\n</head>`);
+const accountReference = hostedReference
+	.replace(/(<meta http-equiv="Content-Security-Policy" content="[^"]*)"/, "$1; connect-src 'self'\"");
+
+const guestReference = hostedReference
+	.replace(/<!-- character-view-start -->[\s\S]*?<!-- character-view-end -->/, '')
+	.replace(/<script id="offline-(?:features|origins|character-script)"[^>]*>[\s\S]*?<\/script>/g, '')
+	.replace(/<a href="#character">My Character<\/a>/g, '<a href="/tavern/login" target="_top">Sign in for My Character</a>');
 
 export const GET: APIRoute = ({ locals }) => {
-	if (!locals.user) return new Response(null, { status: 401 });
-	const profileScope = encodeURIComponent(locals.user.username);
-	const html = hostedReference.replace('</head>', () =>
-		`<script data-profile-scope="${profileScope}">${accountScript}</script>\n</head>`);
+	const profileScope = locals.user && encodeURIComponent(locals.user.username);
+	const html = profileScope ? accountReference.replace('</head>', () =>
+		`<script data-profile-scope="${profileScope}">${accountScript}</script>\n</head>`) : guestReference;
 	return new Response(html, {
 		headers: {
 			'Content-Type': 'text/html; charset=utf-8',
