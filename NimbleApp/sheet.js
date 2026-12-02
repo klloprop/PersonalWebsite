@@ -158,6 +158,45 @@
     return { armor, shield, weapons, inventory };
   }
 
+  function inventoryItems(sheet) {
+    if (sheet.inventoryVersion === "1") {
+      return Object.entries(sheet).filter(([key]) => /^item:\d+$/.test(key)).flatMap(([key, value]) => {
+        try {
+          const item = JSON.parse(value);
+          if (item && typeof item.name === "string" && ["armor", "shield", "weapon", "item"].includes(item.kind)) return [item];
+        } catch (error) {
+          console.warn(`Could not read inventory ${key}.`, error);
+          return [];
+        }
+        console.warn(`Invalid inventory ${key}.`);
+        return [];
+      });
+    }
+    return [
+      ...(sheet.armor ? [{ name: sheet.armor, kind: "armor", base: sheet.armor, equipped: true,
+        ...(sheet.armor === "Custom" ? { defense: number(sheet.customArmor) } : {}) }] : []),
+      ...(sheet.shield ? [{ name: sheet.shield, kind: "shield", base: sheet.shield, equipped: true }] : []),
+      ...(sheet.weapons || "").split(/\r?\n|,\s*(?![^()]*\))/).map((name) => name.trim()).filter(Boolean)
+        .map((name) => ({ name, kind: "weapon", base: Object.hasOwn(weapons, name) ? name : "", equipped: true }))
+    ];
+  }
+
+  function equipInventoryItem(items, index) {
+    const item = items[index];
+    if (!item || item.kind === "item") return items;
+    return items.map((other, at) => at === index ? { ...other, equipped: !item.equipped }
+      : !item.equipped && item.kind !== "weapon" && item.kind === other.kind && other.equipped
+        ? { ...other, equipped: false } : other);
+  }
+
+  function writeInventory(sheet, items) {
+    for (const key of Object.keys(sheet)) {
+      if (/^item:\d+$/.test(key) || ["armor", "customArmor", "shield", "weapons"].includes(key)) delete sheet[key];
+    }
+    sheet.inventoryVersion = "1";
+    items.forEach((item, index) => { sheet[`item:${index}`] = JSON.stringify(item); });
+  }
+
   function breakdown(parts) {
     return { parts, total: parts.reduce((sum, [, value]) => sum + value, 0) };
   }
@@ -237,14 +276,19 @@
     const value = (stat) => totals[stat].total;
     const key = Math.max(...keyStats(className).map(value));
     const has = (name) => features.some((feature) => feature.name === name);
-    const gear = Object.hasOwn(armor, sheet.armor) ? sheet.armor : "";
+    const items = inventoryItems(sheet);
+    const equippedArmor = items.find(({ kind, equipped }) => kind === "armor" && equipped);
+    const equippedShield = items.find(({ kind, equipped }) => kind === "shield" && equipped);
+    const gear = (equippedArmor && Object.hasOwn(armor, equippedArmor.base) && equippedArmor.base) ||
+      (equippedArmor?.defense !== undefined ? "Custom" : "");
     const [armorValue, armorStat, cap, secondStat] = armor[gear];
-    const armorDefense = breakdown(gear ? [[gear, gear === "Custom" ? number(sheet.customArmor) : armorValue],
+    const armorDefense = breakdown(gear ? [[equippedArmor.name, number(equippedArmor.defense, armorValue)],
       ...(armorStat ? [[cap ? `${armorStat} (max ${cap})` : armorStat, Math.min(value(armorStat), cap ?? Infinity)]] : []),
       ...(secondStat ? [[secondStat, value(secondStat)]] : [])]
       : [["DEX (unarmored)", value("DEX")], ...(className === "Zephyr" ? [["Iron Defense", value("STR") * (level >= 5 ? 3 : 1)]] : [])]);
     const defense = [...armorDefense.parts];
-    if (sheet.shield && Object.hasOwn(shields, sheet.shield)) defense.push([sheet.shield, shields[sheet.shield]]);
+    if (equippedShield) defense.push([equippedShield.name, number(equippedShield.defense,
+      Object.hasOwn(shields, equippedShield.base) ? shields[equippedShield.base] : 0)]);
     if (ancestry === "Ratfolk" && sheet.scurry === "yes") defense.push(["Scurry (moved last turn)", 2]);
     const swift = !gear && has("Swift Feet") ? (has("Swift Feet (2)") ? 4 : 2) : 0;
     const measure = (key, parts) => breakdown([...parts, ...ancestryPart(origin[key]), ...backgroundParts(key),
@@ -262,7 +306,7 @@
     const grants = skillGrants(level, sheet);
     const transfers = skillTransfers(level, sheet);
     return {
-      stats: totals, hitDie, key, armorDefense, initiativeAdvantage: Boolean(origin.initiativeAdvantage),
+      stats: totals, hitDie, key, armorDefense, items, initiativeAdvantage: Boolean(origin.initiativeAdvantage),
       metrics: {
         "Max HP": measure("Max HP", [["Starting HP", startingHP], ...hpSteps]),
         "Hit Dice": measure("Hit Dice", [["Level", level], ...(has("Potent Bloom") ? [["Potent Bloom (KEY)", key]] : [])]),
@@ -311,7 +355,7 @@
     if (paid) return actionCostLabel(paid[1] ?? "1");
     if (/^action\b/i.test(activation) || /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?action:/i.test(description)) return "1 action";
     if (/^passive\b/i.test(activation)) return "Passive";
-    return "No listed cost";
+    return "";
   }
 
   function actionCostLabel(count, free = "action") {
@@ -324,7 +368,7 @@
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

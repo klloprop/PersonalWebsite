@@ -95,13 +95,16 @@ In the Tavern, the Library embed expands while the wizard is open, even when
 no character is loaded.
 Choose INT languages and applicable ancestry options during
 creation or under **Advanced setup → Origin & abilities**. Fixed ancestry modifiers, such as Dwarf's extra Hit Dice
-and Wound, are included in the displayed totals. Use manual adjustments for
-bonuses that depend on a choice or a combat trigger. Hover over or focus equipped armor to see its Defense
-contribution. Equipment, gold,
-inventory, and languages remain visible farther down the sheet. Edit gold,
-silver, and copper directly beside the inventory slot counter. Hover or focus
-an equipped weapon, the inventory slot counter, or an active condition badge
-for details. Weapon attacks and ability costs appear on the play tabs.
+and Wound, are included in the displayed totals. Use **Override** for manual
+adjustments, including reallocating progression skill points and changing the
+maximum inventory slots. Edit the ancestry name on the dashboard for flavor; hover for
+the original name. **Inventory & languages** contains equipment, editable coins
+and used slots, plus known languages. Use **+** to add a catalog or custom item.
+Equip and unequip items without losing them, and edit names, supported stats,
+and notes in the item editor. Notes are not used in calculations. Use the
+miscellaneous gear textbox for small items. Item stats and notes appear directly
+on the inventory cards. Weapon attacks and ability costs appear on the play tabs.
+The Spells header shows the maximum spell tier next to the mana pool, if applicable.
 
 Backgrounds with fixed bonuses or penalties update the sheet automatically.
 Use the controls by the wound tracker and rest buttons for Devoted Protector,

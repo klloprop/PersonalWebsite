@@ -98,9 +98,6 @@ h1, h2, h3, p { margin-top: 0; }
 .class-sheet-notes { display: grid; gap: 8px; }
 .class-sheet-note { padding: 9px 12px; border-left: 3px solid #827356; background: #f0ebdd; }
 .class-sheet-note small { color: var(--muted); }
-.casting-summary:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; margin-top: 14px; }
-.casting-summary > div { padding: 10px 12px; border: 1px solid var(--rule); background: #fbf8f1; }
-.casting-summary output { display: block; margin: 4px 0; font-weight: bold; }
 .hero-sheet { margin-block: 18px; }
 .sheet-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .character-setup {
@@ -246,8 +243,6 @@ h1, h2, h3, p { margin-top: 0; }
   --play-hint-fill: #fffaf1;
   --play-hint-text: #352305;
   --play-ready: #efb369;
-  --play-spent: #fffaf1;
-  --play-spent-line: #897667;
   --play-icon-filter: brightness(.22);
   --attack-cost: #edd9ac;
   --attack-damage: #f8ded7;
@@ -262,8 +257,6 @@ h1, h2, h3, p { margin-top: 0; }
   --play-hint-fill: #21160e;
   --play-hint-text: #fff;
   --play-ready: #f6c07a;
-  --play-spent: #fff;
-  --play-spent-line: #fff;
   --play-icon-filter: none;
   --attack-cost: #624520;
   --attack-damage: #663535;
@@ -374,10 +367,9 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-tooltip > span + span { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--play-line); }
 .sheet-hint-anchor { position: relative; cursor: help; }
 .sheet-hint-anchor > .sheet-breakdown { inset-inline: 0 auto; transform: none; }
-#my-sheet-slots .sheet-breakdown { inset-inline: auto 0; }
 .sheet-hint-anchor:is(:hover, :focus) > .sheet-breakdown,
 .play-condition-badge:is(:hover, :focus) > .sheet-breakdown { visibility: visible; }
-.play-identity, .play-motion, .play-pair, .play-resources, .play-dice, #my-play-mana {
+.play-identity, .play-motion, .play-pair, .play-resources, .play-dice {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
 }
 .play-pair, .play-dice { position: relative; gap: 0; }
@@ -394,7 +386,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   min-height: 42px; border-radius: 0 0 5px 5px; align-content: center;
 }
 .play-resources .play-cell > strong { grid-row: 1; }
-.play-resources .play-cell:only-child { grid-column: 1 / -1; width: min(100%, 8rem); justify-self: center; }
+.play-resources > .play-cell:only-child { grid-column: 1 / -1; width: min(100%, 8rem); justify-self: center; }
 .play-resource:hover > .sheet-breakdown, .play-resource:focus-within > .sheet-breakdown { visibility: visible; }
 .play-dice { border-top: 2px solid var(--play-line); }
 .play-dice-hint {
@@ -497,26 +489,59 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .hero-sheet .play-tabs [role="tab"] { font-size: clamp(1.05rem, 3vw, 1.65rem); padding: 8px 12px; }
 .play-note { margin: 12px 0; padding: 6px 10px; border-inline-start: 3px solid var(--play-line); }
 .play-tabs [aria-selected="true"], #my-sheet-override[aria-pressed="true"] { outline: 2px solid var(--play-line); outline-offset: 2px; }
-.play-turn { justify-content: space-between; margin-block: 20px 24px; }
+.play-turn { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-block: 20px 24px; }
+.play-turn > button { justify-self: end; }
+.play-actions-remaining { font-weight: bold; font-size: .9rem; }
 .play-points { flex: 1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 38px; padding: 12px; }
 .play-point {
   position: relative; width: 45px; height: 45px; padding: 0; border: 0; background: transparent;
 }
 .play-point::after {
-  content: ""; position: absolute; inset: 7px; background: var(--play-spent);
-  border: 1px solid var(--play-spent-line); transform: rotate(45deg);
+  content: ""; position: absolute; inset: 7px; background: var(--play-ready);
+  border: 1px solid var(--play-line); opacity: .22; transform: rotate(45deg);
 }
-.play-point[aria-pressed="true"]::after { background: var(--play-ready); border-color: var(--play-line); }
+.play-point[aria-pressed="true"]::after { opacity: 1; }
 .play-point + .play-point::before {
-  content: ""; position: absolute; width: 21px; height: 2px; background: var(--play-spent-line);
-  right: calc(100% + 8px); top: 50%;
+  content: ""; position: absolute; width: 21px; height: 2px; background: var(--play-line);
+  right: calc(100% + 8px); top: 50%; opacity: .3;
 }
-.play-point[aria-pressed="true"] + .play-point[aria-pressed="true"]::before { background: var(--play-line); }
+.play-point[aria-pressed="true"] + .play-point[aria-pressed="true"]::before { opacity: 1; }
 .play-cards, .play-body .character-feature-list { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .play-action-card { display: flex; gap: 8px; align-items: center; padding: 10px; }
 .play-action-card :is(h4, p) { margin: 0; }
 .play-action-card p { margin-top: 2px; font-size: .9rem; }
 .play-weapon { display: grid; align-content: start; gap: 8px; overflow-wrap: anywhere; }
+.sheet-secondary { display: grid; gap: 6px; margin-top: 20px; }
+.sheet-secondary > details { margin: 0; }
+#my-sheet-slots {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px;
+  border: 1px solid var(--play-line); border-radius: 6px; font-size: .75rem; font-weight: bold;
+}
+#my-sheet-slots label { display: flex; align-items: center; gap: 6px; margin: 0; }
+#my-sheet-slots input {
+  width: 6ch; padding: 3px 4px; border: 1px solid var(--play-line); border-radius: 4px;
+  background: var(--play-hint-fill); color: var(--play-hint-text); text-align: center;
+  font: inherit; font-variant-numeric: tabular-nums; appearance: textfield;
+}
+#my-sheet-slots input::-webkit-inner-spin-button { appearance: none; }
+.inventory-slot-max { color: var(--play-caption); }
+.inventory-editor { display: grid; gap: 8px; margin-block: 8px; padding: 10px; border: 1px solid var(--rule); border-radius: 8px; }
+.inventory-editor > button { justify-self: start; }
+.inventory-item-controls { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 4px; }
+.sheet-item :is(.inventory-description, .inventory-notes) { margin: 0; font-size: .9rem; }
+.inventory-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sheet-equipment:has(.sheet-item), .sheet-inventory:has(.sheet-item) {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 8px;
+  padding: 0; list-style: none;
+}
+.sheet-item {
+  border: 1px solid var(--play-line); border-radius: 6px; padding: 8px;
+  background: var(--play-fill); color: var(--play-text); overflow-wrap: anywhere;
+}
+.sheet-inventory li.sheet-item { margin-block-start: 0; }
+.hero-sheet .sheet-item.inventory-carried {
+  border: 1px dashed var(--play-line);
+}
 .play-card-heading, .play-attack-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
 .play-card-heading { justify-content: space-between; }
 .play-card-heading .ability-name { margin-bottom: 0; }
@@ -544,6 +569,22 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-spell-heading { margin-top: 28px; border-top: 2px solid var(--play-line); padding-top: 10px; }
 .play-spell-heading h3 { margin: 0; display: flex; align-items: center; gap: 6px; }
 .play-spell-heading h3::before { content: ""; width: 34px; height: 39px; background: var(--image-SpellsIcon) center / contain no-repeat; }
+#my-spell-limits { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; max-width: 100%; }
+#my-spell-limits > .play-cell { justify-content: center; max-width: 17rem; padding-inline: 8px; }
+#my-spell-limits > .play-cell output { font-size: .9rem; }
+.play-mana-pool:not(:empty) {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-self: center;
+  border: 2px solid var(--play-line); border-radius: 6px;
+  background: var(--play-fill); color: var(--play-text);
+}
+#my-spell-limits > .play-mana-pool { width: min(100%, 11rem); }
+.play-resources > .play-mana-pool { grid-column: 1 / -1; width: min(100%, 13rem); }
+.play-mana-pool > .play-cell {
+  display: grid; grid-template: auto auto / minmax(0, 1fr); align-content: center;
+  justify-content: stretch; border: 0; background: transparent; padding-inline: 8px;
+}
+.play-mana-pool > .play-cell + .play-cell { border-inline-start: 1px solid var(--play-line); border-radius: 0; }
+.play-mana-pool > .play-cell > :is(input, output) { grid-row: 1; font-variant-numeric: tabular-nums; }
 .play-ability small { color: var(--play-caption); }
 .hero-sheet .spell-card { border-width: 2px; }
 .hero-sheet .spell-heading { flex-wrap: wrap; }
@@ -623,8 +664,10 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   .play-dashboard .play-skills .play-cell > .sheet-label { grid-area: 1 / 1; text-align: start; }
   .play-dashboard .play-skills .play-cell > :is(input, output) { grid-area: 1 / 2; }
   .play-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #my-tab-inventory { grid-column: 1 / -1; }
   .hero-sheet .play-tabs [role="tab"] { min-height: 44px; padding-inline: 2px; font-size: .9rem; }
   .play-points { gap: 0 14px; padding: 4px 6px; }
+  .play-turn { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: 3px; }
   .play-point + .play-point::before { width: 9px; right: calc(100% + 2.5px); }
   .play-cards, .play-body .character-feature-list { grid-template-columns: 1fr; }
 }
@@ -633,8 +676,6 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 #my-level-guide { margin-bottom: 12px; }
 #my-level-guide li { margin-block: 6px; }
 #my-level-hp { max-width: 9em; }
-#my-mana-stat-field { font-size: 13px; }
-#my-mana-stat { width: 7em; margin-left: 6px; padding: 4px; font: inherit; }
 .character-fields.character-setup-fields { grid-template-columns: minmax(0, 1fr) minmax(78px, 110px); }
 .character-spell-list .school-section { margin-top: 20px; }
 .character-spell-list .school-heading h2 { font-size: 20px; }

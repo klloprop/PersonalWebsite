@@ -122,7 +122,7 @@
           <div class="play-pair play-defense" id="my-play-defense"></div>
           <div class="play-resources" id="my-play-resources"></div>
         </div>
-        <div class="play-ancestry play-cell"><strong id="my-play-ancestry"></strong><span>Ancestry</span></div>
+        <label class="play-ancestry play-cell"><input id="my-play-ancestry" maxlength="80"><span>Ancestry</span></label>
         <div class="play-dice" id="my-play-dice"></div>
         <div class="play-motion" id="my-play-motion"></div>
         <div class="play-portrait">
@@ -176,9 +176,11 @@
           <button type="button" id="my-tab-exploration" role="tab" data-mode="exploration" aria-selected="true" aria-controls="my-play-panel">Exploration</button>
           <button type="button" id="my-tab-actions" role="tab" data-mode="actions" aria-selected="false" aria-controls="my-play-panel" tabindex="-1">Actions</button>
           <button type="button" id="my-tab-reactions" role="tab" data-mode="reactions" aria-selected="false" aria-controls="my-play-panel" tabindex="-1">Reactions</button>
+          <button type="button" id="my-tab-inventory" role="tab" data-mode="inventory" aria-selected="false" aria-controls="my-inventory-panel" tabindex="-1">Inventory &amp; languages</button>
         </div>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
           <div id="my-turn" class="play-turn" hidden>
+            <output id="my-actions-remaining" class="play-actions-remaining"></output>
             <div id="my-action-points" class="play-points" aria-label="Action points"></div>
             <button id="my-end-turn" type="button">End turn</button>
           </div>
@@ -187,19 +189,17 @@
           <div id="my-unlocks"></div>
           <div id="my-origin-abilities"></div>
           <section id="my-play-spells" aria-labelledby="my-spells-title" hidden>
-            <div class="play-spell-heading"><h3 id="my-spells-title" tabindex="-1">Spells</h3><div id="my-play-mana"></div></div>
+            <div class="play-spell-heading">
+              <h3 id="my-spells-title" tabindex="-1">Spells</h3>
+              <div id="my-spell-limits">
+                <div id="my-play-mana" class="play-mana-pool" role="group" aria-label="Casting resource"></div>
+                <div class="play-cell"><output id="my-max-tier"></output><span>Maximum spell tier</span></div>
+              </div>
+            </div>
             <div id="my-spells"></div>
           </section>
         </section>
-      </div>
-      <details class="character-options" id="my-sheet-stats" hidden>
-        <summary>Edit stats, saves &amp; skills</summary>
-        <div id="my-sheet-stat-fields"></div>
-      </details>
-      <details class="character-options" id="my-skill-allocation">
-        <summary>Allocate &amp; reassign skill points</summary>
-        <div id="my-skill-choices"></div>
-      </details>
+        <section id="my-inventory-panel" role="tabpanel" aria-labelledby="my-tab-inventory" hidden>
       <section class="sheet-panel" aria-labelledby="my-inventory-title">
         <div class="sheet-panel-heading">
           <h3 id="my-inventory-title">Equipment &amp; inventory</h3>
@@ -210,32 +210,36 @@
         </div>
         <h4>Equipped</h4>
         <ul class="sheet-equipment" id="my-sheet-equipped"></ul>
-        <h4>Carried inventory</h4>
+        <div class="sheet-panel-heading">
+          <h4>Carried inventory</h4>
+          <button type="button" id="my-item-add" class="school-button" aria-label="Add inventory item" aria-controls="my-item-editor" aria-expanded="false">+</button>
+        </div>
+        <div id="my-item-editor" hidden></div>
         <ul class="sheet-inventory" id="my-sheet-inventory"></ul>
+        <div id="my-sheet-misc"></div>
+        <button type="button" class="school-button" id="my-starting-gear">Use class starting gear</button>
       </section>
-      <details class="character-options" id="my-sheet-gear">
-        <summary>Edit equipment &amp; inventory</summary>
-        <div id="my-sheet-gear-fields"></div>
-      </details>
       <section class="sheet-panel" aria-labelledby="my-languages-title">
         <h3 id="my-languages-title">Languages &amp; size</h3>
         <dl id="my-sheet-traits-summary" class="sheet-traits"></dl>
       </section>
+        </section>
+      </div>
+      <details class="character-options" id="my-sheet-stats" hidden>
+        <summary>Edit base stats &amp; saves</summary>
+        <div id="my-sheet-stat-fields"></div>
+      </details>
+      <section class="sheet-secondary" id="my-sheet-overrides" aria-label="Other sheet adjustments" hidden>
+      <details class="character-options" id="my-skill-allocation">
+        <summary>Allocate &amp; reassign skill points</summary>
+        <div id="my-skill-choices"></div>
+      </details>
       <details class="character-options" id="my-sheet-traits">
         <summary>Edit languages, movement &amp; other adjustments</summary>
         <div id="my-sheet-adjustments"></div>
       </details>
-      <details class="character-options">
-        <summary>Casting rules and limits</summary>
-    <div id="my-casting" class="casting-summary" hidden>
-      <div id="my-mana-box"><span id="my-resource-label" class="eyebrow">MANA</span><output id="my-mana"></output>
-        <label id="my-mana-stat-field" hidden><span id="my-mana-stat-label"></span><input id="my-mana-stat" type="number" step="1" placeholder="Optional"></label>
-      </div>
-        </details>
       </section>
-      <div id="my-tier-box"><span class="eyebrow">MAXIMUM SPELL TIER</span><output id="my-max-tier"></output></div>
-      <div id="my-dice-box" hidden><span id="my-dice-label" class="eyebrow"></span><output id="my-dice"></output></div>
-    </div>
+    </section>
     <dialog id="my-create-dialog" aria-labelledby="my-create-title">
       <form id="my-create-form">
         <header><p class="eyebrow" id="my-create-progress"></p><h2 id="my-create-title" tabindex="-1"></h2></header>

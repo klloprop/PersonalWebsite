@@ -57,7 +57,7 @@ test("ability cost labels distinguish explicit costs, triggered effects, and mis
   assert.equal(sheetRules.abilityCost({ description: "2 actions: Reaction." }, "reactions"), "2 actions");
   assert.equal(sheetRules.abilityCost({ description: "Castable only while Defending." }, "reactions"), "When Defending");
   assert.equal(sheetRules.abilityCost({ activation: "Passive" }, "actions"), "Passive");
-  assert.equal(sheetRules.abilityCost({ description: "An ally gains 1 action." }, "actions"), "No listed cost");
+  assert.equal(sheetRules.abilityCost({ description: "An ally gains 1 action." }, "actions"), "");
 });
 
 test("KEY uses the highest current class KEY stat and ignores higher secondary stats", () => {
@@ -241,6 +241,35 @@ test("equipped armor contribution excludes shield and manual Defense bonuses", (
     { armor: "Custom", customArmor: "5", shield: "Wooden Buckler", "bonus:Defense": "2" }, [], {});
   assert.equal(result.armorDefense.total, 5);
   assert.equal(result.metrics.Defense.total, 7 + sheetRules.shields["Wooden Buckler"]);
+});
+
+test("legacy gear round-trips and unequipped armor stops contributing to Defense", () => {
+  const sheet = { ...sheetRules.startingGear("Oathsworn"), inventory: "Manacles\nNotes" };
+  const totals = () => sheetRules.derived({ className: "Oathsworn", level: 1 }, sheet, [], {});
+  const initial = totals();
+  const items = initial.items;
+  assert.deepEqual(items.map(({ name }) => name), ["Rusty Mail", "Wooden Buckler", "Mace"]);
+  items.push({ name: "Runed Coat", kind: "armor", base: "Cheap Hides", defense: 9, equipped: false, notes: "+900 Defense (flavor)" });
+  sheetRules.writeInventory(sheet, sheetRules.equipInventoryItem(items, 3));
+  assert.equal(totals().armorDefense.total, 9 + initial.stats.DEX.total);
+  assert.equal(totals().items[0].equipped, false);
+  assert.equal(totals().items[3].notes, "+900 Defense (flavor)");
+  assert.equal(sheet.inventory, "Manacles\nNotes");
+  sheetRules.writeInventory(sheet, []);
+  assert.deepEqual(totals().items, []);
+  assert.equal(totals().metrics.Defense.total, initial.stats.DEX.total);
+});
+
+test("custom wearables preserve legacy fixed Defense and flavor-only wearables stay unarmored", () => {
+  const sheet = { armor: "Custom", customArmor: "7" };
+  const totals = () => sheetRules.derived({ className: "Zephyr", level: 1 }, sheet, [], {});
+  const items = totals().items;
+  assert.equal(totals().metrics.Defense.total, 7);
+  sheetRules.writeInventory(sheet, [{ ...items[0], base: "", name: "Runed Robe" }]);
+  assert.equal(totals().metrics.Defense.total, 7);
+  sheetRules.writeInventory(sheet, [{ kind: "armor", name: "Silk Robe", equipped: true, notes: "+7 Defense" }]);
+  const unarmored = totals();
+  assert.equal(unarmored.metrics.Defense.total, unarmored.stats.DEX.total + unarmored.stats.STR.total);
 });
 
 test("sheet totals separate starting stats, feature picks, and manual bonuses", () => {

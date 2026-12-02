@@ -36,7 +36,7 @@
     button.addEventListener("click", () => showSetupPanel(button.getAttribute("aria-expanded") === "true" ? "" : button.getAttribute("aria-controls")));
   }
   const featureChoices = byId("my-feature-choices");
-  const manaInput = byId("my-mana-stat");
+  const manaTracker = byId("my-play-mana");
   const status = byId("my-status");
   const output = byId("my-unlocks");
   const spellOutput = byId("my-spells");
@@ -265,29 +265,7 @@
       : subclassSelect.disabled ? "Subclasses are available from level 3." : "";
   }
 
-  function updateMana(resource) {
-    const stat = manaInput.valueAsNumber;
-    const formula = `${resource.stat}${resource.multiplier === 1 ? "" : ` × ${resource.multiplier}`}${resource.bonus ? ` + ${resource.bonus}` : ""}`;
-    byId("my-mana").textContent = `${Number.isInteger(stat) ? Math.max(0, stat * resource.multiplier + resource.bonus) : formula} ${resource.unit}`;
-  }
-
-  function renderCasting(current, entries) {
-    const resource = rules.castingResource(current);
-    const secondary = rules.secondaryResource(current);
-    const artificer = current.className === "Manawright (Artificer)";
-    byId("my-resource-label").textContent = artificer ? "Max Mana Dice" : "Mana";
-    byId("my-mana-box").hidden = !resource.stat && Boolean(secondary);
-    byId("my-tier-box").hidden = Boolean(secondary) && (!resource.stat || artificer);
-    byId("my-dice-box").hidden = !secondary || Boolean(secondary.combatRule);
-    byId("my-dice-label").textContent = secondary?.label || "";
-    byId("my-dice").textContent = secondary?.value || "";
-    byId("my-casting").hidden = false;
-    byId("my-mana-stat-field").hidden = !resource.stat;
-    byId("my-mana-stat-label").textContent = resource.stat ? `Current ${resource.stat} score` : "";
-    manaInput.value = manaStats[resource.stat] ?? sheetTotals?.stats[resource.stat]?.total ?? "";
-    manaInput.placeholder = "From sheet";
-    if (resource.stat) updateMana(resource);
-    else byId("my-mana").textContent = resource.text;
+  function renderSpellTier(current, entries) {
     const leveled = entries.filter(({ spell }) => spell.tier > 0);
     const progressionTier = current.subclass === "Reaver (story)" ? 0 : rules.maxTier(current);
     const standardTier = Math.max(progressionTier, ...leveled.filter(({ state }) => state !== "conditional").map(({ spell }) => spell.tier));
@@ -589,7 +567,7 @@
       if (!input.reportValidity()) return;
       if (onChange) onChange(input.value);
       else writeSheet(key, input.value);
-      if (key === "preset" || key === "weaponCatalog") input.value = "";
+      if (key === "preset") input.value = "";
       renderSheet(character(), currentFeatures(), true);
     });
     field.append(input);
@@ -687,8 +665,12 @@
     const keyAttributes = sheetRules.keyStats(current.className);
     if (document.activeElement !== playName) playName.value = nameInput.value;
     byId("my-sheet-subtitle").textContent = [`Level ${current.level}`, current.className, current.subclass].filter(Boolean).join(" · ");
-    byId("my-play-ancestry").textContent = ancestry?.name ||
+    const ancestryName = ancestry?.name ||
       (ancestrySelect.value === "__custom" ? extraAbilities.find(({ kind }) => kind === "Ancestry")?.name || "Custom" : "Not chosen");
+    const ancestryField = byId("my-play-ancestry");
+    if (ancestryField !== document.activeElement) ancestryField.value = sheet.ancestryLabel || ancestryName;
+    ancestryField.placeholder = ancestryName;
+    ancestryField.title = `Original ancestry: ${ancestryName}`;
     const hp = Math.max(0, metrics["Max HP"].total);
     const dice = Math.max(0, metrics["Hit Dice"].total);
     const saveMode = (stat) => sheet[`save:${stat}`] ?? (stat === saves[0] ? "Advantage" : stat === saves[1] ? "Disadvantage" : "Normal");
@@ -701,7 +683,9 @@
     byId("my-play-defense").replaceChildren(tempHP, defense);
     byId("my-play-dice").replaceChildren(diceHint,
       playField("Current Hit Dice", "currentHitDice", tracked("currentHitDice", dice), { max: dice }), playTotal("Hit Dice", "Max Hit Dice", metrics["Hit Dice"]));
-    const extraMovement = [sheet.movement, sheetRules.ancestryMovement(current.ancestry, sheet.armor),
+    const equippedArmor = sheetTotals.items.find(({ equipped, kind }) => equipped && kind === "armor");
+    const extraMovement = [sheet.movement, sheetRules.ancestryMovement(current.ancestry,
+      equippedArmor?.base || (equippedArmor?.defense !== undefined ? "Custom" : "")),
       features.some(({ name }) => name === "Explorer of the Wilds") && "Climbing Speed"].filter(Boolean);
     const speed = playTotal("Speed", "Speed", metrics.Speed, {}, extraMovement.join(" · "));
     const initiative = playTotal("Initiative", initiativeAdvantage ? "Initiative (Adv.)" : "Initiative",
@@ -740,7 +724,6 @@
     const secondary = rules.secondaryResource(current);
     const resources = byId("my-play-resources");
     const resourceCards = [];
-    if (pool) resourceCards.push(playField(pool.label, "currentMana", tracked("currentMana", pool.total), { max: pool.total }), playTotal("Mana", `Max ${pool.label}`, pool));
     if (secondary) {
       const caption = {
         "Thrill of the Hunt Charges": "Hunt Charges",
@@ -762,10 +745,11 @@
       resourceCards.push(playResourceHint("Resource", "Pilfered Power", "Pilfered Power", rules.castingResource(current).text));
     }
     resources.replaceChildren(...resourceCards);
-    byId("my-play-mana").replaceChildren(...(pool?.label === "Mana" ? [
-      playField("Current mana", "currentMana", tracked("currentMana", pool.total), { max: pool.total }),
-      playTotal("Mana", "Maximum mana", pool)
+    manaTracker.replaceChildren(...(pool ? [
+      playField(`Current ${pool.label.toLowerCase()}`, "currentMana", tracked("currentMana", pool.total), { max: pool.total }),
+      playTotal("Mana", `Maximum ${pool.label.toLowerCase()}`, pool)
     ] : []));
+    placeManaTracker();
     const selectedBackgrounds = sheetRules.activeBackgrounds(current);
     byId("my-protected-ally-field").hidden = !selectedBackgrounds.includes("Devoted Protector");
     byId("my-protected-ally").checked = sheet.protectedAllyNearby === "yes";
@@ -850,6 +834,7 @@
     const metric = sheetTotals.metrics.Actions;
     const max = Math.max(0, metric.total);
     const current = tracked("currentActions", max);
+    byId("my-actions-remaining").textContent = `${current} ${current === 1 ? "action" : "actions"} remaining`;
     const bar = byId("my-action-points");
     bar.replaceChildren();
     for (let index = 0; index < max; index++) {
@@ -891,7 +876,6 @@
     const ancestry = ancestries.get(ancestrySelect.value);
     byId("my-level-up").disabled = level >= 20;
     sheetTotals = sheetRules.derived(current, sheet, features, featurePicks);
-    const { skills } = sheetTotals;
     renderPlayDashboard(current, ancestry, features);
 
     const statFields = byId("my-sheet-stat-fields");
@@ -908,19 +892,16 @@
       const card = node("div", "");
       card.append(
         sheetInput(`${stat} base`, `base:${stat}`, { value: sheet[`base:${stat}`] ?? base[stat] }),
-        sheetInput(`${stat} manual bonus`, `bonus:${stat}`),
         sheetInput(`${stat} save`, `save:${stat}`, { value: sheetRules.saveMode(current, sheet, stat),
           choices: ["Normal", "Advantage", "Disadvantage"].map((value) => [value, value]) }));
       return card;
     });
-    const skillsGrid = sheetGrid(...Object.keys(skills).map((skill) => sheetInput(`${skill} points / adjustment`, `skill:${skill}`)));
     if (refreshOnly) {
       for (const stat of sheetRules.stats) {
         statFields.querySelector(`[data-sheet-field="base:${stat}"]`).value = sheet[`base:${stat}`] ?? base[stat];
       }
     } else {
-      statFields.replaceChildren(preset, sheetGrid(...statCards), node("h3", "", "Skills"),
-        node("p", "character-note", "These are manual adjustments. Use Allocate & reassign skill points for progression points."), skillsGrid);
+      statFields.replaceChildren(preset, sheetGrid(...statCards));
     }
     renderSheetChoices(current, ancestry, features);
     renderSheetEquipment(current, features, ancestry, refreshOnly);
@@ -993,9 +974,8 @@
           continue;
         }
         const matching = rows.filter((_, index) => modesByRow[index].includes(mode));
-        const costs = [...new Set(matching.map((row) => sheetRules.abilityCost(row, mode)))];
-        const listed = costs.filter((cost) => cost !== "No listed cost");
-        badge.dataset[mode] = (listed.length ? listed : costs).join(" / ");
+        const costs = new Set(matching.map((row) => sheetRules.abilityCost(row, mode)).filter(Boolean));
+        badge.dataset[mode] = [...costs].join(" / ");
       }
       const title = item.firstElementChild;
       const header = node("div", "play-card-heading");
@@ -1007,28 +987,42 @@
       for (const card of editor.querySelectorAll("[data-play-mode]")) {
         card.hidden = !matches(card);
         const cost = card.querySelector(".play-cost");
-        if (cost?.dataset[playMode]) cost.textContent = cost.dataset[playMode];
+        if (cost) {
+          cost.textContent = cost.dataset[playMode] || "";
+          cost.hidden = !cost.textContent;
+        }
       }
       byId("my-play-spells").hidden = !spellOutput.querySelector("[data-play-mode]:not([hidden])");
       for (const section of editor.querySelectorAll("#my-unlocks .ability-category, #my-origin-abilities > section, #my-spells .school-section")) {
         const cards = [...section.querySelectorAll("[data-play-mode]")];
         section.hidden = cards.length > 0 && !cards.some(matches);
       }
+      placeManaTracker();
       for (const id of ["my-unlocks", "my-origin-abilities"]) {
-        const notes = byId(id).querySelector(":scope > details");
+        const notes = byId(id).querySelector(":scope > details, :scope > .class-sheet-hints");
         if (notes) notes.hidden = playMode !== "exploration";
       }
     }
+    function placeManaTracker() {
+      const inSpells = playMode !== "inventory" && !byId("my-play-spells").hidden;
+      const mount = byId(inSpells ? "my-spell-limits" : "my-play-resources");
+      if (inSpells || manaTracker.childElementCount) {
+        if (manaTracker.parentElement !== mount) mount.prepend(manaTracker);
+      } else manaTracker.remove();
+    }
     function renderPlayMode() {
-      byId("my-turn").hidden = playMode === "exploration";
+      const inventory = playMode === "inventory";
+      byId("my-inventory-panel").hidden = !inventory;
+      byId("my-play-panel").hidden = inventory;
+      byId("my-turn").hidden = playMode !== "actions" && playMode !== "reactions";
       byId("my-free-action-note").hidden = playMode !== "actions";
-      byId("my-play-panel").setAttribute("aria-labelledby", `my-tab-${playMode}`);
+      if (!inventory) byId("my-play-panel").setAttribute("aria-labelledby", `my-tab-${playMode}`);
       for (const tab of editor.querySelectorAll(".play-tabs button")) {
         const selected = tab.dataset.mode === playMode;
         tab.tabIndex = selected ? 0 : -1;
         tab.setAttribute("aria-selected", String(selected));
       }
-      byId("my-heroic-actions").replaceChildren(...heroic[playMode].map(([name, text, image]) => {
+      byId("my-heroic-actions").replaceChildren(...(heroic[playMode] || []).map(([name, text, image]) => {
         const card = node("article", "play-action-card");
         const content = node("div", "play-action-content");
         const header = node("div", "play-card-heading");
@@ -1045,12 +1039,14 @@
       const cards = byId("my-heroic-actions");
       for (const card of cards.querySelectorAll(".play-weapon")) card.remove();
       if (playMode !== "actions") return;
-      for (const weapon of equippedWeapons(true)) {
+      const weapons = sheetTotals.items.filter(({ kind, equipped }) => kind === "weapon" && equipped);
+      if (!weapons.some(({ base }) => base === "Unarmed Strike")) weapons.push({ name: "Unarmed Strike", base: "Unarmed Strike" });
+      for (const weapon of weapons) {
         const card = node("article", "play-action-card play-weapon");
         const attack = weaponAttack(weapon);
         const stats = attack?.damage.map(({ stat }) => stat).join("/");
         const header = node("header", "play-card-heading");
-        header.append(node("h4", "", stats ? `${weapon} (${stats})` : weapon), node("span", "play-cost", "1 action"));
+        header.append(node("h4", "", stats ? `${weapon.name} (${stats})` : weapon.name), node("span", "play-cost", "1 action"));
         card.append(header);
         if (attack) {
           const damage = node("div", "play-attack-row play-damage-line");
@@ -1070,22 +1066,31 @@
             traits.append(badge);
           }
           card.append(damage, traits);
-        } else card.append(node("p", "", "Use this weapon’s recorded attack rules."));
+        }
+        if (weapon.notes) card.append(node("p", "inventory-notes", weapon.notes));
+        else if (!attack) card.append(node("p", "", "Use this weapon’s recorded attack rules."));
         cards.append(card);
       }
     }
     for (const tab of editor.querySelectorAll(".play-tabs button")) {
       tab.addEventListener("click", () => { playMode = tab.dataset.mode; renderPlayMode(); });
       tab.addEventListener("keydown", (event) => {
-        const modes = Object.keys(heroic);
-        const index = modes.indexOf(playMode);
-        const next = { ArrowRight: (index + 1) % 3, ArrowLeft: (index + 2) % 3, Home: 0, End: 2 }[event.key];
+        const modes = [...editor.querySelectorAll(".play-tabs button")].map((button) => button.dataset.mode);
+        const index = modes.indexOf(tab.dataset.mode);
+        const next = { ArrowRight: (index + 1) % modes.length, ArrowLeft: (index + modes.length - 1) % modes.length,
+          Home: 0, End: modes.length - 1 }[event.key];
         if (next === undefined) return;
         event.preventDefault();
         byId(`my-tab-${modes[next]}`).click();
         byId(`my-tab-${modes[next]}`).focus();
       });
     }
+    byId("my-play-ancestry").addEventListener("change", (event) => {
+      const field = event.target;
+      const label = field.value.trim();
+      writeSheet("ancestryLabel", label === field.placeholder ? "" : label);
+      field.value = label || field.placeholder;
+    });
     playName.addEventListener("change", () => {
       nameInput.value = playName.value.trim();
       playName.value = nameInput.value;
@@ -1095,6 +1100,7 @@
       overrideSheet = !overrideSheet;
       event.currentTarget.setAttribute("aria-pressed", String(overrideSheet));
       byId("my-sheet-stats").hidden = !overrideSheet;
+      byId("my-sheet-overrides").hidden = !overrideSheet;
       refreshPlay();
     });
     byId("my-end-turn").addEventListener("click", () => {
@@ -1162,71 +1168,179 @@
       byId("my-sheet-status").textContent = `Field Rest applied: spent ${spent} Hit Dice and healed ${sheet.currentHP - before} HP.`;
     });
 
-  function equippedWeapons(includeUnarmed = false) {
-    const weapons = (sheet.weapons || "").split(/\r?\n|,\s*(?![^()]*\))/).map((item) => item.trim()).filter(Boolean);
-    if (!weapons.length || (includeUnarmed && !weapons.includes("Unarmed Strike"))) weapons.push("Unarmed Strike");
-    return weapons;
-  }
-
   function weaponAttack(weapon) {
-    if (!Object.hasOwn(sheetRules.weapons, weapon)) return null;
-    const [dice, statNames, traits] = sheetRules.weapons[weapon];
+    if (!Object.hasOwn(sheetRules.weapons, weapon.base)) return null;
+    const [dice, statNames, traits] = sheetRules.weapons[weapon.base];
     const damage = statNames.split("/").map((stat) => {
       const total = sheetTotals.stats[stat].total;
-      return { stat, formula: `${dice}${total >= 0 ? "+" : ""}${total}` };
+      return { stat, formula: `${weapon.dice || dice}${total >= 0 ? "+" : ""}${total}` };
     });
     return { damage, traits: traits.split(", ") };
   }
 
-  function renderSheetEquipment(current, features, ancestry, refreshOnly) {
-    const { className, level } = current;
-    const { stats, metrics, armorDefense } = sheetTotals;
-    const [, , , , starterArmor, starterShield, starterWeapons, starterGear] = sheetRules.classes[className];
-    const gear = byId("my-sheet-gear-fields");
-    const applyGear = node("button", "school-button", "Use class starting gear");
-    applyGear.type = "button";
-    applyGear.addEventListener("click", () => {
-      if (["armor", "shield", "weapons", "inventory"].some((key) => sheet[key]) &&
-          !window.confirm("Replace your equipped armor, shield, weapons, and inventory with the class starting gear?")) return;
-      Object.assign(sheet, sheetRules.startingGear(className));
-      autosave();
-      renderSheet(current, features);
-      gear.querySelector("button")?.focus({ preventScroll: true });
-    });
-    const addWeapon = sheetInput("Add a weapon from the catalog", "weaponCatalog", {
-      value: "", choices: [["", "Choose a weapon"], ...sheetOptions(sheetRules.weapons)],
-      onChange: (weapon) => { if (weapon) writeSheet("weapons", [sheet.weapons, weapon].filter(Boolean).join(", ")); }
-    });
-    const equipment = byId("my-sheet-equipped");
-    const splitItems = (text, separator) => (text || "").split(separator).map((item) => item.trim()).filter(Boolean);
-    const itemCard = (name, kind) => {
-      const card = node("li", "sheet-item");
-      card.append(node("span", "sheet-label", kind), node("strong", "", name));
-      return card;
+  const itemEditor = byId("my-item-editor");
+  const itemAdd = byId("my-item-add");
+  const itemKinds = { item: "Item", weapon: "Weapon", armor: "Wearable / armor", shield: "Shield" };
+  const itemCatalog = { weapon: sheetRules.weapons, armor: sheetRules.armor, shield: sheetRules.shields, item: {} };
+
+  function inventoryButton(label, action, name) {
+    const button = node("button", "school-button", label);
+    button.type = "button";
+    if (name) button.setAttribute("aria-label", `${label} ${name}`);
+    button.addEventListener("click", action);
+    return button;
+  }
+
+  function closeItemEditor() {
+    itemEditor.hidden = true;
+    itemEditor.replaceChildren();
+    itemAdd.setAttribute("aria-expanded", "false");
+  }
+
+  function saveItems(items, index) {
+    sheetRules.writeInventory(sheet, items);
+    closeItemEditor();
+    autosave();
+    refreshPlay();
+    (byId(`my-item-edit-${index}`) || itemAdd).focus({ preventScroll: true });
+  }
+
+  function openItemEditor(index) {
+    const item = sheetTotals.items[index];
+    const form = node("form", "inventory-editor");
+    const field = (label, input) => {
+      const wrapper = node("label", "sheet-control", label);
+      wrapper.append(input);
+      return wrapper;
     };
-    const armorName = sheet.armor || "Unarmored";
-    const armorCard = itemCard(armorName, "Armor");
-    armorCard.classList.add("sheet-hint-anchor");
-    const armorParts = armorDefense.parts.map(([label, amount]) => `${label}: ${amount}`);
-    attachSheetHint(armorCard, "equipped-armor-hint", `Defense: ${armorDefense.total} · ${armorParts.join(" · ")}`);
-    equipment.replaceChildren(armorCard);
-    if (sheet.shield) equipment.append(itemCard(sheet.shield, "Shield"));
-    for (const [index, weapon] of equippedWeapons().entries()) {
-      if (weapon === "Unarmed Strike") continue;
-      const entry = weaponAttack(weapon);
-      const card = itemCard(weapon, "Weapon");
-      equipment.append(card);
-      if (entry) {
-        const handling = entry.traits.filter((trait) => /handed|stack of/i.test(trait));
-        if (handling.length) card.append(node("small", "sheet-caption", handling.join(" · ")));
-        const damage = entry.damage.map(({ formula, stat }) => `${formula} (${stat})`).join(" or ");
-        card.classList.add("sheet-hint-anchor");
-        attachSheetHint(card, `equipped-weapon-hint-${index}`, `1 action · Damage: ${damage} · ${entry.traits.join(", ")}`);
-      }
+    const kind = node("select");
+    for (const [value, label] of Object.entries(itemKinds)) kind.add(new Option(label, value));
+    kind.value = item?.kind || "item";
+    const base = node("select");
+    const name = node("input");
+    name.required = true;
+    name.maxLength = 120;
+    name.value = item?.name || "";
+    const defense = node("input");
+    defense.type = "number";
+    defense.min = "0";
+    defense.max = "9999";
+    const dice = node("input");
+    dice.pattern = "[1-9][0-9]*d[1-9][0-9]*";
+    dice.maxLength = 12;
+    const notes = node("textarea");
+    notes.rows = 3;
+    notes.maxLength = 500;
+    notes.value = item?.notes || "";
+    const template = field("Catalog template", base);
+    const defenseField = field("Base Defense", defense);
+    const diceField = field("Damage dice (e.g. 1d8)", dice);
+    function updateStats() {
+      const catalogValue = itemCatalog[kind.value][base.value];
+      defenseField.hidden = !["armor", "shield"].includes(kind.value);
+      defense.disabled = defenseField.hidden;
+      defense.placeholder = String((kind.value === "armor" ? catalogValue?.[0] : catalogValue) ?? "");
+      diceField.hidden = kind.value !== "weapon" || !catalogValue;
+      dice.disabled = diceField.hidden;
+      dice.placeholder = diceField.hidden ? "" : catalogValue[0];
     }
+    function updateTemplates(selected = "") {
+      base.replaceChildren(new Option("Custom", ""), ...Object.keys(itemCatalog[kind.value])
+        .filter((key) => key && key !== "Custom").map((key) => new Option(key)));
+      base.value = selected === "Custom" ? "" : selected;
+      template.hidden = kind.value === "item";
+      updateStats();
+    }
+    updateTemplates(item?.base || "");
+    defense.value = item?.defense ?? "";
+    dice.value = item?.dice || "";
+    kind.addEventListener("change", () => { defense.value = dice.value = ""; updateTemplates(); });
+    base.addEventListener("change", () => {
+      if (base.value) name.value = base.value;
+      defense.value = dice.value = "";
+      updateStats();
+    });
+    name.addEventListener("input", () => name.setCustomValidity(""));
+    const save = node("button", "school-button active", item ? "Save item" : "Add item");
+    const cancel = inventoryButton("Cancel", () => {
+      closeItemEditor();
+      (byId(`my-item-edit-${index}`) || itemAdd).focus();
+    });
+    const status = node("p", "character-note");
+    status.setAttribute("role", "status");
+    form.append(sheetGrid(field("Type", kind), template, field("Item name", name), defenseField, diceField),
+      field("Item notes (not calculated)", notes), save, cancel, status);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!name.value.trim()) {
+        name.setCustomValidity("Enter an item name.");
+        name.reportValidity();
+        return;
+      }
+      const items = [...sheetTotals.items];
+      if (!item && items.length >= 60) {
+        status.textContent = "The inventory can hold up to 60 individual items. Use miscellaneous gear for small items.";
+        return;
+      }
+      const updated = { kind: kind.value, name: name.value.trim(), base: base.value,
+        equipped: Boolean(item?.equipped && item.kind === kind.value), notes: notes.value.trim() };
+      if (!defense.disabled && defense.value !== "") updated.defense = defense.valueAsNumber;
+      if (!dice.disabled && dice.value) updated.dice = dice.value;
+      items[index] = updated;
+      saveItems(items, index);
+    });
+    itemEditor.replaceChildren(form);
+    itemEditor.hidden = false;
+    itemAdd.setAttribute("aria-expanded", "true");
+    form.scrollIntoView({ block: "nearest" });
+    name.focus({ preventScroll: true });
+  }
+  itemAdd.addEventListener("click", () => openItemEditor(sheetTotals.items.length));
+  byId("my-starting-gear").addEventListener("click", () => {
+    if ((sheetTotals.items.length || sheet.inventory) &&
+        !window.confirm("Replace your equipped items, carried items, and miscellaneous gear with your class starting gear?")) return;
+    const gear = sheetRules.startingGear(character().className);
+    sheet.inventory = gear.inventory;
+    saveItems(sheetRules.inventoryItems(gear), -1);
+  });
+
+  function renderSheetEquipment(current, features, ancestry, refreshOnly) {
+    const { stats, metrics, items } = sheetTotals;
+    const equipped = [];
+    const carried = [];
+    for (const [index, item] of items.entries()) {
+      const { name, kind, base, notes } = item;
+      const card = node("li", `sheet-item${item.equipped ? "" : " inventory-carried"}`);
+      card.append(node("span", "sheet-label", `${itemKinds[kind]} · ${item.equipped ? "Equipped" : "Carried"}`),
+        node("strong", "", name));
+      const attack = kind === "weapon" ? weaponAttack(item) : null;
+      if (attack) {
+        card.append(node("p", "inventory-description",
+          `1 action · Damage: ${attack.damage.map(({ formula, stat }) => `${formula} (${stat})`).join(" or ")} · ${attack.traits.join(", ")}`));
+      } else if (kind === "armor" || kind === "shield") {
+        const [baseDefense, stat, cap, secondStat] = kind === "armor" && base && Object.hasOwn(sheetRules.armor, base)
+          ? sheetRules.armor[base] : [];
+        const shieldDefense = kind === "shield" && base && Object.hasOwn(sheetRules.shields, base)
+          ? sheetRules.shields[base] : undefined;
+        const defense = item.defense ?? baseDefense ?? shieldDefense;
+        if (defense !== undefined) card.append(node("p", "inventory-description",
+          `Defense: ${[defense, stat && `${stat}${cap ? ` (max ${cap})` : ""}`, secondStat].filter((part) => part != null).join(" + ")}`));
+      }
+      if (notes) card.append(node("p", "inventory-notes", notes));
+      const controls = node("div", "inventory-item-controls");
+      const edit = inventoryButton("Edit", () => openItemEditor(index), name);
+      edit.id = `my-item-edit-${index}`;
+      if (kind !== "item") controls.append(inventoryButton(item.equipped ? "Unequip" : "Equip",
+        () => saveItems(sheetRules.equipInventoryItem(items, index), index), name));
+      controls.append(edit, inventoryButton("Remove", () => {
+        if (window.confirm(`Remove ${name} from your inventory?`)) saveItems(items.filter((_, at) => at !== index), index);
+      }, name));
+      card.append(controls);
+      (item.equipped ? equipped : carried).push(card);
+    }
+    byId("my-sheet-equipped").replaceChildren(...(equipped.length ? equipped : [node("li", "", "Nothing equipped")]));
+    byId("my-sheet-inventory").replaceChildren(...(carried.length ? carried : [node("li", "", "Nothing carried yet")]));
     renderWeaponActions();
-    const inventory = splitItems(sheet.inventory, sheet.inventory?.includes("\n") ? /\r?\n/ : /,\s*(?![^()]*\))/);
-    byId("my-sheet-inventory").replaceChildren(...(inventory.length ? inventory : ["Nothing carried yet"]).map((item) => node("li", "", item)));
     const purse = byId("my-sheet-purse");
     const coins = [["Gold", "gold", "gp"], ["Silver", "silver", "sp"], ["Copper", "copper", "cp"]];
     if (!purse.childElementCount) {
@@ -1243,22 +1357,21 @@
       const input = purse.querySelector(`[data-sheet-field="${key}"]`);
       if (input !== document.activeElement || input.value === "") input.value = sheetRules.number(sheet[key]);
     }
-    const slots = sheetValue("Inventory slots", metrics["Inventory slots"], { caption: `${sheetRules.number(sheet.usedSlots)} used` });
-    slots.classList.add("sheet-hint-anchor");
-    byId("my-sheet-slots").replaceChildren(slots);
-    if (refreshOnly) {
-      gear.querySelector('[data-sheet-field="weapons"]').value = sheet.weapons ?? "";
-      gear.querySelector('[data-sheet-field="customArmor"]').parentElement.hidden = sheet.armor !== "Custom";
-    } else {
-      const customArmor = sheetInput("Custom armor Defense", "customArmor");
-      customArmor.hidden = sheet.armor !== "Custom";
-      gear.replaceChildren(node("p", "character-note", `Starting gear: ${[starterArmor, starterShield, starterWeapons, starterGear].filter(Boolean).join(", ")}. Alternatively, start with ${25 * level} gp to buy gear. Add background gear or custom items below.`),
-        applyGear, sheetGrid(sheetInput("Armor", "armor", { choices: sheetOptions(sheetRules.armor, "Unarmored") }),
-          sheetInput("Shield", "shield", { choices: sheetOptions(sheetRules.shields, "No shield") }),
-          customArmor, sheetInput("Inventory slots used", "usedSlots")),
-        addWeapon, sheetInput("Equipped weapons (comma or line separated; custom text allowed)", "weapons", { multiline: true }),
-        sheetInput("Inventory and carried gear", "inventory", { multiline: true }));
+    const slots = byId("my-sheet-slots");
+    const slotMetric = metrics["Inventory slots"];
+    const capacity = Math.max(0, slotMetric.total);
+    if (!slots.childElementCount) {
+      slots.append(sheetInput("Inventory slots used", "usedSlots", { min: 0 }),
+        node("span", "inventory-slot-max"));
     }
+    slots.querySelector('[data-sheet-field="usedSlots"]').value = sheetRules.number(sheet.usedSlots);
+    const slotMax = slots.querySelector(".inventory-slot-max");
+    slotMax.textContent = `/ ${capacity} max`;
+    slotMax.title = slotMetric.parts.map(([label, amount]) => `${label}: ${amount}`).join(" · ");
+    const misc = byId("my-sheet-misc");
+    if (!misc.childElementCount) misc.append(sheetInput("Inventory and carried gear (miscellaneous)", "inventory", { multiline: true }));
+    const miscText = misc.querySelector("textarea");
+    if (miscText !== document.activeElement) miscText.value = sheet.inventory || "";
 
     const adjustments = byId("my-sheet-adjustments");
     const climbs = features.some(({ name }) => name === "Explorer of the Wilds") ? " Class movement: climbing Speed (Explorer of the Wilds)." : "";
@@ -1270,20 +1383,17 @@
       pair.append(node("dt", "sheet-label", label), node("dd", "", text));
       return pair;
     }));
-    const languageHint = `Common and eligible ancestry languages are added automatically. Add your ${Math.max(0, stats.INT.total)} INT language choice(s) and any other languages here.${climbs}`;
-    if (refreshOnly) adjustments.querySelector(".character-note").textContent = languageHint;
-    else adjustments.replaceChildren(
+    const languageHint = `Common and eligible ancestry languages are added automatically. Choose INT languages in Advanced setup; use this field for any additional languages.${climbs}`;
+    if (!refreshOnly) adjustments.replaceChildren(
       sheetGrid(sheetInput("Size", "size", { type: "text", value: sheet.size ?? ancestry?.size ?? "Medium" }),
         sheetInput("Other movement (climb, swim, fly)", "movement", { type: "text" }),
-        sheetInput("Additional languages", "languages", { type: "text", value: sheet.languages ?? "" })),
-      node("p", "character-note", languageHint),
-      node("h3", "", "Manual adjustments"),
-      sheetGrid(...Object.keys(metrics).map((name) => sheetInput(`${name} bonus`, `bonus:${name}`))));
-    const resource = rules.castingResource(current);
-    if (resource.stat && !manaStats[resource.stat] && manaInput !== document.activeElement) {
-      manaInput.value = stats[resource.stat].total;
-      updateMana(resource);
-    }
+        sheetInput("Additional languages", "languages", { type: "text", value: sheet.languages ?? "" }),
+        sheetInput("Maximum inventory slots", "slotCapacity", { min: 0, onChange: (value) => {
+          const base = sheetTotals.metrics["Inventory slots"].total - sheetRules.number(sheet["bonus:Inventory slots"]);
+          writeSheet("bonus:Inventory slots", value === "" ? "" : String(Number(value) - base));
+        } })),
+      node("p", "character-note", languageHint));
+    adjustments.querySelector('[data-sheet-field="slotCapacity"]').value = capacity;
   }
 
   function addAbilityEdit(item, key) {
@@ -1381,7 +1491,8 @@
     byId("my-level-guide-title").textContent = `Level up to ${pendingLevel}`;
     byId("my-level-hp").value = sheet[`hp:${pendingLevel}`] ?? sheetTotals.hitDie / 2;
     byId("my-level-roll-result").textContent = "The default is the flat HP increase. Roll or enter your own result.";
-    byId("my-level-skill").replaceChildren(...skillOptions.map(([value, label]) => new Option(label, value)));
+    byId("my-level-skill").replaceChildren(...skillOptions.map(([value, label]) =>
+      new Option(value ? levelSkillLabel(value) : label, value)));
     byId("my-level-skill").value = sheet[`levelSkill:${pendingLevel}`] || "";
     const movable = Object.entries(sheetTotals.skills).filter(([, { total }]) => total >= 0);
     const move = byId("my-level-move-skill");
@@ -1397,11 +1508,14 @@
     previewLevel();
     byId("my-level-guide-title").focus();
   });
+  function levelSkillLabel(skill) {
+    return `${skill} (${sheetTotals.skills[skill].total})`;
+  }
   function updateLevelSkillMove() {
     const source = byId("my-level-move-skill").value;
     const target = byId("my-level-move-to");
     target.replaceChildren(new Option("Choose a skill", ""), ...skillOptions.filter(([value]) => value && value !== source)
-      .map(([value, label]) => new Option(label, value)));
+      .map(([value]) => new Option(levelSkillLabel(value), value)));
     target.disabled = !source;
     target.required = Boolean(source);
   }
@@ -1467,10 +1581,10 @@
     casting.classList.add("play-cost");
     const actions = (spell.casting_time || "").match(/^(\d+) actions?$/i);
     casting.dataset.exploration = casting.dataset.actions = actions
-      ? sheetRules.actionCostLabel(actions[1]) : spell.casting_time || "No listed cost";
+      ? sheetRules.actionCostLabel(actions[1]) : spell.casting_time || "";
     if (timing.modes.includes("reactions")) {
       const cost = sheetRules.abilityCost(spell, "reactions");
-      casting.dataset.reactions = ["Passive", "No listed cost"].includes(cost) ? "1 action" : cost;
+      casting.dataset.reactions = cost === "Passive" ? "1 action" : cost;
       if (!timing.modes.includes("actions")) casting.dataset.exploration = casting.dataset.reactions;
     }
     if (!casting.parentElement) card.querySelector(".spell-heading").append(casting);
@@ -1523,7 +1637,6 @@
     spellOutput.replaceChildren();
     spellChoicesOutput.replaceChildren();
     featureChoices.replaceChildren();
-    byId("my-casting").hidden = true;
     byId("my-choices-summary").textContent = "Feature Choices";
     byId("my-prompt").hidden = Boolean(className);
     const data = classIndex[className];
@@ -1541,7 +1654,6 @@
         const state = rules.availability(spell, current);
         return state ? [{ spell, state }] : [];
       });
-      if (!draft) renderCasting(current, entries);
       const selectedOptions = [];
       const upgradeSlots = [];
       const automatic = rules.automaticAbilities(data, current);
@@ -1862,7 +1974,11 @@
           node("small", "", `PDF page ${note.page}`));
         notes.append(card);
       }
-      if (notes.childElementCount) output.append(optional("class-notes", "Class sheet notes & hints", notes));
+      if (notes.childElementCount) {
+        const hints = node("section", "class-sheet-hints");
+        hints.append(node("h3", "", "Class sheet notes & hints"), notes);
+        output.append(hints);
+      }
 
       const originSpell = utilities.get(backgroundSpell.value);
       if (entries.length || spellChoices.size || originSpell) {
@@ -1884,6 +2000,7 @@
           (states.get(spell) === "option" || (states.get(spell) === "conditional" && spellChoices.has(spell)));
         const selectable = cards.filter(isSelectable);
         const characterSpells = cards.filter((entry) => !isSelectable(entry));
+        renderSpellTier(current, characterSpells);
         const decorateCard = (card, spell) => {
           if (arcaneSpells.has(spell)) {
             card.append(node("p", "character-note", `Learned via: Arcane Command (Level ${arcaneSpells.get(spell)}). Change this pick in Feature Choices.`));
@@ -1945,26 +2062,13 @@
       if (subclass.endsWith(" (story)")) output.append(node("p", "character-note", "Story-based subclasses require GM approval."));
   }
 
-  classSelect.addEventListener("change", () => { closeLevelGuide(); updateSubclass(); render(); autosave(); });
+  classSelect.addEventListener("change", () => { closeLevelGuide(); closeItemEditor(); updateSubclass(); render(); autosave(); });
   subclassSelect.addEventListener("change", () => { closeLevelGuide(); render(); autosave(); });
   levelSelect.addEventListener("change", () => { closeLevelGuide(); updateLevel(); render(); autosave(); });
-  ancestrySelect.addEventListener("change", () => renderSheet(character(), currentFeatures()));
-  manaInput.addEventListener("input", () => {
-    const resource = rules.castingResource(character());
-    if (!resource.stat) return;
-    if (manaInput.value === "") delete manaStats[resource.stat];
-    else manaStats[resource.stat] = manaInput.value;
-    updateMana(resource);
+  ancestrySelect.addEventListener("change", () => {
+    writeSheet("ancestryLabel", "");
+    renderSheet(character(), currentFeatures());
   });
-  manaInput.addEventListener("change", () => {
-    if (!manaInput.value) {
-      const resource = rules.castingResource(character());
-      manaInput.value = sheetTotals?.stats[resource.stat]?.total ?? "";
-      updateMana(resource);
-    }
-    autosave();
-  });
-
   function rememberProfile(name) {
     try {
       if (name) localStorage.setItem(lastProfileKey, name);
@@ -1988,6 +2092,7 @@
 
   function showProfile(name) {
     closeLevelGuide();
+    closeItemEditor();
     activeName = name;
     refreshProfiles(name);
     updateProfileControls();
