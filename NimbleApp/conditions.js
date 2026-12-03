@@ -52,20 +52,23 @@
     return node;
   }
 
-  function card([name, effect, file = "/NimbleCoreRules3.3.pdf", page, source = "CORE RULES"], group) {
+  function card([name, effect, file = "/NimbleCoreRules3.3.pdf", page, source], group) {
     const article = element("article", "spell-card");
     const heading = element("div", "spell-heading");
     heading.append(element("h3", "", name));
     const text = element("p", "spell-description");
     text.append(element("strong", "keyword-badge", "Effect:"), document.createTextNode(` ${effect}`));
     const pdfPage = page ?? group.page;
-    const link = element(offline ? "span" : "a", "source-link", `${source} · PDF PAGE ${pdfPage}${offline ? "" : " ↗"}`);
+    const sourceName = source ?? group.source ?? "CORE RULES";
+    const pageLabel = group.key === "Blue" ? "PAGES" : "PAGE";
+    const citation = `${sourceName} · PDF ${pageLabel} ${pdfPage}`;
+    const link = element(offline ? "span" : "a", "source-link", `${citation}${offline ? "" : " ↗"}`);
     if (!offline) {
       link.href = `${file}#page=${pdfPage}`;
       link.target = "_blank";
       link.rel = "noopener";
     }
-    article.append(element("span", "spell-label", group.key === "Core" ? "CONDITION" : "STATUS"), heading, text, link);
+    article.append(element("span", "spell-label", group.key === "Special" ? "STATUS" : "CONDITION"), heading, text, link);
     return article;
   }
 
@@ -112,5 +115,32 @@
     render();
   });
   query.addEventListener("input", render);
+  if (offline) {
+    const { blue, blueConditions } = window.NimbleHomebrew;
+    const group = {
+      key: "Blue", title: "Blue's Codex: Alternate Conditions",
+      source: "BLUE'S CODEX", page: "7–8", entries: blueConditions
+    };
+    const button = element("button", "school-button", "Blue conditions");
+    button.type = "button";
+    button.dataset.group = group.key;
+    button.setAttribute("aria-pressed", "false");
+    window.addEventListener("nimble-sources-change", () => {
+      const enabled = window.NimbleSources.visible(blue);
+      if (enabled === groups.includes(group)) return;
+      if (enabled) {
+        groups.push(group);
+        filters.append(button);
+      } else {
+        groups.splice(groups.indexOf(group), 1);
+        button.remove();
+        if (selectedGroup === group.key) {
+          filters.querySelector('[data-group=""]').click();
+          return;
+        }
+      }
+      render();
+    });
+  }
   render();
 })();

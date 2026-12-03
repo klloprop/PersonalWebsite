@@ -3,6 +3,15 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const sheetRules = require("./sheet.js");
+const homebrew = require("./homebrew.js");
+const oakSpells = require("./oak_spells.js");
+const oakClasses = require("./oak_classes.js");
+const oakOptions = require("./oak_options.js");
+const blueRules = require("./blue_rules.js");
+const blueClasses = require("./blue_classes.js");
+const blueSubclasses = require("./blue_subclasses.js");
+const blueSpellbook = require("./blue_spells.js");
+const virtuoso = require("./oak_virtuoso.js");
 const { availability, castingResource, featureCategory, maxTier, featureSummary, rageSummary,
   unlockedFeatures, resolveFeaturePicks, companionOptions, epicBoons,
   artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource, hasOngoingChoiceRules,
@@ -10,6 +19,246 @@ const { availability, castingResource, featureCategory, maxTier, featureSummary,
 
 const offlineHtml = readFileSync(join(__dirname, "Nimble-Spellbook-Offline.html"), "utf8");
 const classSheets = JSON.parse(offlineHtml.match(/<script id="offline-features" type="application\/json">(.*?)<\/script>/s)[1]);
+
+test("Blue ancestry variants contribute only the bonuses for the selected lineage", () => {
+  const core = { className: "Commander", level: 1 };
+  const base = sheetRules.derived(core, {}, [], {});
+  const sylvari = { ...core, ancestry: "Sylvari", background: "Priory Scholar" };
+  const choices = { "blue:variant:Sylvari": "Noon", "blue:variant:Charr": "Blood Legion" };
+  const totals = sheetRules.derived(sylvari, choices, [], {});
+  assert.equal(totals.metrics.Defense.total, base.metrics.Defense.total + 2);
+  assert.equal(totals.metrics.Initiative.total, base.metrics.Initiative.total + 2);
+  assert.equal(totals.metrics["Max Wounds"].total, base.metrics["Max Wounds"].total);
+  assert.equal(totals.skills.Lore.total, base.skills.Lore.total + 1);
+  assert.equal(sheetRules.knownLanguages("", "Sylvari", -1), "Common");
+  assert.equal(sheetRules.knownLanguages("", "Charr", -1), "Common, Charr");
+  const asura = sheetRules.derived({ ...core, ancestry: "Asura" }, { "blue:asuraStat": "INT" }, [], {});
+  assert.equal(asura.stats.INT.total, base.stats.INT.total + 1);
+});
+
+test("Blue schools replace Core spells only for characters using the alternate spell rules", () => {
+  const fire = { source: "blue", school: "Fire", name: "Blue fireball", tier: 3 };
+  const mage = { className: "Mage", level: 6, blueSchools: ["Fire"] };
+  assert.equal(availability(fire, mage), null);
+  assert.equal(availability({ ...fire, source: "core" }, mage), "known");
+  assert.equal(availability({ ...fire, source: "core" }, { ...mage, spellRules: "blue" }), null);
+  assert.equal(availability(fire, { ...mage, spellRules: "blue" }), "known");
+  assert.equal(availability(fire, { ...mage, spellRules: "blue", level: 5 }), null);
+  assert.equal(availability(fire, { ...mage, spellRules: "blue", blueSchools: [] }), null);
+  assert.equal(availability(fire, { ...mage, spellRules: "blue", blueSchools: [], blueReference: true }), "option");
+  assert.equal(availability({ ...fire, source: "core" }, {
+    className: "Conduit", conduitSchools: ["Fire"], level: 6, spellRules: "blue"
+  }), null);
+});
+
+test("Specter school and utility choices reject incompatible saved selections", () => {
+  const utility = { source: "blue", school: "Utility", name: "Blue utility", is_utility: true, tier: 0 };
+  const spell = { source: "blue", school: "Shadow", name: "Blue shadow cantrip", tier: 0 };
+  const specter = { className: "Specter", subclass: "", level: 3 };
+  const dark = JSON.stringify(["Specter", "", 1, "Dark Knowledge"]);
+  const pierce = JSON.stringify(["Specter", "", 3, "Pierce the Veil (1)"]);
+  const { schools, spells } = blueRules.spellChoices(specter, maxTier(specter), {
+    [dark]: "Shadow", [`${dark}:1`]: "Fire", [pierce]: utility.name, [`${pierce}:1`]: spell.name
+  }, [utility, spell]);
+  assert.deepEqual(schools, ["Shadow"]);
+  assert.deepEqual(spells, [utility.name]);
+  assert.equal(availability(spell, { ...specter, blueSchools: schools }), "known");
+  assert.equal(availability(utility, { ...specter, blueSpells: spells }), "known");
+  assert.equal(availability({ ...spell, tier: 2 }, { ...specter, blueSchools: schools }), null);
+  assert.deepEqual(castingResource(specter), { stat: "INT", multiplier: 3, bonus: 3, unit: "max mana" });
+  assert.equal(blueRules.soulPower(15), "4d8");
+  assert.ok(automaticAbilities(blueClasses.Specter, specter).some(({ name }) => name === "Protect"));
+});
+
+test("Engineer gets a Rifle Turret at level 3 and uses INT and STR for its Toolbelt", () => {
+  const engineer = { className: "Engineer", level: 3 };
+  assert.equal(blueRules.toolbelt({ INT: { total: 3 }, STR: { total: 1 } }), 8);
+  assert.equal(blueRules.toolbelt({ INT: { total: -1 }, STR: { total: 0 } }), 0);
+  assert.ok(!automaticAbilities(blueClasses.Engineer, { ...engineer, level: 2 }).length);
+  const [turret] = automaticAbilities(blueClasses.Engineer, engineer);
+  assert.deepEqual([turret.name, turret.toolbeltCost], ["Rifle Turret", 1]);
+  const gear = sheetRules.inventoryItems(sheetRules.startingGear("Engineer"));
+  assert.ok(gear.some(({ base, equipped }) => base === "Pistol" && equipped));
+  assert.deepEqual(sheetRules.weapons.Pistol, ["2d6", "DEX", "Reach 6, Light, Ammo 6"]);
+});
+
+test("Blue casting subclasses grant only their documented schools and progression", () => {
+  const blood = { source: "blue", school: "Blood", name: "Blood spell", tier: 1 };
+  const radiant = { ...blood, school: "Radiant" };
+  const oath = { className: "Oathsworn", subclass: "Oath of Blood", level: 3 };
+  assert.equal(availability(blood, oath), "known");
+  assert.equal(availability(radiant, oath), null);
+  assert.equal(availability(blood, { ...oath, level: 2, spellRules: "blue" }), null);
+  const wraith = { className: "The Cheat", subclass: blueRules.wraith, level: 11 };
+  assert.equal(maxTier(wraith), 2);
+  assert.equal(maxTier({ ...wraith, level: 15 }), 3);
+  assert.deepEqual(castingResource(wraith), { stat: "INT", multiplier: 1, bonus: 5, unit: "max mana" });
+  const mockery = blueSpellbook.spells.find(({ name }) => name === "Vicious Mockery");
+  assert.equal(availability(mockery, { className: "Mage", level: 1, spellRules: "blue", blueSchools: ["Wind"] }), null);
+  assert.equal(availability(mockery, { className: "Songweaver", level: 1, spellRules: "blue" }), "known");
+});
+
+test("the Blue catalog covers the public books and attaches all subclass options to a source", () => {
+  const { spells, schools } = blueSpellbook;
+  assert.equal(spells.length, 197);
+  assert.deepEqual(new Set(schools), new Set(blueRules.schools));
+  assert.equal(spells.filter(({ is_utility }) => is_utility).length, 20);
+  assert.equal(new Set(spells.map(({ school, name }) => `${school}:${name}`)).size, spells.length);
+  assert.ok(spells.every((spell) => spell.source === "blue" && !spell.is_secret && spell.pdf_page >= 11 && spell.pdf_page <= 38));
+  assert.equal(blueSpellbook.secretSpells.length, 19);
+  assert.equal(oakSpells.secretSpells.length, 6);
+  assert.ok([...blueSpellbook.secretSpells, ...oakSpells.secretSpells].every((spell) => spell.is_secret));
+  assert.equal(Object.values(blueSubclasses).flatMap(({ subclasses }) => subclasses).length, 32);
+  for (const { features, catalogs } of Object.values(blueSubclasses)) {
+    for (const { catalog, page } of features) {
+      assert.ok(page >= 63 && page <= 130);
+      if (catalog) assert.ok(catalogs[catalog].length > 0);
+    }
+  }
+});
+
+test("Champion of Crimson gets extra Wounds only after unlocking Hemotherapy", () => {
+  const features = [...classSheets.Commander.features, ...homebrew.oakFeatures];
+  const wounds = (subclass, level) => {
+    const character = { className: "Commander", subclass, level };
+    return sheetRules.derived(character, {}, unlockedFeatures(features, character), {}).metrics["Max Wounds"].total;
+  };
+  assert.equal(wounds(homebrew.oakSubclass, 6), 6);
+  assert.equal(wounds(homebrew.oakSubclass, 7), 8);
+  assert.equal(wounds("", 7), 6);
+});
+
+test("Oak armor and shields affect Defense and Speed only while equipped", () => {
+  const character = { className: "Commander", level: 1 };
+  const sheet = { "base:DEX": "4", "base:STR": "5" };
+  const totals = () => sheetRules.derived(character, sheet, [], {}).metrics;
+  const armor = { base: "Impenetrable Plate", name: "Plate", kind: "armor", equipped: true };
+  const shield = { base: "Fencing Buckler", name: "Buckler", kind: "shield", equipped: true };
+  sheetRules.writeInventory(sheet, [armor, shield]);
+  assert.equal(totals().Defense.total, 29);
+  assert.equal(totals().Speed.total, 5);
+  sheetRules.writeInventory(sheet, [{ ...armor, equipped: false }, shield]);
+  assert.equal(totals().Defense.total, 7);
+  assert.equal(totals().Speed.total, 6);
+  assert.match(sheetRules.ancestryMovement("Birdfolk", "Iron Mail"), /unavailable/);
+});
+
+test("Spellthief learns combat spells only from its selected school and unlocked tiers", () => {
+  const character = { className: "The Cheat", subclass: homebrew.spellthief, spellthiefSchool: "Ice", level: 11 };
+  assert.equal(maxTier(character), 3);
+  assert.equal(availability({ school: "Ice", tier: 3 }, character), "known");
+  assert.equal(availability({ school: "Ice", tier: 4 }, character), null);
+  assert.equal(availability({ school: "Fire", tier: 1 }, character), null);
+  assert.equal(availability({ school: "Ice", tier: 0, is_utility: true }, character), null);
+  assert.equal(availability({ school: "Ice", tier: 1 }, { ...character, level: 2 }), null);
+});
+
+test("Oak spell choices respect the Summon restriction and defensive reaction costs", () => {
+  const spell = (name) => oakSpells.spells.find((entry) => entry.name === name);
+  const current = { className: "The Cheat", subclass: homebrew.spellthief, spellthiefSchool: "Crystal", level: 7 };
+  assert.equal(availability(spell("Force Fragments"), current), "known");
+  assert.equal(availability(spell("Crystalline Armor"), current), "known");
+  assert.equal(availability(spell("Force Crash"), current), null);
+  assert.equal(availability(spell("Flyby"), { ...current, spellthiefSchool: "Summon" }), null);
+  assert.deepEqual(sheetRules.spellTiming(spell("Crystalline Armor")),
+    { modes: ["exploration", "actions", "reactions"], reactionCost: 3 });
+  assert.deepEqual(sheetRules.spellTiming(spell("Astral Guard")), { modes: ["exploration", "reactions"], reactionCost: 1 });
+});
+
+test("Virtuoso gets its own gear, advancement and situational Stylish bonuses", () => {
+  const { lightning, features } = virtuoso;
+  const character = { className: "Virtuoso", subclass: lightning, level: 3 };
+  const baseline = sheetRules.derived(character, {}, unlockedFeatures(features, character), {});
+  const stylish = sheetRules.derived(character, { stylish: "yes" }, unlockedFeatures(features, character), {});
+  assert.deepEqual(sheetRules.startingGear("Virtuoso"),
+    { armor: "Cheap Hides", shield: "", weapons: "Rapier, Whip, Dagger", inventory: "Quill & Paper" });
+  assert.equal(baseline.hitDie, 10);
+  assert.equal(stylish.metrics.Defense.total - baseline.metrics.Defense.total, stylish.key);
+  assert.equal(stylish.metrics.Speed.total - baseline.metrics.Speed.total, stylish.key);
+  assert.equal(availability({ school: "Lightning", tier: 0 }, character), "known");
+  assert.equal(availability({ school: "Lightning", tier: 1 }, character), null);
+  assert.ok(unlockedFeatures(features, { ...character, level: 7 }).some(({ name }) => name === "Static (2)"));
+});
+
+test("Conduit gates its two schools, tier access, utility grants, and HP cost", () => {
+  const { unknown, features } = oakClasses.Conduit;
+  const character = { className: "Conduit", subclass: unknown, level: 7, conduitSchools: ["Fire", "Crystal"] };
+  const find = (name) => oakSpells.spells.find((entry) => entry.name === name);
+  assert.equal(availability(find("Force Crash"), character), "known");
+  assert.equal(availability(find("Rain"), character), null);
+  assert.equal(availability(find("Spyglass"), character), null);
+  assert.equal(availability(find("Spyglass"), { ...character, level: 11 }), "known");
+  const { conduitCastingCost, hitDieMinimum } = require("./character.js");
+  assert.equal(conduitCastingCost(character, 3, 2), 9);
+  assert.equal(conduitCastingCost(character, 3, 3), 0);
+  assert.equal(conduitCastingCost({ ...character, level: 20 }, 8, 3), 16);
+  assert.equal(hitDieMinimum({ ...character, level: 6 }, 12), 3);
+  assert.equal(hitDieMinimum(character, 12), 6);
+  assert.equal(hitDieMinimum({ ...character, level: 13 }, 12), 9);
+  assert.equal(hitDieMinimum({ ...character, className: "Mage" }, 6), 1);
+  const hp = (level) => sheetRules.derived({ ...character, level }, {}, unlockedFeatures(features, { ...character, level }), {}).metrics["Max HP"].total;
+  assert.equal(hp(20) - hp(19), 26);
+});
+
+test("Shaman is granted Summon; Desummon, mana, and extra Wounds use their own progression", () => {
+  const shaman = { className: "Shaman", subclass: "Spirit of Culture", level: 7, shamanSchools: ["Water"] };
+  const { features, catalogs } = oakClasses.Shaman;
+  const spells = oakSpells.spells;
+  assert.equal(availability(spells.find(({ name }) => name === "Flyby"), { ...shaman, level: 1 }), "known");
+  assert.equal(availability(catalogs.Desummon[0], { ...shaman, level: 5 }), null);
+  assert.equal(availability(catalogs.Desummon[0], shaman), "known");
+  assert.equal(availability(catalogs.Desummon[0], { ...shaman, className: "Mage" }), null);
+  assert.deepEqual(castingResource(shaman), { stat: "WIL", multiplier: 3, bonus: 7, unit: "max mana" });
+  const result = sheetRules.derived(shaman, {}, unlockedFeatures(features, shaman), {});
+  assert.equal(result.metrics["Max Wounds"].total, 9);
+  assert.equal(result.metrics["Hit Dice"].total, 9);
+});
+
+test("Homebrewer potion dice and Abomination forms differ from permanent advancement dice", () => {
+  const { features } = oakClasses.Homebrewer;
+  const current = { className: "Homebrewer", subclass: "Alchemical Abomination (story)", level: 7 };
+  const unlocked = unlockedFeatures(features, current);
+  const picks = { '[\"Homebrewer\",\"Alchemical Abomination (story)\",3,\"Beast Form\"]': "Hulking Beast" };
+  const normal = sheetRules.derived(current, {}, unlocked, picks);
+  const transformed = sheetRules.derived(current, { beastForm: "yes" }, unlocked, picks);
+  assert.equal(transformed.hitDie, 8);
+  assert.equal(transformed.advancementDie, 6);
+  assert.equal(transformed.metrics["Max HP"].total - normal.metrics["Max HP"].total, 5);
+  assert.equal(sheetRules.saveMode(current, { beastForm: "yes" }, "STR", picks), "Advantage");
+  const potion = (level) => automaticAbilities(oakClasses.Homebrewer, { ...current, level })
+    .find(({ name }) => name === "Healing Tincture")?.description;
+  assert.equal(potion(1), undefined);
+  assert.match(potion(5), /2d8 HP/);
+  assert.match(potion(13), /2d20 HP/);
+});
+
+test("Sharpshooter only gets Quickdraw on its opening turn and scales Closequarters separately", () => {
+  const { deadeye } = require("./character.js");
+  const current = { className: "Sharpshooter", subclass: "Slinger of Punches", level: 15 };
+  const features = unlockedFeatures(oakClasses.Sharpshooter.features, current);
+  assert.deepEqual(deadeye(current), { die: 12, closeDice: 4, melee: true });
+  assert.deepEqual(deadeye({ ...current, level: 10 }), { die: 8, closeDice: 2, melee: false });
+  const actions = (sheet) => sheetRules.derived(current, sheet, features, {}).metrics.Actions.total;
+  assert.equal(actions({}), 3);
+  assert.equal(actions({ quickdraw: "yes" }), 5);
+});
+
+test("Oak archetype casting does not raise base-school availability and crafted upgrades follow their ladders", () => {
+  const mage = { className: "Mage", subclass: oakOptions.spellcaster, level: 15, mysticSchool: "Water" };
+  assert.equal(maxTier(mage), 7);
+  const low = { ...mage, level: 7 };
+  assert.equal(availability({ school: "Water", tier: 3 }, low), "known");
+  assert.equal(availability({ school: "Water", tier: 4 }, low), null);
+  const martial = { className: "Hunter", subclass: oakOptions.martial, level: 11 };
+  const frontliner = JSON.stringify([martial.className, martial.subclass, 3, "Frontliner"]);
+  const baseline = sheetRules.derived(martial, {}, [], {});
+  const adjusted = sheetRules.derived(martial, { frontlinerArmor: "hp", combatRushDefense: "3" }, [], { [frontliner]: oakOptions.frontliner[0] });
+  assert.equal(adjusted.metrics["Max HP"].total - baseline.metrics["Max HP"].total, 15);
+  assert.equal(adjusted.metrics.Defense.total - baseline.metrics.Defense.total, 3);
+  assert.deepEqual(oakOptions.craftedWeapon(["Range 4", "Load 2 actions"], ["Range", "Range", "Loading", "Range"]),
+    { traits: ["Range 12", "Load 1 action"], bonus: 3 });
+  assert.equal(oakOptions.applyWeaponUpgrade(["Reach 1"], "Range"), null);
+});
 
 test("Zephyr gets all three Burst of Speed maneuvers at level two without a pick", () => {
   const grants = (level) => automaticAbilities(classSheets.Zephyr, { className: "Zephyr", level });

@@ -6,6 +6,19 @@
   <meta name="theme-color" content="#eee4d3">
   <title>Nimble Spellbook</title>
   <link rel="stylesheet" href="/styles.css">
+  <script src="/homebrew.js" defer></script>
+  <script src="/oak_spells.js" defer></script>
+  <script src="/oak_conduit.js" defer></script>
+  <script src="/oak_homebrewer.js" defer></script>
+  <script src="/oak_shaman.js" defer></script>
+  <script src="/oak_sharpshooter.js" defer></script>
+  <script src="/oak_virtuoso.js" defer></script>
+  <script src="/oak_classes.js" defer></script>
+  <script src="/oak_options.js" defer></script>
+  <script src="/blue_rules.js" defer></script>
+  <script src="/blue_spells.js" defer></script>
+  <script src="/blue_classes.js" defer></script>
+  <script src="/blue_subclasses.js" defer></script>
   <script src="/character.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
@@ -66,7 +79,7 @@
         </div>
         <div class="results-bar">
           <p id="count" role="status" aria-live="polite">Loading spells…</p>
-          <label class="secret-toggle"><input id="secrets" type="checkbox"> Include GM secret spells <span>(spoilers)</span></label>
+          <label class="secret-toggle"><input id="secrets" type="checkbox" autocomplete="off"> Show secret spells <span>(spoilers)</span></label>
         </div>
         <p id="error" class="notice error" role="alert" hidden></p>
         <p id="empty" class="notice" hidden>No spells found. Try another search or filter.</p>

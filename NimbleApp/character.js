@@ -1,5 +1,11 @@
 (function (root) {
   "use strict";
+  const homebrew = typeof module !== "undefined" && module.exports ? require("./homebrew.js") : root.NimbleHomebrew;
+  const oakSpells = typeof module !== "undefined" && module.exports ? require("./oak_spells.js") : root.NimbleOakSpells;
+  const oakClasses = typeof module !== "undefined" && module.exports ? require("./oak_classes.js") : root.NimbleOakClasses;
+  const oakOptions = typeof module !== "undefined" && module.exports ? require("./oak_options.js") : root.NimbleOakOptions;
+  const blueRules = typeof module !== "undefined" && module.exports ? require("./blue_rules.js") : root.NimbleBlueRules;
+  const blueClasses = typeof module !== "undefined" && module.exports ? require("./blue_classes.js") : root.NimbleBlueClasses;
 
   const classes = {
     "Manawright (Artificer)": ["Gadgeteer", "Inventor", "Alchemist", "Chronurgist"],
@@ -16,7 +22,8 @@
     Songweaver: ["Snark", "Courage", "Singing Steel", "Torment", "Legends (story)"],
     Stormshifter: ["Sky & Storm", "Fang & Claw", "Cinder & Ash", "Venom & Web"],
     "The Cheat": ["Silent Blade", "Scoundrel", "Gambler", "Serpent", "The Honorseeker (story)"],
-    Zephyr: ["Pain", "Iron", "Hurricanes", "Flame"]
+    Zephyr: ["Pain", "Iron", "Hurricanes", "Flame"],
+    ...Object.fromEntries(Object.entries({ ...oakClasses, ...blueClasses }).map(([name, data]) => [name, data.subclasses]))
   };
   const coreSchools = ["Fire", "Ice", "Lightning", "Wind", "Radiant", "Necrotic"];
   const companionSource = { page: 7, sourceLabel: "Hunter 3.0" };
@@ -131,6 +138,22 @@
     const grant = (catalog, names, source, at) => level < at ? [] : data.catalogs[catalog]
       .filter(({ name }) => names.includes(name)).map((row) => ({ ...row, source, level: at }));
     switch (className) {
+      case "Engineer":
+      case "Specter":
+        return data.features.filter((row) => row.grants && (!row.subclass || row.subclass === subclass))
+          .flatMap((row) => grant(row.catalog, row.grants, row.name, row.level));
+      case "Homebrewer": {
+        const potions = grant("Menu", data.catalogs.Menu.map(({ name }) => name), "Menu Potions", 2)
+          .map((row) => ({ ...row, activation: "Action", category: "Attacks & combat actions",
+            description: row.dice ? row.description.replace(row.dice, homebrewerPotionDice(row.dice, level)) : row.description }));
+        return [
+          ...potions,
+          ...(subclass === "Guidelines of the Polymorpher" ? grant("Polymorphs", data.catalogs.Polymorphs.map(({ name }) => name), "Polymorphs", 3) : []),
+          ...(subclass === "Alchemical Abomination (story)" ? grant("Mutation Boons", data.catalogs["Mutation Boons"].map(({ name }) => name), "Mutation Boons", 3) : []),
+          ...(subclass === "Alchemical Abomination (story)" && level >= 15
+            ? grant("Beast Form", data.catalogs["Beast Form"].map(({ name }) => name), "The Alchemical Abomination", 15) : [])
+        ];
+      }
       case "Manawright (Artificer)":
         return Object.values(artificerItems).filter((row) => row.level <= level && (!row.subclass || row.subclass === subclass))
           .map((row) => ({ ...row, source: row.subclass || "Manawright" }));
@@ -251,16 +274,44 @@
   }
   const full = [2, 4, 6, 8, 10, 12, 14, 16, 18];
   const progressions = {
-    Mage: full, Shepherd: full, Songweaver: full, Stormshifter: full,
+    Mage: full, Shepherd: full, Songweaver: full, Stormshifter: full, Conduit: full, Shaman: full, Specter: full,
     Oathsworn: [2, 4, 6, 8, 10, 13, 17],
     Shadowmancer: [2, 5, 7, 10, 13, 16, 19],
     Hexbinder: [2, 4, 6, 8, 10]
   };
 
-  function maxTier(character) {
+  function classTier(character) {
     let level = character.level;
+    if (character.subclass === blueRules.wraith) return [3, 7, 15].filter((unlock) => level >= unlock).length;
+    if (homebrew.isSpellthief(character)) return [3, 7, 11, 15].filter((unlock) => level >= unlock).length;
     if (character.className === "Mage" && level >= 3 && ["Flame", "Frost"].includes(character.subclass)) level++;
     return (progressions[character.className] || []).filter((unlock) => level >= unlock).length;
+  }
+
+  function maxTier(character) {
+    return Math.max(classTier(character), oakOptions.tier(character.subclass, character.level));
+  }
+
+  function conduitCastingCost({ level, subclass }, tier, wounds) {
+    if (level >= 7 && subclass === oakClasses.Conduit.unknown && tier <= wounds) return 0;
+    return tier * (level >= 20 ? 2 : 3);
+  }
+
+  function hitDieMinimum({ className, level }, size) {
+    return className === "Conduit" ? Math.min(size, level >= 13 ? 9 : level >= 7 ? 6 : 3) : 1;
+  }
+
+  function homebrewerPotionDice(dice, level) {
+    const sizes = [4, 6, 8, 10, 12, 20];
+    const [count, size] = dice.split("d").map(Number);
+    const upgrades = [5, 8, 10, 13].filter((at) => at <= level).length;
+    return `${count}d${sizes[Math.min(sizes.length - 1, sizes.indexOf(size) + upgrades)]}`;
+  }
+
+  function deadeye({ subclass, level }) {
+    const die = [[1, 4], [3, 6], [7, 8], [11, 10], [15, 12]].findLast(([at]) => level >= at)[1];
+    const punches = subclass === "Slinger of Punches";
+    return { die, closeDice: punches && level >= 15 ? 4 : 2, melee: punches && level >= 11 };
   }
 
   function availability(spell, character) {
@@ -268,7 +319,27 @@
     const { className, subclass, level } = character;
     const activeSubclass = level >= 3 ? subclass : "";
     const isCore = coreSchools.includes(spell.school);
-    const tier = maxTier(character);
+    const tier = classTier(character);
+    if (spell.source === "blue") return blueRules.availability(spell, character, tier);
+    if (blueRules.usesBlue(character) && spell.source !== "oak" && (isCore || Object.hasOwn(blueRules.classSpells, spell.name))) return null;
+    if (spell.className) return className === spell.className && level >= spell.minimumLevel ? "known" : null;
+    if (!spell.is_utility && activeSubclass === oakOptions.spellcaster && spell.school === character.mysticSchool &&
+      spell.tier <= oakOptions.tier(activeSubclass, level)) return "known";
+    if (spell.school === character.extraSchool && spell.tier <= tier && !spell.is_utility) return "known";
+    if (className === "Virtuoso" && activeSubclass === oakClasses.Virtuoso.lightning && spell.school === "Lightning" &&
+      spell.tier === 0 && !spell.is_utility) return "known";
+    if (className === "Conduit" && character.conduitSchools?.includes(spell.school)) {
+      if (spell.is_utility) return level >= 11 ? "known" : null;
+      return spell.tier <= tier ? "known" : null;
+    }
+    if (className === "Shaman" && (spell.school === "Summon" || character.shamanSchools?.includes(spell.school))) {
+      if (spell.is_utility) return level >= 14 ? "known" : null;
+      return spell.tier <= tier ? "known" : null;
+    }
+    if (homebrew.isSpellthief(character) &&
+      (isCore || (spell.source === "oak" && oakSpells.selectableSchools.includes(spell.school))) &&
+      spell.school === character.spellthiefSchool &&
+      !spell.is_utility && spell.tier <= tier) return "known";
     let status = null;
     let schools = [];
 
@@ -361,6 +432,10 @@
   }
 
   function castingResource({ className, subclass, level }) {
+    if (subclass === blueRules.wraith && level >= 3) {
+      return { stat: "INT", multiplier: 1, bonus: Math.floor(level / 2), unit: "max mana" };
+    }
+    if (className === "Conduit") return { text: level < 2 ? "Cantrips only" : "Tiered spells consume HP or temporary HP." };
     if (level >= 3 && className === "Commander" && subclass === "Spellblade (story)") {
       return { stat: "INT", multiplier: 1, bonus: 0, unit: "mana at Initiative" };
     }
@@ -370,7 +445,7 @@
     }
     if (level >= 2 && className === "Shadowmancer") return { text: "No mana pool; uses Pilfered Power." };
     if (level >= 2 && Object.hasOwn(progressions, className)) {
-      const stat = ["Mage", "Songweaver"].includes(className) ? "INT" : "WIL";
+      const stat = ["Mage", "Songweaver", "Specter"].includes(className) ? "INT" : "WIL";
       const multiplier = ["Hexbinder", "Oathsworn"].includes(className) ? 1 : 3;
       return { stat, multiplier, bonus: level, unit: "max mana" };
     }
@@ -575,7 +650,7 @@
     }
   }
 
-  const api = { classes, availability, explanation, castingResource, featureCategory, maxTier, featureChains,
+  const api = { classes, availability, explanation, castingResource, conduitCastingCost, hitDieMinimum, homebrewerPotionDice, deadeye, featureCategory, classTier, maxTier, featureChains,
     featureSummary, rageSummary, unlockedFeatures, resolveFeaturePicks, companionOptions, epicBoons,
     artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource, hasOngoingChoiceRules,
     abilityUpgradeSummary, characterSpellDescription, arcaneCommandOptions };

@@ -9,14 +9,25 @@
   const tierButtons = document.getElementById("tier-buttons");
   const secrets = document.getElementById("secrets");
   const offlineData = document.getElementById("offline-spells");
+  const offlineSecretData = document.getElementById("offline-secret-spells");
   const buttons = document.getElementById("school-buttons");
   const results = document.getElementById("results");
   const count = document.getElementById("count");
   const empty = document.getElementById("empty");
   const error = document.getElementById("error");
   const coreSchools = ["Fire", "Ice", "Lightning", "Wind", "Radiant", "Necrotic"];
-  const schools = [...coreSchools, "Hexbinder", "Shadowmancer", "Shepherd", "Songweaver", "Muscle Mage"];
-  const symbols = { Fire: "✦", Ice: "❄", Lightning: "ϟ", Wind: "✧", Radiant: "☼", Necrotic: "☾" };
+  const oakSpells = window.NimbleOakSpells;
+  const oakClasses = window.NimbleOakClasses;
+  const blueRules = window.NimbleBlueRules;
+  const { spells: blueSpells, secretSpells: blueSecretSpells, schoolNotes: blueSchoolNotes } = window.NimbleBlueSpells;
+  const blueClasses = window.NimbleBlueClasses;
+  const blueSubclasses = window.NimbleBlueSubclasses;
+  const blueSchools = [...blueRules.schools, "Utility"];
+  const schools = [...new Set([...coreSchools, ...oakSpells.schools, ...blueSchools, "Hexbinder", "Shadowmancer", "Shepherd", "Songweaver", "Muscle Mage"])];
+  const symbols = { Fire: "✦", Ice: "❄", Lightning: "ϟ", Wind: "✧", Radiant: "☼", Necrotic: "☾",
+    Astral: "✶", Crystal: "◇", Sand: "◈", Summon: "✧", Water: "≈" };
+  let oakEnabled = false;
+  let blueEnabled = false;
   // These trailing definitions apply to the group, not just the card they were extracted with.
   const schoolReferences = {
     Fire: { "Flame Dart": /(?<=\. )Smoldering\. / },
@@ -41,6 +52,7 @@
   let selectedSchool = "";
   const selectedTiers = new Set();
   let spells = [];
+  let indexedSecrets = [];
   let requestId = 0;
   let loaded = false;
 
@@ -50,7 +62,7 @@
     error.hidden = false;
     return;
   }
-  for (const name of Object.keys(rules.classes)) classSelect.add(new Option(name, name));
+  for (const name of Object.keys(rules.classes).filter((name) => !Object.hasOwn(oakClasses, name) && !Object.hasOwn(blueClasses, name))) classSelect.add(new Option(name, name));
   for (let level = 1; level <= 20; level++) levelSelect.add(new Option(String(level), String(level)));
 
   function character() {
@@ -72,7 +84,7 @@
   }
 
   function referenceStart(spell) {
-    return spell.is_secret ? -1 : (schoolReferences[spell.school]?.[spell.name]?.exec(spell.description)?.index ?? -1);
+    return spell.is_secret || spell.source === "blue" ? -1 : (schoolReferences[spell.school]?.[spell.name]?.exec(spell.description)?.index ?? -1);
   }
 
   const tooltip = element("div", "glossary-tooltip");
@@ -194,8 +206,9 @@
 
   function spellCard(spell, availability, description = spell.description) {
     const card = element("article", "spell-card");
+    if (spell.source === "blue") card.classList.add("blue-spell-card");
     const label = spell.school === "Muscle Mage" ? "MUSCLE SPELL" : spell.is_utility ? "UTILITY CANTRIP" : spell.tier === 0 ? "CANTRIP" : `TIER ${spell.tier}`;
-    const tags = [label, spell.tags, spell.is_secret ? "SECRET" : null].filter(Boolean).join(" · ");
+    const tags = [label, spell.tags, spell.is_secret ? "SECRET · GM APPROVAL" : null].filter(Boolean).join(" · ");
     card.append(element("span", "spell-label", tags));
 
     const heading = element("div", "spell-heading");
@@ -216,7 +229,8 @@
       details.append(element("summary", "", "GM notes"), element("p", "", spell.gm_notes));
       card.append(details);
     }
-    const sourceName = spell.source_file.startsWith("classes\\") ? "CLASS SHEET" : spell.is_secret ? "GM GUIDE" : "CORE RULES";
+    const sourceName = spell.source === "blue" ? "BLUE'S CODEX" : spell.source === "oak" ? "OAK'S NIMBLE EXPANSION" :
+      spell.source_file.startsWith("classes\\") ? "CLASS SHEET" : spell.is_secret ? "GM GUIDE" : "CORE RULES";
     const source = element(offlineData ? "span" : "a", "source-link", `${sourceName} · PDF PAGE ${spell.pdf_page}${offlineData ? "" : " ↗"}`);
     if (!offlineData) {
       source.href = "/" + spell.source_file.replace(/\\/g, "/").split("/").map(encodeURIComponent).join("/") + "#page=" + spell.pdf_page;
@@ -231,9 +245,24 @@
     if (!loaded) return;
     const terms = query.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     const currentCharacter = character();
-    const matches = spells.map((spell) => ({ spell, availability: rules.availability(spell, currentCharacter) })).filter(({ spell, availability }) => {
+    const showSecrets = secrets.checked;
+    const availableSpells = [
+      ...spells.filter((spell) => showSecrets || !spell.is_secret),
+      ...(oakEnabled ? [...oakSpells.spells, ...oakClasses.Shaman.catalogs.Desummon] : []),
+      ...(blueEnabled ? blueSpells : []),
+      ...(showSecrets ? [...indexedSecrets, ...(oakEnabled ? oakSpells.secretSpells : []),
+        ...(blueEnabled ? blueSecretSpells : [])] : [])
+    ];
+    const spellAvailability = (spell) => {
+      if (spell.source !== "blue" || !currentCharacter.className) return rules.availability(spell, currentCharacter);
+      const state = rules.availability(spell.is_secret ? { ...spell, is_secret: false } : spell,
+        { ...currentCharacter, spellRules: "blue", blueReference: true });
+      return state && spell.is_secret ? "conditional" : state;
+    };
+    const matches = availableSpells.map((spell) => ({ spell, availability: spellAvailability(spell) })).filter(({ spell, availability }) => {
       if (!availability) return false;
-      if (selectedSchool === "Class spells" && coreSchools.includes(spell.school)) return false;
+      if (selectedSchool === "Class spells" && (spell.source === "blue" ? !Object.hasOwn(blueRules.classSpells, spell.name)
+        : coreSchools.includes(spell.school) || oakSpells.schools.includes(spell.school))) return false;
       if (selectedSchool && selectedSchool !== "Class spells" && spell.school !== selectedSchool) return false;
       if (selectedTiers.size && (spell.school === "Muscle Mage" || !selectedTiers.has(spell.tier))) return false;
       const searchable = [spell.name, spell.school, spell.description, spell.source_details, spell.gm_notes].join(" ").toLocaleLowerCase();
@@ -267,7 +296,17 @@
       const title = element("h2", "", `${school} Spells`);
       heading.append(icon, title, element("span", "school-count", `${group.length} ${group.length === 1 ? "SPELL" : "SPELLS"}`));
       section.append(heading);
-      if (schoolReferences[school]) {
+      if (Object.hasOwn(oakSpells.schoolNotes, school) && group.some(({ spell }) => spell.source === "oak")) {
+        const note = element("aside", "school-notes", oakSpells.schoolNotes[school]);
+        note.setAttribute("aria-label", `${school} rules reference`);
+        section.append(note);
+      }
+      if (Object.hasOwn(blueSchoolNotes, school) && group.some(({ spell }) => spell.source === "blue")) {
+        const note = element("aside", "school-notes blue-school-notes");
+        note.append(element("strong", "", blueRules.sourceLabel), element("span", "", blueSchoolNotes[school]));
+        section.append(note);
+      }
+      if (schoolReferences[school] && group.some(({ spell }) => spell.source !== "blue")) {
         const notes = element("aside", "school-notes");
         notes.setAttribute("aria-label", `${school} rules reference`);
         for (const spell of spells) {
@@ -288,7 +327,68 @@
     }
   }
 
-  if (offlineData) window.SpellbookCards = { renderSpellGroups };
+  if (offlineData) {
+    const oakOptions = Object.keys(oakClasses).map((name) => new Option(name, name));
+    const oakButtons = oakSpells.schools.map((school) => {
+      const button = element("button", "school-button", school);
+      button.type = "button";
+      button.dataset.school = school;
+      button.setAttribute("aria-pressed", "false");
+      return button;
+    });
+    const blueOptions = Object.keys(blueClasses).map((name) => new Option(name, name));
+    const blueButtons = blueSchools.filter((school) => !coreSchools.includes(school)).map((school) => {
+      const button = element("button", "school-button", school);
+      button.type = "button";
+      button.dataset.school = school;
+      button.setAttribute("aria-pressed", "false");
+      return button;
+    });
+    function updateExpansionSchoolButtons() {
+      for (const button of [...oakButtons, ...blueButtons]) button.remove();
+      const visibleButtons = [...(oakEnabled ? oakButtons : []), ...(blueEnabled ? blueButtons : [])];
+      const uniqueButtons = [...new Map(visibleButtons.map((button) => [button.dataset.school, button])).values()];
+      buttons.querySelector('[data-school="Class spells"]').before(...uniqueButtons);
+      if (![...buttons.querySelectorAll("button")].some(({ dataset }) => dataset.school === selectedSchool)) {
+        buttons.querySelector('[data-school=""]').click();
+      } else {
+        for (const button of uniqueButtons) {
+          const active = selectedSchool === button.dataset.school;
+          button.classList.toggle("active", active);
+          button.setAttribute("aria-pressed", String(active));
+        }
+      }
+    }
+    window.SpellbookCards = {
+      renderSpellGroups,
+      setOakEnabled(enabled) {
+        if (oakEnabled === enabled) return;
+        oakEnabled = enabled;
+        if (enabled) {
+          for (const option of oakOptions) classSelect.add(option);
+        } else {
+          if (Object.hasOwn(oakClasses, classSelect.value)) {
+            classSelect.value = "";
+            classSelect.dispatchEvent(new Event("change"));
+          }
+          for (const option of oakOptions) option.remove();
+        }
+        updateExpansionSchoolButtons();
+        render();
+      },
+      setBlueEnabled(enabled) {
+        if (blueEnabled === enabled) return;
+        blueEnabled = enabled;
+        if (enabled) for (const option of blueOptions) classSelect.add(option);
+        else {
+          if (Object.hasOwn(blueClasses, classSelect.value)) classSelect.value = "";
+          for (const option of blueOptions) option.remove();
+        }
+        updateExpansionSchoolButtons();
+        updateSubclassOptions(subclassSelect.value);
+      }
+    };
+  }
 
   async function loadSpells() {
     const currentRequest = ++requestId;
@@ -302,6 +402,7 @@
       let data;
       if (offlineData) {
         data = JSON.parse(offlineData.textContent);
+        indexedSecrets = JSON.parse(offlineSecretData.textContent);
       } else {
         const response = await fetch(`/api/spells?include_secret=${secrets.checked ? "1" : "0"}`);
         if (!response.ok) throw new Error(`Server returned ${response.status}`);
@@ -358,15 +459,18 @@
     render();
   });
   query.addEventListener("input", render);
-  classSelect.addEventListener("change", () => {
+  function updateSubclassOptions(selected = "") {
     subclassSelect.replaceChildren(new Option(classSelect.value ? "No subclass selected" : "Choose a class first", ""));
     if (classSelect.value) {
-      for (const name of rules.classes[classSelect.value]) subclassSelect.add(new Option(name, name));
+      const additional = blueEnabled ? blueSubclasses[classSelect.value]?.subclasses || [] : [];
+      for (const name of [...rules.classes[classSelect.value], ...additional]) subclassSelect.add(new Option(name, name));
     }
+    if ([...subclassSelect.options].some(({ value }) => value === selected)) subclassSelect.value = selected;
     updateCharacter();
-  });
+  }
+  classSelect.addEventListener("change", () => updateSubclassOptions());
   subclassSelect.addEventListener("change", updateCharacter);
   levelSelect.addEventListener("change", updateCharacter);
-  secrets?.addEventListener("change", loadSpells);
+  secrets.addEventListener("change", offlineData ? render : loadSpells);
   loadSpells();
 })();

@@ -2,12 +2,8 @@
   <section class="library" aria-labelledby="my-character-title">
     <div class="section-intro">
       <h1 id="my-character-title">My Character</h1>
-      <nav class="page-nav" aria-label="Reference pages">
-        <a href="#spells">Spells</a>
-        <a href="#conditions">Conditions</a>
-        <a href="#character" aria-current="page">My Character</a>
-      </nav>
     </div>
+    <p class="character-note" id="my-source-status" role="status" hidden></p>
     <section class="character-filter character-setup" aria-labelledby="my-setup-title">
       <header class="character-setup-header">
         <div>
@@ -26,6 +22,12 @@
         <div class="character-fields character-setup-fields">
           <label><span>CLASS</span><select id="my-class"><option value="">Choose a class</option></select></label>
           <label><span>LEVEL</span><select id="my-level"></select></label>
+          <label id="my-condition-rules-field" hidden><span>CONDITION RULES</span>
+            <select id="my-condition-rules"><option value="">Core</option><option value="blue">Blue's Codex</option></select>
+          </label>
+          <label id="my-spell-rules-field" hidden><span>SPELL RULES</span>
+            <select id="my-spell-rules"><option value="">Core</option><option value="blue">Blue's Codex</option></select>
+          </label>
         </div>
         <h3>Origin &amp; abilities</h3>
         <div class="origin-fields">
@@ -35,6 +37,15 @@
           <label class="character-feature-note" id="my-background-spell-field" hidden>Background Utility Spell<select id="my-background-spell"></select></label>
         </div>
         <div id="my-ancestry-choices"></div>
+        <details id="my-blue-reference" class="character-options" hidden>
+          <summary>Blue's Codex casting and combat reference</summary>
+          <dl id="my-blue-rules"></dl>
+        </details>
+        <details id="my-oak-rulings" class="character-options" hidden>
+          <summary>Oak's optional rules (GM approval) · PDF pages 39–41</summary>
+          <div id="my-oak-settings" class="origin-fields"></div>
+          <dl id="my-oak-reference"></dl>
+        </details>
         <form id="my-extra-form">
           <div class="origin-fields">
             <label class="character-feature-note">Ability source

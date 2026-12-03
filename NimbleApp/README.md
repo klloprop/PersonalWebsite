@@ -65,6 +65,34 @@ the app does not enforce every choice limit or prerequisite.
 Opening **My Character** restores the last saved character used in this browser,
 if it still exists. In the Tavern, that preference is separate for each account.
 
+The source buttons beside **My Character** control which expansion options are
+offered. **Core** stays on. **Blue's Codex 1.3** adds Engineer and Specter,
+32 subclasses for Core classes, Tyrian ancestries and backgrounds, firearms,
+and 197 public spells across 17 schools and the shared Utility list.
+**Oak's Nimble Expansion** adds equipment, player
+spells, **Conduit**, **Virtuoso**, **Homebrewer**, **Shaman**, **Sharpshooter**,
+**Champion of Crimson** for Commander, and **Tools of the Spellthief** for
+The Cheat. Oak's spellbook
+includes Astral, Crystal, Sand, Summon, and Water; Summon requires a specific
+class feature and isn't a Spellthief choice. Enter mana earned
+from the first crit on the sheet and clear the remaining balance at the end of
+combat. Under **Advanced setup**, each character can separately choose Core or
+Blue's spell rules and condition rules. The two condition lists have separate
+trackers. Specters and subclasses that require Blue's spellbook use it
+automatically. Choose schools and learned spells in **Feature Choices**.
+Blue spell cards can track the mana cost of an upcast; choose the specific
+effect, target, save, and any extra costs at the table. The Engineer's
+Toolbelt tracks scraps, but weapon kits with unspecified scrap costs are left
+to the GM. Blue's bestiary is not included.
+With GM approval, use **Advanced setup → Oak's optional rules**, select an
+Oak martial or spellcaster archetype as your subclass, or apply crafting
+upgrades in the inventory item editor. **Start encounter** and **End encounter**
+refresh encounter trackers; resolve dice rolls and effects on other creatures
+at the table.
+Turning off a source does not remove choices from
+saved characters. The buttons remember their settings in the current browser
+(separately for each Tavern account).
+
 Select **Create Character** to choose a class, ancestry and background, base
 stats, and starting equipment in order. Review and name the character to save
 it and open its level 1 sheet. Back preserves your choices; Cancel leaves the
@@ -174,8 +202,10 @@ Only share the file if you have permission to share the included material.
 
 ## Spell browser
 
-In the offline HTML or Tavern reference, use the **Conditions** tab to
-search core conditions and special statuses by name or effect.
+In the offline HTML or Tavern reference, **Spells**, **Conditions**, and
+**My Character** share the same source controls. Enabling Blue's Codex adds
+its alternate conditions to the Conditions tab without replacing Core
+conditions or changing a character's rules.
 
 Search spell names and descriptions, or filter by school and one or more
 tiers. Select “All tiers” to clear the tier selection. Each school lists its
@@ -196,7 +226,12 @@ Earth spells referenced by Revenant are absent from the supplied spell lists.
 Class sheets may print older versions of Core Rules spells; the browser uses
 the Core Rules 3.3 text for those spells.
 
-The offline HTML and Tavern reference omit GM secret spells and notes.
+In the offline HTML and Tavern reference, **Spells → Show secret spells
+(spoilers)** reveals Core secret spells and secret spells from enabled
+expansions, including Oak's Nimble Expansion. It is off by default. This is a
+spoiler filter, not access control:
+the offline bundle includes the spell text, but not GM notes. Showing the
+spells does not teach them to a character; check with your GM before using one.
 
 ## Database
 

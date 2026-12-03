@@ -8,11 +8,15 @@ from NimbleApp.build_offline import build
 
 
 class OfflineCharacterTests(unittest.TestCase):
-    def test_build_embeds_character_unlocks_without_gm_data(self):
+    def test_build_separates_spoilers_from_player_spell_choices(self):
         html = build()
         features = json.loads(re.search(r'id="offline-features" type="application/json">(.*?)</script>', html)[1])
         spells = json.loads(re.search(r'id="offline-spells" type="application/json">(.*?)</script>', html)[1])
-        self.assertIn('href="#character"', html)
+        secret_spells = json.loads(re.search(r'id="offline-secret-spells" type="application/json">(.*?)</script>', html)[1])
+        header, views = html.split('<div id="offline-spell-view">', 1)
+        self.assertEqual(re.findall(r'<a href="(#.*?)">', header), ["#spells", "#conditions", "#character"])
+        self.assertEqual(re.findall(r'id="(my-source-(?:blue|oak))"', header), ["my-source-blue", "my-source-oak"])
+        self.assertNotIn('class="page-nav"', views)
         self.assertEqual(len(features), 15)
         footer = unescape(re.search(r"<footer>(.*?)</footer>", html, re.S)[1])
         self.assertIn("Core Rules 3.3", footer)
@@ -33,6 +37,10 @@ class OfflineCharacterTests(unittest.TestCase):
                 ))
         self.assertTrue(spells)
         self.assertTrue(all(not spell["is_secret"] and "gm_notes" not in spell for spell in spells))
+        self.assertTrue(secret_spells)
+        self.assertTrue(all(spell["is_secret"] and "gm_notes" not in spell for spell in secret_spells))
+        toggle = re.search(r'<input id="secrets"[^>]*>', html)[0]
+        self.assertNotIn("checked", toggle)
         quick_wit = next(row for row in features["Songweaver"]["features"] if row["name"] == "Quick Wit")
         self.assertIn("expire when combat ends if unspent", quick_wit["description"])
         ballad = next(row for row in features["Songweaver"]["catalogs"]["Lyrical Weaponry"] if row["name"] == "Heroic Ballad")
@@ -68,6 +76,11 @@ class OfflineCharacterTests(unittest.TestCase):
         self.assertNotIn("Summon Shadow", lesser)
         self.assertIn("Repelling Blast", greater)
         self.assertFalse(lesser & greater)
+        aliases = {row["name"]: row.get("legacyName") for row in invocations["Invocations"]}
+        self.assertEqual(aliases["Armor of Shadows"], "Armorof Shadows")
+        self.assertEqual(aliases["One with Shadows"], "Onewith Shadows")
+        orders = {row["name"] for row in features["Commander"]["catalogs"]["Commander’s Orders"]}
+        self.assertIn("Move it! Move it!", orders)
         psion = {row["name"]: row["requiredLevel"] for row in features["Psion"]["catalogs"]["Psionic Abilities"]}
         self.assertEqual((psion["Kinetic Launch"], psion["Levitate"], psion["Mindrend"]), (2, 5, 10))
         origins = json.loads(re.search(r'id="offline-origins" type="application/json">(.*?)</script>', html)[1])

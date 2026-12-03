@@ -1,4 +1,4 @@
-"""Build a self-contained, player-only spellbook for modern desktop browsers."""
+"""Build a self-contained spellbook for modern desktop browsers."""
 
 import json
 import re
@@ -20,12 +20,7 @@ def main_markup(filename: str) -> str:
     match = re.search(r"<main>(.*?)</main>", html, flags=re.DOTALL)
     if match is None:
         raise ValueError(f"{filename} is missing its main element")
-    markup = match[1]
-    if filename != "my_character.html":
-        markup = (markup.replace('href="/"', 'href="#spells"')
-                  .replace('href="/conditions"', 'href="#conditions"')
-                  .replace("</nav>", '<a href="#character">My Character</a></nav>'))
-    return markup
+    return re.sub(r'\n[ \t]*<nav class="page-nav"[^>]*>.*?</nav>', "", match[1], flags=re.DOTALL)
 
 
 def pdf_version(filename: str) -> str:
@@ -39,15 +34,17 @@ def build() -> str:
     database = (ROOT / "spells.sqlite3").as_uri() + "?mode=ro"
     with closing(sqlite3.connect(database, uri=True)) as db:
         db.row_factory = sqlite3.Row
-        spells = [dict(row) for row in db.execute(
+        indexed = [dict(row) for row in db.execute(
             """SELECT name, school, tier, is_utility, is_secret, casting_time,
                       tags, source_details, description, source_file, pdf_page
-               FROM spells WHERE is_secret = 0 ORDER BY id"""
+               FROM spells ORDER BY id"""
         )]
+    spells = [spell for spell in indexed if not spell["is_secret"]]
     if not spells:
         raise ValueError("The database contains no player spells")
     # Do not let spell text terminate the script data element.
     payload = json.dumps(spells, ensure_ascii=False).replace("<", "\\u003c")
+    secrets = json.dumps([spell for spell in indexed if spell["is_secret"]], ensure_ascii=False).replace("<", "\\u003c")
     classes = feature_index(CLASS_SHEETS)
     features = json.dumps(classes, ensure_ascii=False).replace("<", "\\u003c")
     class_versions = "\n".join(
@@ -65,13 +62,16 @@ def build() -> str:
     ) + "}"
     scripts = "\n".join(
         f"<script{ ' id=\"offline-character-script\"' if filename == 'my_character.js' else ''}>\n{(ROOT / filename).read_text(encoding='utf-8')}\n</script>"
-        for filename in ("character.js", "sheet.js", "app.js", "conditions.js", "my_character.js")
+        for filename in ("homebrew.js", "oak_spells.js", "oak_conduit.js", "oak_homebrewer.js", "oak_shaman.js", "oak_sharpshooter.js",
+                         "oak_virtuoso.js", "oak_classes.js", "oak_options.js", "blue_rules.js", "blue_spells.js",
+                         "blue_classes.js", "blue_subclasses.js", "character.js", "sheet.js", "app.js", "conditions.js",
+                         "reference_sources.js", "my_character.js")
     )
-    spells_markup = re.sub(r'\s*<label class="secret-toggle">.*?</label>', "", main_markup("index.html"))
+    spells_markup = main_markup("index.html")
     conditions_markup = main_markup("conditions.html").replace("library-title", "conditions-title")
     character_markup = main_markup("my_character.html")
     return f"""<!doctype html>
-<html lang="en">
+<html lang="en" class="offline-reference">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -82,6 +82,19 @@ def build() -> str:
 <body>
   <div class="page-frame">
     <main>
+      <div class="reference-nav-row">
+        <nav class="page-nav" aria-label="Reference pages">
+          <a href="#spells">Spells</a>
+          <a href="#conditions">Conditions</a>
+          <a href="#character">My Character</a>
+        </nav>
+        <div class="reference-sources" role="group" aria-label="Content sources">
+          <button type="button" class="school-button active" aria-pressed="true" disabled>Core</button>
+          <button type="button" class="school-button" id="my-source-blue" aria-pressed="false">Blue's Codex</button>
+          <button type="button" class="school-button" id="my-source-oak" aria-pressed="false">Oak's Nimble Expansion</button>
+        </div>
+      </div>
+      <p class="notice error" id="reference-source-error" role="alert" hidden></p>
       <div id="offline-spell-view">{spells_markup}</div>
       <div id="offline-condition-view" hidden>{conditions_markup}</div>
       <!-- character-view-start --><div id="offline-character-view" hidden>{character_markup}</div><!-- character-view-end -->
@@ -100,6 +113,7 @@ def build() -> str:
     <noscript>Enable JavaScript in your browser to use the spellbook.</noscript>
   </div>
   <script id="offline-spells" type="application/json">{payload}</script>
+  <script id="offline-secret-spells" type="application/json">{secrets}</script>
   <script id="offline-features" type="application/json">{features}</script>
   <script id="offline-origins" type="application/json">{origins}</script>
   {scripts}
@@ -115,6 +129,11 @@ def build() -> str:
         for (const id of ["spell", "condition", "character"]) {{
           const section = document.getElementById(`offline-${{id}}-view`);
           if (section) section.hidden = id !== view;
+        }}
+        const href = view === "character" ? "#character" : view === "condition" ? "#conditions" : "#spells";
+        for (const link of document.querySelectorAll(".reference-nav-row .page-nav a")) {{
+          if (link.getAttribute("href") === href) link.setAttribute("aria-current", "page");
+          else link.removeAttribute("aria-current");
         }}
         const title = panel.querySelector("h1");
         document.title = `Nimble ${{title.textContent}} | Offline`;

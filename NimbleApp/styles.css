@@ -36,6 +36,11 @@ h1, h2, h3, p { margin-top: 0; }
 .library { max-width: 1160px; margin: 0 auto; padding: 10px 0 80px; }
 .section-intro { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 25px; }
 .section-intro h1 { margin: 0; font-size: clamp(30px, 4vw, 43px); letter-spacing: -.04em; }
+.offline-reference:not(.tavern-autosize) { scrollbar-gutter: stable; }
+.reference-nav-row { display: flex; max-width: 1160px; margin: 0 auto; padding: 10px 0; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.reference-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.reference-nav-row .page-nav a { display: inline-flex; min-height: 34px; align-items: center; }
+.reference-embedded .library > .section-intro { margin-bottom: 0; }
 .reference-embedded .section-intro h1 {
   position: absolute;
   width: 1px;
@@ -734,12 +739,21 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
 .school-button, .tier-button { min-height: 34px; padding: 7px 15px; border: 1px solid #cbb8a5; background: transparent; color: #625348; font: 700 12px/1 Arial, sans-serif; }
 .school-button:hover, .tier-button:hover { border-color: #9c6050; }
 .school-button.active, .tier-button.active { border-color: #863e30; background: #863e30; color: #fffaf1; }
+#my-source-blue { --source-ink: #24537a; --source-border: #6484a2; --source-bg: #e7eff6; --source-active: #2e5e86; }
+#my-source-oak { --source-ink: #375836; --source-border: #73886b; --source-bg: #edf0e3; --source-active: #456541; }
+.tavern-reference.dark #my-source-blue { --source-ink: #c5e0fb; --source-border: #789abc; --source-bg: #233750; --source-active: #305f8c; }
+.tavern-reference.dark #my-source-oak { --source-ink: #d6e8c7; --source-border: #899d75; --source-bg: #303e2a; --source-active: #496643; }
+:is(#my-source-blue, #my-source-oak) { color: var(--source-ink); border-color: var(--source-border); background: var(--source-bg); }
+:is(#my-source-blue, #my-source-oak):hover { border-color: var(--source-ink); }
+:is(#my-source-blue, #my-source-oak)[aria-pressed="true"] { color: #fffaf1; border-color: var(--source-border); background: var(--source-active); }
 .filter-hint { margin-left: 6px; color: #ad9687; font-weight: normal; }
 .results-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 28px; padding: 13px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .results-bar p { margin: 0; color: #796a60; font: 700 11px/1.4 Arial, sans-serif; letter-spacing: .03em; }
 .secret-toggle { display: flex; align-items: center; gap: 5px; color: #65564b; font: 12px/1.4 Arial, sans-serif; }
 .secret-toggle input { accent-color: #863e30; }
 .secret-toggle span { color: #947468; }
+.tavern-reference.dark .secret-toggle { color: #ead9c7; }
+.tavern-reference.dark .secret-toggle span { color: #c9ab9b; }
 .notice { margin: 30px 0; padding: 20px; border: 1px solid var(--rule); color: #6b5c50; }
 .notice.error { border-color: #a64b37; color: #813728; }
 .school-section { --school-color: #a34431; margin-top: 40px; }
@@ -763,6 +777,9 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   background: #fbf8f1;
   box-shadow: 2px 2px 0 #e7ddd0;
 }
+.blue-spell-card { --school-color: #315f85; border-color: #809cb5; }
+.tavern-reference.dark .blue-spell-card { --school-color: #315f85; border-color: #789abc; }
+.blue-upcast { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
 .spell-label {
   position: absolute;
   top: -10px;
@@ -831,6 +848,25 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 @media (max-width: 900px) { .spell-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .page-frame { padding: 12px 16px 0; }
+  .reference-nav-row { display: grid; }
+  .reference-nav-row :is(.page-nav, .reference-sources) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-inline-start: 0;
+  }
+  .reference-sources {
+    border-block-start: 1px solid var(--rule);
+    padding-block-start: 8px;
+  }
+  .reference-nav-row :is(.page-nav a, .reference-sources .school-button) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 5px 4px;
+    line-height: 1.2;
+    text-align: center;
+  }
   .library { padding: 8px 0 55px; }
   .character-fields { grid-template-columns: 1fr; }
   .filters { grid-template-columns: 1fr; }

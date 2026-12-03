@@ -2,6 +2,17 @@
   "use strict";
 
   const stats = ["STR", "DEX", "INT", "WIL"];
+  const homebrew = typeof module !== "undefined" && module.exports ? require("./homebrew.js") : root.NimbleHomebrew;
+  const oakClasses = typeof module !== "undefined" && module.exports ? require("./oak_classes.js") : root.NimbleOakClasses;
+  const blueClasses = typeof module !== "undefined" && module.exports ? require("./blue_classes.js") : root.NimbleBlueClasses;
+  const oakOptions = typeof module !== "undefined" && module.exports ? require("./oak_options.js") : root.NimbleOakOptions;
+  const blueAncestries = new Map(homebrew.blueAncestries.map((entry) => [entry.name, entry]));
+  const blueBackgrounds = new Map(homebrew.blueBackgrounds.map((entry) => [entry.name, entry]));
+  const blueVariant = (name, sheet) => {
+    const variants = blueAncestries.get(name)?.variants;
+    const choice = sheet[`blue:variant:${name}`];
+    return variants && Object.hasOwn(variants, choice) ? variants[choice] : undefined;
+  };
   const arrays = { Standard: [2, 2, 0, -1], Balanced: [2, 1, 1, 0], "Min-Max": [3, 1, -1, -1] };
   const skills = { Might: "STR", Finesse: "DEX", Stealth: "DEX", Arcana: "INT", Examination: "INT", Lore: "INT",
     Influence: "WIL", Insight: "WIL", Naturecraft: "WIL", Perception: "WIL" };
@@ -34,7 +45,8 @@
     Songweaver: ["WIL INT", 8, 13, "WIL STR", "Adventurer’s Garb", "", "Dagger", "Instrument, Mirror"],
     Stormshifter: ["WIL DEX", 8, 13, "WIL STR", "Cheap Hides", "", "Staff", "Strange Plant"],
     "The Cheat": ["DEX INT", 6, 10, "DEX WIL", "Cheap Hides", "", "Dagger, Dagger, Sling", "Chalk"],
-    Zephyr: ["DEX STR", 8, 13, "DEX INT", "", "", "Staff", "Traveling robes and sandals"]
+    Zephyr: ["DEX STR", 8, 13, "DEX INT", "", "", "Staff", "Traveling robes and sandals"],
+    ...Object.fromEntries(Object.entries({ ...oakClasses, ...blueClasses }).map(([name, data]) => [name, data.starting]))
   };
   const armor = {
     "": [0, "DEX"], "Armor Prototype": [0, "DEX", undefined, "INT"],
@@ -44,6 +56,7 @@
     "Rusty Plate": [10], "Half Plate": [14], "Full Plate": [18], "Adamantine Plate": [22], Custom: [0]
   };
   const shields = { "": 0, "Wooden Buckler": 2, "Iron Shield": 4, "Tower Shield": 6, "Dragon Shield": 8 };
+  const firearms = Object.fromEntries(blueClasses.Engineer.catalogs.Firearms.map((entry) => [entry.name, entry]));
   const weapons = {
     "Unarmed Strike": ["1d4", "STR", "Reach 1"], Dagger: ["1d4", "DEX", "Reach 1, Thrown 4, Light"],
     Sickle: ["1d4", "DEX", "Reach 1, Vicious"], Mace: ["1d6", "STR", "Reach 1"], Club: ["1d6", "STR", "Reach 1"],
@@ -59,6 +72,12 @@
     Crossbow: ["4d4", "DEX", "Range 8, Load 1 action, Two-handed"],
     "Handheld Ballista": ["1d20", "DEX", "Range 8, Load 2 actions, Two-handed"]
   };
+  for (const [name, { kind, stats: gearStats }] of Object.entries(homebrew.oakEquipment)) {
+    if (kind === "weapon") weapons[name] = gearStats;
+    if (kind === "armor") armor[name] = gearStats;
+    if (kind === "shield") shields[name] = gearStats[0];
+  }
+  for (const [name, { damage, properties }] of Object.entries(firearms)) weapons[name] = [damage, "DEX", properties];
 
   function number(value, fallback = 0) {
     return value !== undefined && value !== "" && Number.isInteger(Number(value)) ? Number(value) : fallback;
@@ -91,10 +110,12 @@
       .replace(/(\byour\s+|\+\s*)max(?:imum)?\s+HP\b/gi, (term) => `${term} (${maxHP})`);
   }
 
-  function saveMode(character, sheet, stat) {
+  function saveMode(character, sheet, stat, picks) {
     const [advantage, disadvantage] = classes[character.className][3].split(" ");
-    return sheet[`save:${stat}`] ?? (stat === advantage ? "Advantage"
-      : stat === disadvantage && character.ancestry !== "Celestial" ? "Disadvantage"
+    const beast = activeBeastForms(character, sheet, picks);
+    return sheet[`save:${stat}`] ?? (stat === advantage || (stat === "STR" && beast.hulking) ||
+      (stat === "DEX" && beast.hasty) ? "Advantage"
+      : stat === disadvantage && character.ancestry !== "Celestial" && !blueVariant(character.ancestry, sheet)?.neutralSave ? "Disadvantage"
       : character.ancestry === "Fiendkin" && stat === sheet.flamebornSave && stat !== disadvantage ? "Advantage" : "Normal");
   }
 
@@ -120,7 +141,9 @@
       "Dryad/Shroomling": "Elvish", "Half-Giant": "Dwarvish",
     };
     const languages = new Map([["common", "Common"]]);
-    const granted = intelligence >= 0 && Object.hasOwn(ancestryLanguages, ancestry) ? ancestryLanguages[ancestry] : "";
+    const blue = blueAncestries.get(ancestry);
+    const granted = blue ? (!blue.languageNeedsInt || intelligence >= 0 ? blue.language : "")
+      : intelligence >= 0 && Object.hasOwn(ancestryLanguages, ancestry) ? ancestryLanguages[ancestry] : "";
     const choices = Array.from({ length: languageSlots(intelligence) }, (_, index) => sheet[`language:${index + 1}`])
       .filter((language) => languageOptions.includes(language));
     const thievesCant = features.some(({ name }) => /^thieves[’'] cant$/i.test(name)) ? "Thieves’ Cant" : "";
@@ -142,13 +165,18 @@
     if (character.ancestry === "Changeling") {
       choices.push(["shiftingSkill", "Shifting skill (+2)", Object.keys(skills).sort()]);
     }
+    const blue = blueAncestries.get(character.ancestry);
+    if (blue?.variants) choices.push([`blue:variant:${blue.name}`, blue.choice, Object.keys(blue.variants)]);
+    if (blue?.chooseStat) choices.push(["blue:asuraStat", "Academic Prowess: stat to increase", stats]);
     return choices;
   }
 
   function ancestryMovement(ancestry, armorName) {
+    if (blueAncestries.get(ancestry)?.swimming) return "Swimming Speed equals walking Speed.";
     if (ancestry !== "Birdfolk") return "";
     if (armorName === "Custom") return "Hollow Bones: Can fly if the GM confirms this armor is Leather or lighter.";
-    return ["Rusty Mail", "Chain Shirt", "Scale Mail", "Dragonscale", "Rusty Plate", "Half Plate", "Full Plate", "Adamantine Plate"].includes(armorName)
+    return ["Rusty Mail", "Chain Shirt", "Scale Mail", "Dragonscale", "Rusty Plate", "Half Plate", "Full Plate", "Adamantine Plate"].includes(armorName) ||
+      ["Mail", "Plate"].includes(homebrew.oakEquipment[armorName]?.type)
       ? "Hollow Bones: Flight unavailable in armor heavier than Leather."
       : "Flying Speed (Hollow Bones)";
   }
@@ -163,7 +191,7 @@
       return Object.entries(sheet).filter(([key]) => /^item:\d+$/.test(key)).flatMap(([key, value]) => {
         try {
           const item = JSON.parse(value);
-          if (item && typeof item.name === "string" && ["armor", "shield", "weapon", "item"].includes(item.kind)) return [item];
+          if (item && typeof item.name === "string" && ["armor", "shield", "weapon", "focus", "item"].includes(item.kind)) return [item];
         } catch (error) {
           console.warn(`Could not read inventory ${key}.`, error);
           return [];
@@ -238,6 +266,11 @@
     const parts = Object.fromEntries(stats.map((stat) => [stat, [
       ["Base", number(sheet[`base:${stat}`], defaults[stat])], ["Manual bonus", number(sheet[`bonus:${stat}`])]
     ]]));
+    const blue = blueAncestries.get(character.ancestry);
+    for (const stat of stats) {
+      const bonus = (blue?.bonuses?.[stat] || 0) + Number(Boolean(blue?.chooseStat && sheet["blue:asuraStat"] === stat));
+      if (bonus) parts[stat].push([blue.trait, bonus]);
+    }
     for (const feature of features) {
       if (!feature.choice || !/(?:key|secondary) stat/i.test(feature.name)) continue;
       const selected = picks[JSON.stringify([className, feature.subclass, feature.level, feature.name])];
@@ -254,9 +287,17 @@
     return Object.fromEntries(stats.map((stat) => [stat, breakdown(parts[stat])]));
   }
 
+  function activeBeastForms({ className, subclass, level }, sheet, picks = {}) {
+    if (className !== "Homebrewer" || subclass !== "Alchemical Abomination (story)" || level < 3 || sheet.beastForm !== "yes") return {};
+    const form = picks[JSON.stringify([className, subclass, 3, "Beast Form"])];
+    return { hulking: level >= 15 || form === "Hulking Beast", hasty: level >= 15 || form === "Hasty Monster" };
+  }
+
   function derived(character, sheet, features, picks) {
     const { className, level, ancestry } = character;
-    const origin = Object.hasOwn(ancestryBonuses, ancestry) ? ancestryBonuses[ancestry] : {};
+    const blue = blueAncestries.get(ancestry);
+    const origin = blue ? { trait: blue.trait, ...blue.bonuses, ...blueVariant(ancestry, sheet)?.bonuses }
+      : Object.hasOwn(ancestryBonuses, ancestry) ? ancestryBonuses[ancestry] : {};
     const ancestryPart = (bonus) => bonus ? [[origin.trait, bonus]] : [];
     const backgrounds = activeBackgrounds(character);
     const backgroundBonuses = {
@@ -267,15 +308,22 @@
       "Wild One": { Naturecraft: 1 }
     };
     const backgroundParts = (stat) => backgrounds.flatMap((name) => {
-      const bonus = Object.hasOwn(backgroundBonuses, name) ? backgroundBonuses[name][stat] : 0;
+      const bonus = Object.hasOwn(backgroundBonuses, name) ? backgroundBonuses[name][stat] : blueBackgrounds.get(name)?.bonuses?.[stat];
       return bonus ? [[name, bonus]] : [];
     });
-    const [, classDie, startingHP] = classes[className];
-    const hitDie = ancestry === "Oozeling/Construct" ? ({ 4: 6, 6: 8, 8: 10, 10: 12, 12: 20 })[classDie] ?? classDie : classDie;
+    const beast = activeBeastForms(character, sheet, picks);
+    const [, baseDie, startingHP] = classes[className];
+    const classDie = beast.hulking ? 8 : baseDie;
+    const ancestryDie = (die) => ancestry === "Oozeling/Construct" ? ({ 4: 6, 6: 8, 8: 10, 10: 12, 12: 20 })[die] ?? die : die;
+    const hitDie = ancestryDie(classDie);
+    const advancementDie = ancestryDie(baseDie);
     const totals = statTotals(character, sheet, features, picks);
     const value = (stat) => totals[stat].total;
     const key = Math.max(...keyStats(className).map(value));
     const has = (name) => features.some((feature) => feature.name === name);
+    const frontliner = character.subclass === oakOptions.martial && level >= 3;
+    const frontlinerChoice = frontliner && picks[JSON.stringify([className, oakOptions.martial, 3, "Frontliner"])];
+    const stylish = className === "Virtuoso" && level >= 2 && sheet.stylish === "yes" ? [["Stylish (KEY)", key]] : [];
     const items = inventoryItems(sheet);
     const equippedArmor = items.find(({ kind, equipped }) => kind === "armor" && equipped);
     const equippedShield = items.find(({ kind, equipped }) => kind === "shield" && equipped);
@@ -287,8 +335,19 @@
       ...(secondStat ? [[secondStat, value(secondStat)]] : [])]
       : [["DEX (unarmored)", value("DEX")], ...(className === "Zephyr" ? [["Iron Defense", value("STR") * (level >= 5 ? 3 : 1)]] : [])]);
     const defense = [...armorDefense.parts];
+    if (frontliner && level >= 11 && number(sheet.combatRushDefense) > 0) defense.push(["Combat Rush", number(sheet.combatRushDefense)]);
+    if (beast.hasty && !gear) defense.push(["Hasty Monster (LVL)", level]);
     if (equippedShield) defense.push([equippedShield.name, number(equippedShield.defense,
       Object.hasOwn(shields, equippedShield.base) ? shields[equippedShield.base] : 0)]);
+    const shieldStats = equippedShield && homebrew.oakEquipment[equippedShield.base]?.stats;
+    if (shieldStats?.[1]) {
+      const [, stat, limit] = shieldStats;
+      defense.push([`${equippedShield.name}: ${stat} (max ${limit})`, Math.min(value(stat), limit)]);
+    }
+    const gearSpeed = [equippedArmor, equippedShield].flatMap((item) => {
+      const speed = item && homebrew.oakEquipment[item.base]?.speed;
+      return speed ? [[item.name, speed]] : [];
+    });
     if (ancestry === "Ratfolk" && sheet.scurry === "yes") defense.push(["Scurry (moved last turn)", 2]);
     const swift = !gear && has("Swift Feet") ? (has("Swift Feet (2)") ? 4 : 2) : 0;
     const measure = (key, parts) => breakdown([...parts, ...ancestryPart(origin[key]), ...backgroundParts(key),
@@ -302,20 +361,31 @@
       }
     }
     const hpSteps = Array.from({ length: level - 1 }, (_, index) =>
-      [`Level ${index + 2} HP`, number(sheet[`hp:${index + 2}`], hitDie / 2)]);
+      [`Level ${index + 2} HP`, number(sheet[`hp:${index + 2}`], advancementDie / 2)]);
     const grants = skillGrants(level, sheet);
     const transfers = skillTransfers(level, sheet);
     return {
-      stats: totals, hitDie, key, armorDefense, items, initiativeAdvantage: Boolean(origin.initiativeAdvantage),
+      stats: totals, hitDie, advancementDie, key, armorDefense, items, initiativeAdvantage: Boolean(origin.initiativeAdvantage),
       metrics: {
-        "Max HP": measure("Max HP", [["Starting HP", startingHP], ...hpSteps]),
-        "Hit Dice": measure("Hit Dice", [["Level", level], ...(has("Potent Bloom") ? [["Potent Bloom (KEY)", key]] : [])]),
-        "Max Wounds": measure("Max Wounds", [["Base", 6]]),
-        Defense: measure("Defense", defense),
-        Initiative: measure("Initiative", [["DEX", value("DEX")], ...(swift ? [["Swift Feet", swift]] : [])]),
-        Speed: measure("Speed", [["Base", 6], ...(swift ? [["Swift Feet", swift]] : []), ...(has("Explorer of the Wilds") ? [["Explorer of the Wilds", 2]] : [])]),
+        "Max HP": measure("Max HP", [["Starting HP", startingHP], ...hpSteps,
+          ...(has("Conduit Supreme") ? [["Conduit Supreme", 20]] : []), ...(beast.hulking ? [["Hulking Beast", 5]] : []),
+          ...(frontlinerChoice === oakOptions.frontliner[0] ? [["Frontliner", 10]] : []),
+          ...(frontliner && sheet.frontlinerArmor === "hp" ? [["Frontliner armor alternative", 5]] : [])]),
+        "Hit Dice": measure("Hit Dice", [["Level", level], ...(has("Potent Bloom") ? [["Potent Bloom (KEY)", key]] : []),
+          ...(className === "Shaman" && has("Compassion") ? [["Compassion", 2]] : [])]),
+        "Max Wounds": measure("Max Wounds", [["Base", 6],
+          ...(className === "Shaman" ? [["Indomitable", 2 + Number(level >= 7) + Number(level >= 14)]] : []),
+          ...(features.some(({ name, subclass }) => name === "Hemotherapy" && subclass === homebrew.oakSubclass) ? [["Hemotherapy", 2]] : [])]),
+        Defense: measure("Defense", [...defense, ...stylish]),
+        Initiative: measure("Initiative", [["DEX", value("DEX")], ...(swift ? [["Swift Feet", swift]] : []),
+          ...(className === "Homebrewer" && has("Pregame") ? [["Pregame (INT)", value("INT")]] : [])]),
+        Speed: measure("Speed", [["Base", 6], ...gearSpeed, ...stylish,
+          ...(frontlinerChoice === oakOptions.frontliner[1] ? [["Frontliner", 2]] : []),
+          ...(swift ? [["Swift Feet", swift]] : []), ...(has("Explorer of the Wilds") ? [["Explorer of the Wilds", 2]] : [])]),
         Actions: measure("Actions", [[className === "Revenant" ? "Between Two Worlds" : "Base", className === "Revenant" ? 2 : 3],
-          ...(has("Windborne") ? [["Windborne", 1]] : [])]),
+          ...(has("Windborne") ? [["Windborne", 1]] : []),
+          ...(className === "Sharpshooter" && level >= 2 && sheet.quickdraw === "yes"
+            ? [["Quickdraw", 1 + Number(level >= 9) + Number(level >= 17)]] : [])]),
         "Inventory slots": measure("Inventory slots", [["Base", 10], ["STR", value("STR")]])
       },
       skills: Object.fromEntries(Object.entries(skills).map(([skill, stat]) => [skill, breakdown([
@@ -323,6 +393,11 @@
         ["Level-up transfers", transfers[skill]],
         ...ancestryPart(origin.allSkills ?? origin[skill]),
         ...backgroundParts(skill),
+        ...(skill === "Insight" && has("Paranormal Perception") ? [["Paranormal Perception", 4]] : []),
+        ...(className === "Sharpshooter" && skill === "Insight" && has("Looking at the Mirror") ? [["Looking at the Mirror", 4]] : []),
+        ...(className === "Sharpshooter" && skill === "Examination" && has("Detective") ? [["Detective", 4]] : []),
+        ...(skill === "Might" && beast.hulking ? [["Hulking Beast", 4]] : []),
+        ...(beast.hasty && ["Finesse", "Stealth"].includes(skill) ? [["Hasty Monster", 2]] : []),
         ...(ancestry === "Changeling" && sheet.shiftingSkill === skill ? [["New Place, New Face", 2]] : []),
         ["Manual points / override", number(sheet[`skill:${skill}`])]
       ])]))
@@ -332,12 +407,13 @@
   function spellTiming(spell) {
     const text = spell.description || "";
     const reactionOnly = /\bReaction:|^Castable only while Defending\b/i.test(text);
-    const reactionAlso = /\bcast (?:as a Reaction|while Defending)\b/i.test(text);
+    const reactionAlso = spell.reactionMana !== undefined || /\bcast (?:as a Reaction|while Defending)\b/i.test(text);
     const modes = ["exploration"];
     if (!reactionOnly && /\bactions?\b/i.test(spell.casting_time || "")) modes.push("actions");
     if (reactionOnly || reactionAlso) modes.push("reactions");
     const reactionCost = text.match(/cast as a Reaction for (\d+) mana/i)?.[1];
-    return { modes, reactionCost: reactionCost === undefined ? spell.tier : Number(reactionCost) };
+    return { modes, reactionCost: spell.reactionMana !== undefined ? spell.tier + spell.reactionMana
+      : reactionCost === undefined ? spell.tier : Number(reactionCost) };
   }
 
   function abilityCost({ activation = "", description = "" }, mode) {
@@ -364,7 +440,7 @@
   }
 
   function abilityUseLimits(text, values) {
-    const period = "safe rest|field rest|long rest|short rest|rest|encounter|combat|turn|round|day|session|location";
+    const period = "safe rest|field rest|long rest|short rest|rest|encounter|combat|turn|round|day|week|session|location";
     const words = { one: 1, two: 2, three: 3, four: 4, five: 5 };
     const term = `(?:\\d+|STR|DEX|INT|WIL|KEY|LVL|${Object.keys(words).join("|")})`;
     const amount = `${term}(?:\\s*[×*+]\\s*${term}){0,2}`;
@@ -396,7 +472,7 @@
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, abilityUseLimits, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, abilityUseLimits, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

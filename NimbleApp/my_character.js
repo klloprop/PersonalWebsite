@@ -3,9 +3,30 @@
 
   const byId = (id) => document.getElementById(id);
   const rules = window.CharacterRules;
+  const homebrew = window.NimbleHomebrew;
   const classIndex = JSON.parse(byId("offline-features").textContent);
+  const oakClasses = window.NimbleOakClasses;
+  const { Virtuoso: virtuoso, Conduit: conduit } = oakClasses;
+  const blueRules = window.NimbleBlueRules;
+  const blueSpells = window.NimbleBlueSpells.spells;
+  const blueClasses = window.NimbleBlueClasses;
+  const blueSubclasses = window.NimbleBlueSubclasses;
+  const classSources = { ...Object.fromEntries(Object.keys(oakClasses).map((name) => [name, homebrew.oak])),
+    ...Object.fromEntries(Object.keys(blueClasses).map((name) => [name, homebrew.blue])) };
+  for (const [name, data] of Object.entries({ ...oakClasses, ...blueClasses })) classIndex[name] = { notes: [], ...data };
+  for (const [name, data] of Object.entries(blueSubclasses)) {
+    classIndex[name].features.push(...data.features);
+    Object.assign(classIndex[name].catalogs, data.catalogs);
+  }
+  classIndex.Commander.features.push(...homebrew.oakFeatures);
+  classIndex["The Cheat"].features.push(...homebrew.spellthiefFeatures);
   const origins = JSON.parse(byId("offline-origins").textContent);
   const spells = JSON.parse(byId("offline-spells").textContent);
+  const oakSpells = window.NimbleOakSpells;
+  const oakOptions = window.NimbleOakOptions;
+  const coreSchools = ["Fire", "Ice", "Lightning", "Wind", "Radiant", "Necrotic"];
+  const oakSchoolOptions = [...coreSchools, ...oakSpells.selectableSchools].map((name) => ({ name }));
+  for (const data of Object.values(classIndex)) data.features = [...data.features, ...oakOptions.features];
   const classSelect = byId("my-class");
   const subclassSelect = byId("my-subclass");
   const levelSelect = byId("my-level");
@@ -45,6 +66,7 @@
   const storageKey = "nimble-offline-characters-v1";
   const accountStore = window.NimbleProfileStore;
   const lastProfileKey = accountStore ? `nimble-last-character:account:${accountStore.scope}` : `${storageKey}:last`;
+  const { visible: sourceVisible } = window.NimbleSources;
   const saveButton = byId("my-save");
   const createButton = byId("my-create");
   const deleteButton = byId("my-delete");
@@ -376,13 +398,23 @@
   function character() {
     const level = Number(levelSelect.value);
     return { className: classSelect.value, subclass: level >= 3 ? subclassSelect.value : "", level, ancestry: ancestrySelect.value,
-      background: backgroundSelect.value, secondBackground: secondBackground.value };
+      background: backgroundSelect.value, secondBackground: secondBackground.value, spellRules: sheet.spellRules };
+  }
+
+  function subclassOptions(className, selected = "") {
+    const core = rules.classes[className] || [];
+    const oak = className === "Commander" ? homebrew.oakSubclass : className === "The Cheat" ? homebrew.spellthief : "";
+    if (!className) return core;
+    return [...core, ...(blueSubclasses[className]?.subclasses || []).filter((name) =>
+      sourceVisible(homebrew.blue) || selected === name), ...[oak, ...oakOptions.subclasses].filter((name) =>
+      name && (sourceVisible(homebrew.oak) || selected === name))];
   }
 
   function updateSubclass(selected = "") {
     subclassSelect.replaceChildren(new Option("None selected", ""));
-    for (const name of rules.classes[classSelect.value] || []) subclassSelect.add(new Option(name));
-    subclassSelect.value = (rules.classes[classSelect.value] || []).includes(selected) ? selected : "";
+    const options = subclassOptions(classSelect.value, selected);
+    for (const name of options) subclassSelect.add(new Option(name));
+    subclassSelect.value = options.includes(selected) ? selected : "";
     updateLevel();
   }
 
@@ -424,8 +456,8 @@
     Ancestry: "Ancestry abilities", Background: "Background abilities",
     Item: "Item abilities", Boon: "Boons", Other: "Other abilities"
   };
-  const ancestries = new Map(origins.ancestries.map((entry) => [entry.name, entry]));
-  const backgrounds = new Map(origins.backgrounds.map((entry) => [entry.name, entry]));
+  const ancestries = new Map([...origins.ancestries, ...homebrew.blueAncestries].map((entry) => [entry.name, entry]));
+  const backgrounds = new Map([...origins.backgrounds, ...homebrew.blueBackgrounds].map((entry) => [entry.name, entry]));
   const skillOptions = [["", "Unallocated"], ...Object.keys(sheetRules.skills).sort().map((name) => [name, name])];
   const starterPointOptions = ["0", "1", "2", "3", "4"].map((count) => [count, count]);
   function languageChoices(intelligence, current, values, features = []) {
@@ -462,8 +494,94 @@
   [...secondBackground.options].find((option) => option.value === "Made a BAD Choice").disabled = true;
   ancestrySelect.add(new Option("Custom — add below", "__custom"));
   backgroundSelect.add(new Option("Custom — add below", "__custom"));
+  for (const [select, entries] of [[ancestrySelect, homebrew.blueAncestries],
+    [backgroundSelect, homebrew.blueBackgrounds], [secondBackground, homebrew.blueBackgrounds]]) {
+    const group = node("optgroup");
+    group.label = homebrew.blue;
+    for (const { name } of [...entries].sort(alphabetical)) group.append(new Option(name));
+    select.add(group, select.querySelector('[value="__custom"]'));
+  }
   backgroundSpell.add(new Option("None selected", ""));
   for (const [key, label] of backgroundUtilities) backgroundSpell.add(new Option(label, key));
+
+  function updateSourceControls() {
+    for (const select of [ancestrySelect, backgroundSelect, secondBackground]) {
+      const group = [...select.querySelectorAll("optgroup")].find(({ label }) => label === homebrew.blue);
+      for (const option of group.children) option.hidden = !sourceVisible(homebrew.blue) && option.value !== select.value;
+      group.hidden = [...group.children].every(({ hidden }) => hidden);
+    }
+    const status = byId("my-source-status");
+    status.hidden = !sourceVisible(homebrew.blue) && !sourceVisible(homebrew.oak);
+    status.textContent = [
+      sourceVisible(homebrew.blue) && "Blue's Codex: Engineer, Specter, subclasses, Tyrian origins, and alternate spell and condition rules.",
+      sourceVisible(homebrew.oak) && "Oak's Nimble Expansion: equipment, player spells, five classes, new subclasses, and GM-approved optional rules and crafting."
+    ].filter(Boolean).join(" ");
+    const usesBlueConditions = sheet.conditionRules === "blue";
+    byId("my-condition-rules-field").hidden = !sourceVisible(homebrew.blue) && !usesBlueConditions;
+    byId("my-condition-rules").value = usesBlueConditions ? "blue" : "";
+    for (const option of classSelect.options) {
+      if (Object.hasOwn(classSources, option.value)) option.hidden = !sourceVisible(classSources[option.value]) && classSelect.value !== option.value;
+    }
+  }
+  function renderBlueSettings(current) {
+    const active = blueRules.usesBlue(current);
+    const forced = blueRules.usesBlue({ ...current, spellRules: "" });
+    const select = byId("my-spell-rules");
+    byId("my-spell-rules-field").hidden = !sourceVisible(homebrew.blue) && !active;
+    byId("my-blue-reference").hidden = !sourceVisible(homebrew.blue) && !active;
+    select.value = active ? "blue" : "";
+    select.disabled = forced;
+    select.title = forced ? "This class or subclass uses Blue's spell rules." : "";
+  }
+  function renderOakSettings(current) {
+    const active = sourceVisible(homebrew.oak) || [sheet.oakDoubleDown, sheet.oakScholar, sheet.oakResearch,
+      sheet.oakExtraSchool, sheet.oakMageMana].some(Boolean) || oakOptions.subclasses.includes(current.subclass);
+    byId("my-oak-rulings").hidden = !active;
+    const field = (label, key, choices) => {
+      const wrapper = node("label", "character-feature-note", label);
+      const select = node("select");
+      for (const [value, caption] of choices) select.add(new Option(caption, value));
+      select.value = sheet[key] || "";
+      select.addEventListener("change", () => { writeSheet(key, select.value); render(); });
+      wrapper.append(select);
+      return wrapper;
+    };
+    const yesNo = [["", "Off"], ["yes", "On"]];
+    const fields = [field("Double Down", "oakDoubleDown", yesNo)];
+    if (current.className === "Mage") {
+      fields.push(field("Scholar", "oakScholar", yesNo), field("Talented Researcher rework", "oakResearch", yesNo),
+        field("Mage mana rework", "oakMageMana", [["", "Core"], ["surge", "Elemental Surge"], ["enhancement", "Mana Enhancement"]]));
+    }
+    if (current.className && (rules.classTier({ ...current, level: 20 }) > 0 || current.subclass === oakOptions.spellcaster || homebrew.isSpellthief(current))) {
+      fields.push(field("Extensive Spellcasting — additional school", "oakExtraSchool",
+        [["", "None"], ...oakSchoolOptions.map(({ name }) => [name, name])]));
+    }
+    if (current.subclass === oakOptions.martial) {
+      fields.push(field("Frontliner armor proficiency", "frontlinerArmor",
+        [["", "Increase proficiency one step"], ["hp", "Already plate or no armor proficiency (+5 maximum HP)"]]));
+    }
+    byId("my-oak-settings").replaceChildren(...fields);
+  }
+  updateSourceControls();
+  for (const [name, text] of blueRules.spellRules) byId("my-blue-rules").append(node("dt", "", name), node("dd", "", text));
+  for (const [name, text] of oakOptions.rulings) byId("my-oak-reference").append(node("dt", "", name), node("dd", "", text));
+  byId("my-spell-rules").addEventListener("change", (event) => {
+    writeSheet("spellRules", event.target.value);
+    closeLevelGuide();
+    render();
+  });
+  byId("my-condition-rules").addEventListener("change", (event) => {
+    writeSheet("conditionRules", event.target.value);
+    updateSourceControls();
+    renderConditions();
+  });
+  window.addEventListener("nimble-sources-change", () => {
+    updateSourceControls();
+    updateSubclass(subclassSelect.value);
+    closeLevelGuide();
+    closeItemEditor();
+    render();
+  });
 
   function resetExtraForm() {
     editingExtra = -1;
@@ -480,14 +598,21 @@
     byId("my-second-background-field").hidden = !hasSecond;
     secondBackground.disabled = !hasSecond;
     if (!hasSecond) secondBackground.value = "";
+    updateSourceControls();
     const selectedBackgrounds = sheetRules.activeBackgrounds(character()).map((name) => backgrounds.get(name)).filter(Boolean);
     const hasUtility = selectedBackgrounds.some((entry) => entry.utilitySpell);
     byId("my-background-spell-field").hidden = !hasUtility;
     backgroundSpell.disabled = !hasUtility;
     if (!hasUtility) backgroundSpell.value = "";
     const groups = new Map(Object.keys(abilityGroups).map((kind) => [kind, []]));
-    if (ancestry) groups.get("Ancestry").push({ ...ancestry, name: ancestry.trait, source: `${ancestry.name} · ${ancestry.size}` });
-    for (const entry of selectedBackgrounds) groups.get("Background").push({ ...entry, page: 15 });
+    if (ancestry) {
+      const variant = ancestry.variants && sheet[`blue:variant:${ancestry.name}`];
+      const detail = variant && Object.hasOwn(ancestry.variants, variant) ? `${variant}: ${ancestry.variants[variant].text}` : "";
+      groups.get("Ancestry").push({ ...ancestry, name: ancestry.trait, sourceLabel: ancestry.source,
+        source: [ancestry.name, ancestry.size].filter(Boolean).join(" · "),
+        description: [ancestry.description, detail].filter(Boolean).join("\n\n") });
+    }
+    for (const entry of selectedBackgrounds) groups.get("Background").push({ page: 15, ...entry, sourceLabel: entry.source });
     for (const entry of extraAbilities) groups.get(entry.kind).push(entry);
     const output = byId("my-origin-abilities");
     output.replaceChildren();
@@ -498,7 +623,7 @@
         const item = node("li", "arsenal-feature");
         item.append(node("strong", "ability-name", entry.name));
         item.append(node("span", "keyword-badge arsenal-badge", entry.source || kind));
-        if (entry.page) item.append(node("small", "", ` · Core Rules · PDF page ${entry.page}`));
+        if (entry.page) item.append(node("small", "", ` · ${entry.sourceLabel || "Core Rules"} · PDF page ${entry.page}`));
         if (entry.description) item.append(node("p", "feature-description", entry.description));
         const key = `ability:origin:${JSON.stringify([kind, entry.name])}`;
         if (entry.page) addAbilityEdit(item, key);
@@ -583,9 +708,21 @@
   }
 
   function choiceOptions(feature, data, entries, current) {
+    const aliases = { "THE PACT IS SEALED": "Lesser Invocations", "Lesser Invocation": "Lesser Invocations",
+      "A Gift from the Master": "Invocations" };
+    const name = feature.name.replace(/ \(\d+\)$/, "");
+    const extra = (blueSubclasses[current.className]?.features || []).filter((row) =>
+      row.subclass === current.subclass && row.level <= current.level && row.extendsChoice === (aliases[name] || name))
+      .flatMap((row) => data.catalogs[row.catalog]);
+    const base = coreChoiceOptions(feature, data, entries, current);
+    return extra.length ? [...new Map([...base, ...extra].map((option) => [option.name, option])).values()] : base;
+  }
+
+  function coreChoiceOptions(feature, data, entries, current) {
     const name = feature.name.replace(/ \(\d+\)$/, "");
     const text = feature.description || "";
     const direct = (names) => names.map((value) => ({ name: value }));
+    if (feature.catalog) return data.catalogs[feature.catalog] || [];
     if (feature.replacement === "Arcane Command") return rules.arcaneCommandOptions(data.catalogs["Commander’s Orders"], spells);
     if (/stat/i.test(name)) return direct([...new Set(text.match(/\b(?:STR|DEX|INT|WIL)\b/g) || [])])
       .map((option) => ({ ...option, repeatable: true }));
@@ -668,8 +805,18 @@
   }
 
   function writeSheet(key, value) {
+    if (key === "wounds" && classSelect.value === "Shaman" && Number(levelSelect.value) >= 4 &&
+      sheet.encounter === "yes") {
+      const gained = sheetRules.number(value) - sheetRules.number(sheet.wounds);
+      if (gained > 0) {
+        const [,, max] = oakResources(character()).find(([, pool]) => pool === "blessingUses");
+        sheet.blessingUses = String(tracked("blessingUses", max) + gained);
+        sheet.blessingWounds = String(sheetRules.number(sheet.blessingWounds) + gained);
+      }
+    }
     if (value === "") delete sheet[key];
     else sheet[key] = value;
+    if (key.startsWith("blue:variant:")) renderOrigins();
     autosave();
   }
 
@@ -706,7 +853,50 @@
   function currentFeatures(current = character(), values = featurePicks) {
     const data = classIndex[current.className];
     const companionSize = values[JSON.stringify([current.className, current.subclass, 3, "Beastmaster Companion"])];
-    return data ? rules.unlockedFeatures(data.features, { ...current, companionSize }) : [];
+    let features = data ? rules.unlockedFeatures(data.features, { ...current, companionSize })
+      .map((row) => row.extendsChoice ? { ...row, choice: false } : row) : [];
+    if (current.subclass === blueRules.wraith) features = features.filter(({ name }) => !/^Underhanded Abilit/i.test(name));
+    if (["Way of Air", "Way of Water"].includes(current.subclass)) {
+      features = features.filter(({ name }) => !/^Martial Master\b/i.test(name));
+    }
+    if (blueRules.usesBlue(current)) {
+      const replaces = {
+        Mage: /^(?:Elemental Spellcasting|Elemental Mastery|Fireshaper|Frostshaper|Deep Knowledge)/i,
+        Oathsworn: /^Master of Radiance/i,
+        Shadowmancer: /^Shadowmastery/i,
+        Shepherd: /^Master of Twilight/i,
+        Songweaver: /^(?:Wind Spellcasting and|I Know Just the Song)/i,
+        Stormshifter: /^(?:Stormcaller|Deepening Study)/i
+      }[current.className];
+      if (replaces) features = features.filter(({ name }) => !replaces.test(name));
+      for (const row of blueRules.features(current, rules.classTier(current))) {
+        const index = features.findIndex((feature) => feature.level === row.level && feature.name === row.name && feature.subclass === row.subclass);
+        if (index >= 0) features[index] = { ...features[index], ...row };
+        else features.push(row);
+      }
+    }
+    if (current.className === "Oathsworn" && current.level >= 3 && oakOptions.subclasses.includes(current.subclass)) {
+      features.push({ level: 3, name: "Aura", description: "Reach 4. Your Sacred Decrees determine how you can use this aura.",
+        subclass: current.subclass, page: 40, sourceLabel: homebrew.oak });
+    }
+    if (sheet.oakDoubleDown === "yes") features.push({ level: 1, name: "Double Down", category: "Reactions",
+      description: oakOptions.rulings[0][1], page: 39, sourceLabel: homebrew.oak });
+    if (current.className === "Mage") {
+      if (sheet.oakScholar === "yes") features.push({ level: 1, name: "Scholar", description: oakOptions.rulings[2][1], page: 39, sourceLabel: homebrew.oak });
+      if (sheet.oakResearch === "yes" && current.level >= 2) {
+        features = features.filter(({ name }) => name !== "Talented Researcher");
+        features.push({ level: 2, name: "Talented Researcher", description: oakOptions.rulings[3][1], page: 39, sourceLabel: homebrew.oak });
+      }
+    }
+    if (current.className === "Conduit" && current.subclass === conduit.unknown && current.level >= 3) {
+      return features.map((row) => row.name === "Distort"
+        ? { ...row, description: row.description.replace("Once per encounter", "1 + KEY uses per encounter") }
+        : row);
+    }
+    if (current.className === "Homebrewer" && current.subclass === "Alchemical Abomination (story)" && current.level >= 3) {
+      return features.filter(({ name }) => !/^(?:Quick )?Quirks\b/.test(name));
+    }
+    return features;
   }
 
   const sheetText = new WeakMap();
@@ -749,8 +939,16 @@
         const change = (delta, button) => {
           const index = [...dots.children].indexOf(button);
           const next = delta < 0 ? Math.min(spent, max) - 1 : spent + 1;
+          const current = character();
+          const gainsWound = delta > 0 && identity[0] === "class" && identity[3] === "Distort" &&
+            current.className === "Conduit" && current.subclass === conduit.unknown && current.level >= 7;
+          if (gainsWound) {
+            const wounds = sheetRules.number(sheet.wounds);
+            if (wounds < sheetTotals.metrics["Max Wounds"].total) sheet.wounds = String(wounds + 1);
+          }
           writeSheet(key, next > 0 ? String(next) : "");
-          refreshUseTrackers();
+          if (gainsWound) refreshPlay();
+          else refreshUseTrackers();
           const replacement = [...container.children].find((entry) => entry.dataset.useKey === key);
           const controls = replacement.querySelectorAll("button");
           (controls[index]?.disabled ? [...controls].find((control) => !control.disabled) : controls[index])?.focus({ preventScroll: true });
@@ -789,15 +987,17 @@
   }
 
   function refreshSheetText(root = editor) {
-    const { className, level } = character();
+    const { className, subclass, level } = character();
     if (!sheetTotals || !className) return;
     refreshUseTrackers(root);
     const values = { key: sheetTotals.key, level, maxHP: Math.max(0, sheetTotals.metrics["Max HP"].total) };
     for (const description of root.querySelectorAll(".feature-description, .spell-description")) {
+      const spellValues = subclass === blueRules.wraith && description.closest(".blue-spell-card")
+        ? { ...values, key: sheetTotals.stats.INT.total } : values;
       const walker = document.createTreeWalker(description, NodeFilter.SHOW_TEXT);
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
         const formula = sheetText.get(text) ?? text.data;
-        const resolved = sheetRules.resolveSheetText(formula, values);
+        const resolved = sheetRules.resolveSheetText(formula, spellValues);
         if (resolved === text.data) continue;
         sheetText.set(text, formula);
         text.data = resolved;
@@ -861,13 +1061,83 @@
     return field;
   }
   function manaPool(current) {
+    if (homebrew.isSpellthief(current)) {
+      const total = Math.max(0, sheetRules.number(sheet.spellthiefMana));
+      return { total, label: "Mana", encounter: true, currentKey: "spellthiefMana",
+        parts: [["Mana Thief", total]] };
+    }
     const resource = rules.castingResource(current);
-    if (!resource.stat) return null;
-    const base = Math.max(0, sheetRules.number(manaStats[resource.stat], sheetTotals.stats[resource.stat].total) * resource.multiplier + resource.bonus);
+    const mystic = mysticSelection(current);
+    if (!resource.stat && !mystic.stat) return null;
+    const multiplier = current.className === "Mage" && current.level >= 6 && sheet.oakMageMana === "enhancement" ? 5 : resource.multiplier;
+    const base = resource.stat ? Math.max(0, sheetRules.number(manaStats[resource.stat], sheetTotals.stats[resource.stat].total) *
+      multiplier + resource.bonus) : 0;
+    const extra = mystic.stat ? Math.max(0, sheetTotals.stats[mystic.stat].total + current.level) : 0;
     const bonus = sheetRules.number(sheet["bonus:Mana"]);
-    return { parts: [[resource.unit, base], ["Manual bonus", bonus]], total: Math.max(0, base + bonus),
-      label: current.className === "Manawright (Artificer)" ? "Mana Dice" : "Mana", encounter: resource.unit === "mana at Initiative" };
+    const manaDice = resource.unit === "Mana Dice";
+    const separateDice = manaDice && Boolean(mystic.stat);
+    return { parts: [...(resource.stat && !separateDice ? [[resource.unit, base]] : []),
+      ...(mystic.stat ? [["Mystic Arts", extra]] : []), ["Manual bonus", bonus]],
+      total: Math.max(0, (separateDice ? 0 : base) + extra + bonus),
+      separateDice: separateDice ? base : undefined,
+      label: manaDice && !separateDice ? "Mana Dice" : "Mana", encounter: resource.unit === "mana at Initiative" };
   }
+  function mysticSelection(current, values = featurePicks) {
+    if (current.subclass !== oakOptions.spellcaster || current.level < 3) return {};
+    const key = JSON.stringify([current.className, current.subclass, 3, "Mystic Arts"]);
+    const school = values[key];
+    const stat = ["INT", "WIL"].includes(values[`${key}:1`]) ? values[`${key}:1`] : "";
+    return { school, stat };
+  }
+  function oakResources({ className, level, subclass }) {
+    const { stats, key } = sheetTotals;
+    const pools = [];
+    if (className === "Homebrewer" && level >= 2) {
+      pools.push(["Menu Potions", "menuPotions", Math.max(0, 5 * stats.INT.total), "Shared stock for all Menu Potions. Safe Rest refills it; an 8-hour Field Rest can brew more from level 6."]);
+    }
+    if (className === "Shaman" && level >= 4) {
+      const extra = sheetRules.number(sheet.blessingWounds);
+      pools.push(["Blessings", "blessingUses", Math.max(0, key) + extra, "Shared uses per encounter. A new Wound adds one use. Apply at most one Blessing per round."]);
+    }
+    if (className === "Sharpshooter") {
+      if (level >= 2) pools.push(["Trickshot charges", "trickshotUses", Math.max(0, stats.DEX.total), "Shared charges; replenish when you roll Initiative."]);
+      if (level >= 5) pools.push(["Arsenal uses", "arsenalUses", Math.max(0, stats.INT.total), "Shared uses; a Safe Rest replenishes them."]);
+    }
+    if (subclass === oakOptions.martial) {
+      pools.push(["Combat Rush", "combatRush", oakOptions.rushDie(level), "Set the die at Initiative, decrement it after each attack, and reset it on a crit from level 7."]);
+    }
+    return pools;
+  }
+
+  function engineerScraps() {
+    const max = blueRules.toolbelt(sheetTotals.stats);
+    return { max, remaining: tracked("toolbeltScraps", max) };
+  }
+
+  function updateEncounter(current, start) {
+    resetAbilityUses("encounter");
+    for (const key of ["quickdraw", "beastForm", "encounter", "blessingUses", "blessingWounds",
+      "trickshotUses", "spellthiefMana", "enGarde", "stylish", "combatRush", "combatRushDefense"]) delete sheet[key];
+    if (current.subclass === oakOptions.martial) sheet.combatRush = String(start ? oakOptions.rushDie(current.level) : 0);
+    if (start) {
+      sheet.encounter = "yes";
+      if (current.className === "Engineer" && current.level >= 13) {
+        const { max, remaining } = engineerScraps();
+        sheet.toolbeltScraps = String(Math.min(max, remaining + (current.level >= 17 ? 4 : 2)));
+      }
+      if (current.className === "Sharpshooter" && current.level >= 2) sheet.quickdraw = "yes";
+      if (current.className === "Virtuoso" && current.level >= 2) sheet.stylish = "yes";
+      if (current.className === "Homebrewer" && current.subclass === "Alchemical Abomination (story)" && current.level >= 3) sheet.beastForm = "yes";
+      if (current.className === "Conduit" && current.level >= 5) {
+        sheet.tempHP = String(Math.max(current.level, sheetRules.number(sheet.tempHP)));
+      }
+    }
+    delete sheet.currentActions;
+    autosave();
+    refreshPlay();
+    byId("my-sheet-status").textContent = start ? "Encounter resources refreshed. Roll Initiative at the table." : "Encounter effects cleared.";
+  }
+
   function renderPlayDashboard(current, ancestry, features) {
     const { metrics, stats, skills, hitDie, key, initiativeAdvantage } = sheetTotals;
     const keyAttributes = sheetRules.keyStats(current.className);
@@ -907,7 +1177,7 @@
     const mainStats = sheetRules.stats.map((stat) => {
       const card = playTotal(stat, stat, stats[stat], { signed: true, min: -9999 });
       card.dataset.stat = stat;
-      card.dataset.save = sheetRules.saveMode(current, sheet, stat);
+      card.dataset.save = sheetRules.saveMode(current, sheet, stat, featurePicks);
       card.setAttribute("title", `${stat} save: ${card.dataset.save}`);
       if (keyAttributes.includes(stat)) {
         const isHighest = stats[stat].total === key;
@@ -932,6 +1202,63 @@
     const secondary = rules.secondaryResource(current);
     const resources = byId("my-play-resources");
     const resourceCards = [];
+    for (const [label, key, max, hint] of oakResources(current)) {
+      const value = key === "combatRush" ? Math.min(max, sheetRules.number(sheet[key])) : tracked(key, max);
+      resourceCards.push(resourceHelp(playField(label, key, value, { max }), label, hint));
+    }
+    if (current.subclass === oakOptions.martial && current.level >= 11) {
+      resourceCards.push(playField("Combat Rush Defense", "combatRushDefense", sheetRules.number(sheet.combatRushDefense),
+        { max: oakOptions.rushDie(current.level) }));
+    }
+    if (current.className === "Conduit" && current.level >= 2) {
+      const source = node("select");
+      source.add(new Option("HP", "currentHP"));
+      source.add(new Option("Temporary HP", "tempHP"));
+      source.value = sheet.conduitPayment === "tempHP" ? "tempHP" : "currentHP";
+      source.addEventListener("change", () => writeSheet("conduitPayment", source.value));
+      const field = node("label", "play-cell", "Pay spell cost with");
+      field.append(source);
+      resourceCards.push(field);
+    }
+    if (current.className === "Engineer") {
+      const { max, remaining } = engineerScraps();
+      resourceCards.push(resourceHelp(playField("Toolbelt scraps", "toolbeltScraps", remaining, { max }), "Toolbelt",
+        "Spend scraps on inventions. A Safe Rest restores the pool."));
+    }
+    if (current.className === "Specter") {
+      resourceCards.push(playResourceHint("Soul power", blueRules.soulPower(current.level), "Soul power", "Used for Soul Twist and Soul Rites."));
+    }
+    if (current.className === "Virtuoso") {
+      const bonus = playField("En Garde! bonus", "enGarde", Math.max(0, Math.min(stats.DEX.total, sheetRules.number(sheet.enGarde))),
+        { max: Math.max(0, stats.DEX.total) });
+      resourceCards.push(resourceHelp(bonus, "En Garde!", "Increase on melee hits, up to DEX. It does not apply to Rushed Attacks. Reset on a crit until level 18, and always at the end of combat."));
+      if (current.level >= 2) {
+        const stylish = node("button", "school-button", "Stylish");
+        stylish.type = "button";
+        stylish.setAttribute("aria-pressed", String(sheet.stylish === "yes"));
+        stylish.classList.toggle("active", sheet.stylish === "yes");
+        stylish.addEventListener("click", () => {
+          writeSheet("stylish", sheet.stylish === "yes" ? "" : "yes");
+          refreshPlay();
+          resources.querySelector("button[aria-pressed]")?.focus({ preventScroll: true });
+        });
+        resourceCards.push(stylish);
+      }
+    }
+    if (current.className === "Sharpshooter") {
+      const { die, closeDice } = rules.deadeye(current);
+      resourceCards.push(playResourceHint("Deadeye", `d${die}`, "Deadeye",
+        `Add 1d${die} to ranged or thrown attacks, or ${closeDice}d${die} at Closequarters.`));
+    }
+    if (Object.hasOwn(classSources, current.className) || blueSubclasses[current.className]?.subclasses.includes(current.subclass) ||
+      [homebrew.oakSubclass, homebrew.spellthief, ...oakOptions.subclasses].includes(current.subclass)) {
+      for (const [label, start] of [["Start encounter", true], ["End encounter", false]]) {
+        const button = node("button", "school-button", label);
+        button.type = "button";
+        button.addEventListener("click", () => updateEncounter(current, start));
+        resourceCards.push(button);
+      }
+    }
     if (secondary) {
       const caption = {
         "Thrill of the Hunt Charges": "Hunt Charges",
@@ -949,11 +1276,18 @@
       }
       if (die) resourceCards.push(playResourceHint(secondary.label === "Mana Die Size" ? "Die size" : "Dice", die, secondary.label, info));
     }
-    if (!resourceCards.length && current.className === "Shadowmancer" && current.level >= 2) {
+    if (current.className === "Shadowmancer" && current.level >= 2) {
       resourceCards.push(playResourceHint("Resource", "Pilfered Power", "Pilfered Power", rules.castingResource(current).text));
     }
+    if (pool?.separateDice !== undefined) {
+      resourceCards.push(playField("Current mana dice", "currentArtificerDice",
+        tracked("currentArtificerDice", pool.separateDice), { max: pool.separateDice }));
+    }
     resources.replaceChildren(...resourceCards);
-    manaTracker.replaceChildren(...(pool ? [
+    manaTracker.replaceChildren(...(pool?.currentKey ? [
+      resourceHelp(playField("Encounter mana", pool.currentKey, pool.total), "Mana Thief",
+        "Enter the sum of your Sneak Attack dice after your first crit. Clear this balance at the end of combat.")
+    ] : pool ? [
       playField(`Current ${pool.label.toLowerCase()}`, "currentMana", tracked("currentMana", pool.total), { max: pool.total }),
       playTotal("Mana", `Maximum ${pool.label.toLowerCase()}`, pool)
     ] : []));
@@ -1005,37 +1339,52 @@
     return field;
   }
   function renderConditions() {
-    const selected = (sheet.conditions || "").split("|");
-    const fearless = sheetRules.activeBackgrounds(character()).includes("Fearless");
+    const blue = sheet.conditionRules === "blue";
+    const storage = blue ? "blue:conditions" : "conditions";
+    const selected = (sheet[storage] || "").split("|");
+    const current = character();
+    const oak = sourceVisible(homebrew.oak) || Object.hasOwn(oakClasses, current.className) ||
+      selected.includes("Dusted") || selected.includes("Soaked");
+    const catalog = [
+      ...(blue ? homebrew.blueConditions : window.NimbleCoreConditions),
+      ...(oak ? [["Dusted", oakSpells.schoolNotes.Sand], ["Soaked", oakSpells.schoolNotes.Water]] : [])
+    ];
+    const immune = new Set();
+    if (sheetRules.activeBackgrounds(current).includes("Fearless") || (current.className === "Virtuoso" && current.level >= 16)) immune.add("Frightened");
+    if (current.className === "Conduit" && current.subclass === conduit.unknown && current.level >= 3) immune.add("Charmed");
     const options = byId("my-condition-options");
     const badges = byId("my-condition-badges");
-    if (!options.childElementCount) {
-      for (const [name, effect] of window.NimbleCoreConditions) {
+    const listKey = `${storage}:${oak}`;
+    if (options.dataset.catalog !== listKey) {
+      options.dataset.catalog = listKey;
+      options.replaceChildren();
+      if (blue) options.append(node("p", "character-note",
+        "Blue's Codex · PDF pages 7–8. Unless stated otherwise, effects last 1 round. Track durations and saves manually."));
+      for (const [name, effect] of catalog) {
         const label = node("label", "play-condition-option", name);
         label.title = effect;
         const input = node("input");
         input.type = "checkbox";
         input.value = name;
         input.addEventListener("change", () => {
-          writeSheet("conditions", [...options.querySelectorAll("input:checked")].map((item) => item.value).join("|"));
+          writeSheet(storage, [...options.querySelectorAll("input:checked")].map((item) => item.value).join("|"));
           renderConditions();
         });
         label.prepend(input);
         options.append(label);
       }
     }
-    badges.replaceChildren(...window.NimbleCoreConditions.map(([name, effect], index) => {
-      if (!selected.includes(name) || (fearless && name === "Frightened")) return null;
+    badges.replaceChildren(...catalog.map(([name, effect], index) => {
+      if (!selected.includes(name) || immune.has(name)) return null;
       const badge = node("span", "play-condition-badge");
       badge.append(node("span", "", name));
       attachSheetHint(badge, `condition-hint-${index}`, effect);
       return badge;
     }).filter(Boolean));
     for (const input of options.querySelectorAll("input")) {
-      input.disabled = fearless && input.value === "Frightened";
+      input.disabled = immune.has(input.value);
       input.checked = !input.disabled && selected.includes(input.value);
-      if (input.value === "Frightened") input.parentElement.title = input.disabled ? "Fearless: immune to Frightened" :
-        window.NimbleCoreConditions.find(([name]) => name === "Frightened")[1];
+      input.parentElement.title = input.disabled ? `Immune to ${input.value}` : catalog.find(([name]) => name === input.value)[1];
     }
   }
   function renderActionPoints() {
@@ -1100,7 +1449,7 @@
       const card = node("div", "");
       card.append(
         sheetInput(`${stat} base`, `base:${stat}`, { value: sheet[`base:${stat}`] ?? base[stat] }),
-        sheetInput(`${stat} save`, `save:${stat}`, { value: sheetRules.saveMode(current, sheet, stat),
+        sheetInput(`${stat} save`, `save:${stat}`, { value: sheetRules.saveMode(current, sheet, stat, featurePicks),
           choices: ["Normal", "Advantage", "Disadvantage"].map((value) => [value, value]) }));
       return card;
     });
@@ -1261,7 +1610,7 @@
         card.append(header);
         if (attack) {
           const damage = node("div", "play-attack-row play-damage-line");
-          damage.append(node("span", "play-attack-label", "Damage"));
+          damage.append(node("span", "play-attack-label", attack.damageType ? `${attack.damageType} damage` : "Damage"));
           for (const [index, { formula, stat }] of attack.damage.entries()) {
             if (index) damage.append(node("span", "play-attack-label", "or"));
             const value = node("span", "play-damage-value");
@@ -1277,7 +1626,12 @@
             traits.append(badge);
           }
           card.append(damage, traits);
+          if (attack.closequarters) card.append(node("p", "inventory-description", attack.closequarters));
+          if (attack.traits.includes("Binding 2")) {
+            card.append(node("p", "inventory-description", "Binding 2: Add STR or DEX twice to the DC."));
+          }
         }
+        appendExpansionEquipmentDetails(card, weapon);
         if (weapon.notes) card.append(node("p", "inventory-notes", weapon.notes));
         else if (!attack) card.append(node("p", "", "Use this weapon’s recorded attack rules."));
         cards.append(card);
@@ -1316,9 +1670,10 @@
     });
     byId("my-end-turn").addEventListener("click", () => {
       resetAbilityUses("turn");
+      delete sheet.quickdraw;
+      delete sheet.combatRushDefense;
       writeSheet("currentActions", "");
-      renderActionPoints();
-      refreshUseTrackers();
+      refreshPlay();
       byId("my-sheet-status").textContent = "Actions refreshed.";
     });
     const fieldOptions = byId("my-field-options");
@@ -1347,9 +1702,15 @@
       resetAbilityUses("safe rest", "field rest", "rest");
       delete sheet.currentHP;
       delete sheet.currentHitDice;
+      delete sheet.menuPotions;
+      delete sheet.arsenalUses;
+      delete sheet.toolbeltScraps;
+      delete sheet.currentArtificerDice;
       if (!manaPool(character())?.encounter) delete sheet.currentMana;
       for (const key of ["resource:Judgment Dice", "resource:Futuresight Dice"]) delete sheet[key];
-      const wounds = restEffects().recoveryMultiplier;
+      const wounds = restEffects().recoveryMultiplier *
+        (currentFeatures().some(({ name, subclass }) => name === "Hemotherapy" && subclass === homebrew.oakSubclass ||
+          name === "Mend" && character().className === "Shaman") ? 2 : 1);
       sheet.wounds = String(Math.max(0, sheetRules.number(sheet.wounds) - wounds));
       restWater.checked = restWild.checked = false;
       autosave();
@@ -1370,9 +1731,20 @@
       const maxHP = metrics["Max HP"].total;
       const before = tracked("currentHP", maxHP);
       const { extraPerDie, recoveryMultiplier } = restEffects();
-      let restored = 0;
-      for (let die = 0; die < spent; die++) restored += Math.max(0,
-        (takeMax ? hitDie : 1 + Math.floor(Math.random() * hitDie)) + stats.STR.total + (extraPerDie ? sheetTotals.key : 0));
+      const ancestryHealing = ancestries.get(character().ancestry)?.healingPerDie || 0;
+      const rolls = [];
+      const current = character();
+      const minimum = rules.hitDieMinimum(current, hitDie);
+      for (let die = 0; die < spent; die++) rolls.push(Math.max(0,
+        (takeMax ? hitDie : Math.max(minimum, 1 + Math.floor(Math.random() * hitDie))) +
+        stats.STR.total + ancestryHealing + (extraPerDie ? sheetTotals.key : 0)));
+      const restored = rolls.reduce((sum, roll) => sum + roll, 0) +
+        (current.className === "Sharpshooter" && current.level >= 6 ? Math.max(...rolls) : 0);
+      if (current.className === "Homebrewer" && current.level >= 6 && byId("my-field-method").value === "max") {
+        const max = Math.max(0, 5 * stats.INT.total);
+        const brewed = Math.max(0, stats.DEX.total + 1 + Math.floor(Math.random() * 8));
+        sheet.menuPotions = String(Math.min(max, tracked("menuPotions", max) + brewed));
+      }
       sheet.currentHP = String(Math.min(maxHP, before + restored * recoveryMultiplier));
       restWater.checked = restWild.checked = false;
       sheet.currentHitDice = String(remaining - spent);
@@ -1386,17 +1758,60 @@
   function weaponAttack(weapon) {
     if (!Object.hasOwn(sheetRules.weapons, weapon.base)) return null;
     const [dice, statNames, traits] = sheetRules.weapons[weapon.base];
+    const crafted = oakOptions.craftedWeapon(traits.split(", "), Array.isArray(weapon.upgrades) ? weapon.upgrades : []);
+    const current = character();
+    const ranged = crafted.traits.some((trait) => /^(?:Range|Thrown) \d+/.test(trait));
+    const deadeye = current.className === "Sharpshooter" ? rules.deadeye(current) : null;
+    const profileTraits = current.className === "Sharpshooter" && current.level >= 4 ? crafted.traits.map((trait) =>
+      trait.replace(/^Range (\d+)$/, (_, range) => `Range ${Number(range) + 2}`)) : crafted.traits;
     const damage = statNames.split("/").map((stat) => {
       const total = sheetTotals.stats[stat].total;
-      return { stat, formula: `${weapon.dice || dice}${total >= 0 ? "+" : ""}${total}` };
+      return { stat, formula: `${weapon.dice || dice}${total >= 0 ? "+" : ""}${total}${crafted.bonus ? `+${crafted.bonus}` : ""}${deadeye && ranged ? `+1d${deadeye.die}` : ""}` };
     });
-    return { damage, traits: traits.split(", ") };
+    const oak = homebrew.oakEquipment[weapon.base];
+    const closequarters = deadeye && (ranged || deadeye.melee)
+      ? `${ranged ? `Within less than your Speed: replace the normal Deadeye die with ${deadeye.closeDice}d${deadeye.die}.`
+        : `Melee attacks are Closequarters: add ${deadeye.closeDice}d${deadeye.die}.`}` : "";
+    return { damage, traits: profileTraits, damageType: oak?.damageType || sheetRules.firearms[weapon.base]?.damageType, closequarters };
+  }
+
+  const weaponUpgrades = (item) => Array.isArray(item?.upgrades) ? item.upgrades.slice(0, 3) : [];
+  const focusUpgrades = (item) => [...new Set(weaponUpgrades(item))].filter((name) => Object.hasOwn(oakOptions.focusProperties, name));
+  const catalogKey = (spell) => JSON.stringify([spell.source || "core", spell.school, spell.name]);
+  function equippedFocus() {
+    return sheetRules.inventoryItems(sheet).find(({ kind, equipped }) => kind === "focus" && equipped);
+  }
+  function appendExpansionEquipmentDetails(card, item) {
+    const firearm = sheetRules.firearms[item.base];
+    if (firearm) {
+      card.append(node("p", "inventory-description",
+        `Reload for 1 action after ${firearm.ammo} ${firearm.ammo === 1 ? "shot" : "shots"}. ${firearm.priceGp} gp · Blue's Codex · PDF page ${firearm.page}`));
+      return;
+    }
+    const entry = homebrew.oakEquipment[item.base];
+    if (entry?.kind !== (item.kind || "weapon") || !entry) return;
+    const parts = [entry.type, entry.price, entry.strength && `Requires ${entry.strength} STR`, entry.speed && `${entry.speed} Speed`];
+    card.append(node("p", "inventory-description", parts.filter(Boolean).join(" · ")));
+    if (entry.strength && sheetTotals.stats.STR.total < entry.strength) {
+      card.append(node("p", "character-note", "Your STR is below this item's requirement."));
+    }
+    if (entry.text) card.append(node("p", "inventory-description", entry.text));
+    if (entry.kind === "weapon") {
+      for (const trait of entry.stats[2].split(", ")) {
+        const key = trait.split(" ")[0];
+        if (Object.hasOwn(homebrew.oakTraits, key)) {
+          card.append(node("p", "inventory-description", `${trait}: ${homebrew.oakTraits[key]}`));
+        }
+      }
+    }
+    card.append(node("small", "", `${homebrew.oak} · PDF page ${entry.page}`));
   }
 
   const itemEditor = byId("my-item-editor");
   const itemAdd = byId("my-item-add");
-  const itemKinds = { item: "Item", weapon: "Weapon", armor: "Wearable / armor", shield: "Shield" };
-  const itemCatalog = { weapon: sheetRules.weapons, armor: sheetRules.armor, shield: sheetRules.shields, item: {} };
+  const itemKinds = { item: "Item", weapon: "Weapon", armor: "Wearable / armor", shield: "Shield", focus: "Spellcasting focus" };
+  const itemCatalog = { weapon: sheetRules.weapons, armor: sheetRules.armor, shield: sheetRules.shields,
+    focus: {}, item: Object.fromEntries(Object.entries(homebrew.oakEquipment).filter(([, { kind }]) => kind === "item")) };
 
   function inventoryButton(label, action, name) {
     const button = node("button", "school-button", label);
@@ -1413,10 +1828,12 @@
   }
 
   function saveItems(items, index) {
+    const focusChanged = JSON.stringify(equippedFocus()) !== JSON.stringify(items.find(({ kind, equipped }) => kind === "focus" && equipped));
     sheetRules.writeInventory(sheet, items);
     closeItemEditor();
     autosave();
-    refreshPlay();
+    if (focusChanged) render();
+    else refreshPlay();
     (byId(`my-item-edit-${index}`) || itemAdd).focus({ preventScroll: true });
   }
 
@@ -1429,7 +1846,9 @@
       return wrapper;
     };
     const kind = node("select");
-    for (const [value, label] of Object.entries(itemKinds)) kind.add(new Option(label, value));
+    for (const [value, label] of Object.entries(itemKinds)) {
+      if (value !== "focus" || sourceVisible(homebrew.oak) || item?.kind === value) kind.add(new Option(label, value));
+    }
     kind.value = item?.kind || "item";
     const base = node("select");
     const name = node("input");
@@ -1450,6 +1869,46 @@
     const template = field("Catalog template", base);
     const defenseField = field("Base Defense", defense);
     const diceField = field("Damage dice (e.g. 1d8)", dice);
+    const crafting = node("fieldset", "character-options");
+    const eligibleFocusSpells = [...spells, ...oakSpells.spells, ...blueSpells.filter((spell) =>
+      sourceVisible(homebrew.blue) || item?.focusSpell === catalogKey(spell))]
+      .filter(({ school, source, name }) => school !== "Summon" && !Object.hasOwn(rules.classes, school) &&
+        !(source === "blue" && Object.hasOwn(blueRules.classSpells, name)));
+    let upgrades = weaponUpgrades(item);
+    let focusSpell = item?.focusSpell || "";
+    function renderCrafting(focusIndex) {
+      const weapon = kind.value === "weapon" && Object.hasOwn(sheetRules.weapons, base.value);
+      const focus = kind.value === "focus";
+      crafting.hidden = !(weapon || focus) || (!sourceVisible(homebrew.oak) && !upgrades.length);
+      crafting.replaceChildren(node("legend", "", "Oak crafting upgrades · PDF page 41"));
+      if (crafting.hidden) return;
+      const available = weapon ? oakOptions.weaponProperties : ["Damage only", ...Object.keys(oakOptions.focusProperties)];
+      const baseTraits = weapon ? sheetRules.weapons[base.value][2].split(", ") : [];
+      for (let index = 0; index < Math.min(3, upgrades.length + 1); index++) {
+        const select = node("select");
+        const previous = upgrades.slice(0, index);
+        const options = available.filter((option) => weapon
+          ? oakOptions.applyWeaponUpgrade(oakOptions.craftedWeapon(baseTraits, previous).traits, option) !== null
+          : option === "Damage only" || !previous.includes(option));
+        select.add(new Option("No upgrade", ""));
+        for (const option of options) select.add(new Option(option));
+        select.value = upgrades[index] || "";
+        select.addEventListener("change", () => {
+          upgrades = [...previous, ...(select.value ? [select.value] : [])];
+          renderCrafting(index);
+        });
+        crafting.append(field(`Upgrade ${index + 1} (+1 damage)`, select), node("p", "character-note", oakOptions.craftCosts[index]));
+        if (focusIndex === index) queueMicrotask(() => select.focus({ preventScroll: true }));
+      }
+      if (focus && upgrades.includes("Knowledgeful")) {
+        const select = node("select");
+        select.add(new Option("Choose a public spell or record a secret spell in notes", ""));
+        for (const spell of eligibleFocusSpells) select.add(new Option(`${spell.name} (${spell.school})`, catalogKey(spell)));
+        select.value = focusSpell;
+        select.addEventListener("change", () => { focusSpell = select.value; });
+        crafting.append(field("GM-approved spell", select));
+      }
+    }
     function updateStats() {
       const catalogValue = itemCatalog[kind.value][base.value];
       defenseField.hidden = !["armor", "shield"].includes(kind.value);
@@ -1460,20 +1919,26 @@
       dice.placeholder = diceField.hidden ? "" : catalogValue[0];
     }
     function updateTemplates(selected = "") {
-      base.replaceChildren(new Option("Custom", ""), ...Object.keys(itemCatalog[kind.value])
-        .filter((key) => key && key !== "Custom").map((key) => new Option(key)));
+      const options = Object.keys(itemCatalog[kind.value]).filter((key) => key && key !== "Custom" &&
+        (key === selected || ((!Object.hasOwn(homebrew.oakEquipment, key) || sourceVisible(homebrew.oak)) &&
+          (!Object.hasOwn(sheetRules.firearms, key) || sourceVisible(homebrew.blue) || classSelect.value === "Engineer"))));
+      base.replaceChildren(new Option("Custom", ""), ...options.map((key) => new Option(key)));
       base.value = selected === "Custom" ? "" : selected;
-      template.hidden = kind.value === "item";
+      template.hidden = kind.value === "focus" || (kind.value === "item" && !options.length);
       updateStats();
+      renderCrafting();
     }
     updateTemplates(item?.base || "");
     defense.value = item?.defense ?? "";
     dice.value = item?.dice || "";
-    kind.addEventListener("change", () => { defense.value = dice.value = ""; updateTemplates(); });
+    kind.addEventListener("change", () => { defense.value = dice.value = ""; upgrades = []; focusSpell = ""; updateTemplates(); });
     base.addEventListener("change", () => {
       if (base.value) name.value = base.value;
       defense.value = dice.value = "";
+      upgrades = [];
+      focusSpell = "";
       updateStats();
+      renderCrafting();
     });
     name.addEventListener("input", () => name.setCustomValidity(""));
     const save = node("button", "school-button active", item ? "Save item" : "Add item");
@@ -1484,7 +1949,7 @@
     const status = node("p", "character-note");
     status.setAttribute("role", "status");
     form.append(sheetGrid(field("Type", kind), template, field("Item name", name), defenseField, diceField),
-      field("Item notes (not calculated)", notes), save, cancel, status);
+      crafting, field("Item notes (not calculated)", notes), save, cancel, status);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       if (!name.value.trim()) {
@@ -1501,6 +1966,8 @@
         equipped: Boolean(item?.equipped && item.kind === kind.value), notes: notes.value.trim() };
       if (!defense.disabled && defense.value !== "") updated.defense = defense.valueAsNumber;
       if (!dice.disabled && dice.value) updated.dice = dice.value;
+      if (upgrades.length) updated.upgrades = upgrades;
+      if (kind.value === "focus" && upgrades.includes("Knowledgeful") && focusSpell) updated.focusSpell = focusSpell;
       items[index] = updated;
       saveItems(items, index);
     });
@@ -1531,15 +1998,23 @@
       const attack = kind === "weapon" ? weaponAttack(item) : null;
       if (attack) {
         card.append(node("p", "inventory-description",
-          `1 action · Damage: ${attack.damage.map(({ formula, stat }) => `${formula} (${stat})`).join(" or ")} · ${attack.traits.join(", ")}`));
+          `1 action · Damage: ${attack.damage.map(({ formula, stat }) => `${formula} (${stat})`).join(" or ")}${attack.damageType ? ` ${attack.damageType}` : ""} · ${attack.traits.join(", ")}`));
       } else if (kind === "armor" || kind === "shield") {
         const [baseDefense, stat, cap, secondStat] = kind === "armor" && base && Object.hasOwn(sheetRules.armor, base)
-          ? sheetRules.armor[base] : [];
+          ? sheetRules.armor[base] : kind === "shield" ? homebrew.oakEquipment[base]?.stats || [] : [];
         const shieldDefense = kind === "shield" && base && Object.hasOwn(sheetRules.shields, base)
           ? sheetRules.shields[base] : undefined;
         const defense = item.defense ?? baseDefense ?? shieldDefense;
         if (defense !== undefined) card.append(node("p", "inventory-description",
           `Defense: ${[defense, stat && `${stat}${cap ? ` (max ${cap})` : ""}`, secondStat].filter((part) => part != null).join(" + ")}`));
+      }
+      appendExpansionEquipmentDetails(card, item);
+      if (weaponUpgrades(item).length) {
+        card.append(node("p", "inventory-description", `Oak crafting upgrades: ${weaponUpgrades(item).join(", ")} · PDF page 41`));
+        if (kind === "focus") {
+          card.append(node("p", "inventory-description", `Add +${weaponUpgrades(item).length} damage to each target of your damaging spells.`));
+          for (const property of focusUpgrades(item)) card.append(node("p", "inventory-description", `${property}: ${oakOptions.focusProperties[property]}`));
+        }
       }
       if (notes) card.append(node("p", "inventory-notes", notes));
       const controls = node("div", "inventory-item-controls");
@@ -1729,7 +2204,7 @@
     pendingLevel = level + 1;
     levelDraft = { featurePicks: { ...featurePicks }, capstoneFirst: sheet.capstoneFirst, capstoneSecond: sheet.capstoneSecond };
     byId("my-level-guide-title").textContent = `Level up to ${pendingLevel}`;
-    byId("my-level-hp").value = sheet[`hp:${pendingLevel}`] ?? sheetTotals.hitDie / 2;
+    byId("my-level-hp").value = sheet[`hp:${pendingLevel}`] ?? sheetTotals.advancementDie / 2;
     byId("my-level-roll-result").textContent = "The default is the flat HP increase. Roll or enter your own result.";
     byId("my-level-skill").replaceChildren(...skillOptions.map(([value, label]) =>
       new Option(value ? levelSkillLabel(value) : label, value)));
@@ -1742,7 +2217,7 @@
     updateLevelSkillMove();
     const subclass = byId("my-level-subclass");
     subclass.replaceChildren(new Option("Choose later", ""));
-    for (const option of rules.classes[className]) subclass.add(new Option(option));
+    for (const option of subclassOptions(className)) subclass.add(new Option(option));
     byId("my-level-subclass-field").hidden = pendingLevel !== 3;
     byId("my-level-guide").hidden = false;
     previewLevel();
@@ -1762,8 +2237,9 @@
   byId("my-level-move-skill").addEventListener("change", updateLevelSkillMove);
   byId("my-level-subclass").addEventListener("change", () => previewLevel());
   byId("my-level-roll").addEventListener("click", () => {
-    const size = sheetTotals.hitDie;
-    const roll = () => Math.floor(Math.random() * size) + 1;
+    const size = sheetTotals.advancementDie;
+    const minimum = rules.hitDieMinimum(character(), size);
+    const roll = () => Math.max(minimum, Math.floor(Math.random() * size) + 1);
     const first = roll(), second = roll();
     byId("my-level-hp").value = Math.max(first, second);
     byId("my-level-roll-result").textContent = `Rolled ${first} and ${second}; kept ${Math.max(first, second)}.`;
@@ -1784,7 +2260,7 @@
     }
     const level = pendingLevel;
     const skill = byId("my-level-skill").value;
-    sheet[`hp:${level}`] = String(sheetRules.number(byId("my-level-hp").value, sheetTotals.hitDie / 2));
+    sheet[`hp:${level}`] = String(sheetRules.number(byId("my-level-hp").value, sheetTotals.advancementDie / 2));
     if (skill) sheet[`levelSkill:${level}`] = skill;
     else delete sheet[`levelSkill:${level}`];
     if (move) sheet[`skillMove:${level}`] = `${move}|${destination.value}`;
@@ -1824,15 +2300,38 @@
       ? sheetRules.actionCostLabel(actions[1]) : spell.casting_time || "";
     if (timing.modes.includes("reactions")) {
       const cost = sheetRules.abilityCost(spell, "reactions");
-      casting.dataset.reactions = cost === "Passive" ? "1 action" : cost;
+      casting.dataset.reactions = spell.reactionMana !== undefined ? `Reaction (+${spell.reactionMana} mana)`
+        : cost === "Passive" ? "1 action" : cost;
       if (!timing.modes.includes("actions")) casting.dataset.exploration = casting.dataset.reactions;
     }
     if (!casting.parentElement) card.querySelector(".spell-heading").append(casting);
     card.classList.add("play-spell-card");
+    const focus = equippedFocus();
+    if (focus && weaponUpgrades(focus).length) {
+      const propertyNotes = focusUpgrades(focus).filter((property) => property !== "Knowledgeful" && (property !== "Enhancer" || !spell.tier));
+      const values = [`+${weaponUpgrades(focus).length} damage per target if this spell deals damage.`,
+        ...propertyNotes.map((property) => `${property}: ${oakOptions.focusProperties[property]}`)];
+      const details = node("details", "character-options play-focus-rules");
+      details.append(node("summary", "", focus.name), node("p", "character-note", values.join(" ")));
+      card.append(details);
+    }
     const button = node("button", "play-cast-control", `Cast ${spell.name}`);
     const status = node("p", "play-cast-popup");
     status.setAttribute("role", "status");
     button.type = "button";
+    let upcast;
+    if (spell.source === "blue" && (spell.tier > 0 || spell.is_utility)) {
+      const max = rules.maxTier(character());
+      const min = spell.tier;
+      if (max > min) {
+        const control = node("label", "blue-upcast", "Cast at tier ");
+        upcast = node("select");
+        upcast.setAttribute("aria-label", `Casting tier for ${spell.name}`);
+        for (let tier = min; tier <= max; tier++) upcast.add(new Option(tier ? String(tier) : "Base (free)", String(tier)));
+        control.append(upcast);
+        card.append(control);
+      }
+    }
     let highlightTimer;
     let popupTimer;
     const feedback = (message, event, cast = false) => {
@@ -1850,21 +2349,55 @@
       if (event.target !== button &&
           (event.defaultPrevented || event.target.closest("button, a, summary, label, input, select, textarea") ||
            !window.getSelection()?.isCollapsed)) return;
-      const pool = manaPool(character());
-      const cost = playMode === "reactions" ? timing.reactionCost : spell.tier;
-      if (pool?.label !== "Mana" && cost) {
+      const current = character();
+      const mystic = mysticSelection(current);
+      const isMysticSpell = Boolean(mystic.stat && spell.school === mystic.school && spell.tier <= oakOptions.tier(current.subclass, current.level));
+      const castTier = upcast ? Number(upcast.value) : spell.tier;
+      const baseCost = (playMode === "reactions" ? timing.reactionCost : spell.tier) + castTier - spell.tier;
+      const favored = current.subclass === oakOptions.spellcaster && [
+        [7, "Favored Spell", 1], [11, "Favored Spell (2)", 2], [15, "Favored Spell (3)", 3]
+      ].some(([level, name, tier]) => current.level >= level && spell.tier === tier &&
+        featurePicks[JSON.stringify([current.className, current.subclass, level, name])] === spell.name);
+      const cost = Math.max(0, baseCost - Number(favored));
+      if (current.className === "Conduit" && baseCost && !isMysticSpell) {
+        const hpCost = rules.conduitCastingCost(current, castTier, sheetRules.number(sheet.wounds));
+        if (baseCost > castTier) {
+          feedback(`${spell.name} requires ${baseCost - castTier} additional mana in this mode. Check with your GM before spending HP.`, event);
+          return;
+        }
+        const key = sheet.conduitPayment === "tempHP" ? "tempHP" : "currentHP";
+        const unit = key === "tempHP" ? "temporary HP" : "HP";
+        const remaining = key === "tempHP" ? sheetRules.number(sheet.tempHP) : tracked(key, sheetTotals.metrics["Max HP"].total);
+        if (hpCost > remaining) {
+          feedback(`Not enough ${unit} to cast ${spell.name} (${hpCost} needed).`, event);
+          return;
+        }
+        if (hpCost) {
+          writeSheet(key, String(remaining - hpCost));
+          refreshPlay();
+        }
+        feedback(`Cast ${spell.name}${hpCost ? `: spent ${hpCost} ${unit}` : " without sacrificing HP"}.`, event, true);
+        return;
+      }
+      const pool = manaPool(current);
+      if (current.className === "Shadowmancer" && !isMysticSpell && cost) {
+        feedback(`${spell.name} uses Pilfered Power; no mana was spent.`, event);
+        return;
+      }
+      if ((pool?.label !== "Mana" || (pool.separateDice !== undefined && !isMysticSpell)) && cost) {
         feedback(`${spell.name} uses class-specific casting rules; no mana was spent.`, event);
         return;
       }
-      if (cost && cost > tracked("currentMana", pool.total)) {
+      const remaining = pool?.currentKey ? pool.total : pool ? tracked("currentMana", pool.total) : 0;
+      if (cost && cost > remaining) {
         feedback(`Not enough mana to cast ${spell.name} (${cost} needed).`, event);
         return;
       }
       if (cost) {
-        writeSheet("currentMana", String(tracked("currentMana", pool.total) - cost));
+        writeSheet(pool.currentKey || "currentMana", String(remaining - cost));
         refreshPlay();
       }
-      feedback(`Cast Spell: ${spell.name}`, event, true);
+      feedback(`Cast Spell: ${spell.name}${castTier > spell.tier ? ` (tier ${castTier})` : ""}`, event, true);
     });
     card.prepend(button);
     card.append(status);
@@ -1874,6 +2407,8 @@
   function render() {
     const current = character();
     const { className } = current;
+    renderOakSettings(current);
+    renderBlueSettings(current);
     output.replaceChildren();
     spellOutput.replaceChildren();
     spellChoicesOutput.replaceChildren();
@@ -1892,13 +2427,39 @@
   function renderClassFeatures(current, features, data, draft, include = () => true) {
       const { className, subclass, level } = current;
       const values = draft ? draft.featurePicks : featurePicks;
-      const entries = spells.flatMap((spell) => {
-        const state = rules.availability(spell, current);
+      const spellthiefSchool = values[JSON.stringify([className, subclass, 3, "Spellthief School"])];
+      const conduitKey = JSON.stringify([className, "", 1, "Innate Spellcasting"]);
+      const conduitSchools = className === "Conduit" ? [...new Set([values[conduitKey], values[`${conduitKey}:1`]].filter(Boolean))] : [];
+      const shamanKey = JSON.stringify([className, "", 1, "Soulcaster"]);
+      const lunarKey = JSON.stringify([className, subclass, 3, "Lunar Knowledge"]);
+      const shamanSchools = className === "Shaman" ? [...new Set([
+        "Summon", values[shamanKey], ...(level >= 3 ? [values[lunarKey]] : [])
+      ].filter(Boolean))] : [];
+      const { school: mysticSchool } = mysticSelection(current, values);
+      const extraSchool = sheet.oakExtraSchool;
+      const blueChoices = blueRules.spellChoices(current, rules.classTier(current), values, blueSpells);
+      const spellCharacter = { ...current, spellthiefSchool, conduitSchools, shamanSchools, mysticSchool, extraSchool,
+        mysticTier: oakOptions.tier(subclass, level), blueSchools: blueChoices.schools, blueSpells: blueChoices.spells };
+      const oakEnabled = sourceVisible(homebrew.oak);
+      const spellthief = homebrew.isSpellthief(current);
+      const visibleOak = oakEnabled || Object.hasOwn(oakClasses, className) || mysticSchool || extraSchool ?
+        [...oakSpells.spells, ...oakClasses.Shaman.catalogs.Desummon] : spellthief
+        ? oakSpells.spells.filter(({ school }) => school === spellthiefSchool) : [];
+      const entries = [...spells, ...visibleOak, ...(blueRules.usesBlue(current) ? blueSpells : [])].flatMap((spell) => {
+          const state = rules.availability(spell, spellCharacter);
         return state ? [{ spell, state }] : [];
       });
       const selectedOptions = [];
       const upgradeSlots = [];
       const automatic = rules.automaticAbilities(data, current);
+      if (className === "Engineer" && subclass === "Ingenious Alchemist" && level >= 3) {
+        const firstKit = values[JSON.stringify([className, "", 1, "Kit Training (1)"])];
+        const alchemistKits = ["Med Kit", "Elixir Gun"];
+        if (alchemistKits.includes(firstKit)) {
+          const kit = data.catalogs["Weapon Kits"].find(({ name }) => name === alchemistKits.find((name) => name !== firstKit));
+          automatic.push({ ...kit, level: 3, source: "Elixir Savant" });
+        }
+      }
       const replacedByAbility = new Set(automatic.filter(({ name }) =>
         ["Psionic Strike", "Thunder Gauntlets"].includes(name)).map(({ name }) => name));
       const knownFeatures = [...features.filter((feature) => !feature.choice).map(({ name }) => name),
@@ -1978,12 +2539,19 @@
             const item = node("li", source ? "arsenal-feature" : "");
             item.append(node("strong", "ability-name", name));
             if (source) item.append(node("span", "keyword-badge arsenal-badge", source.replace(/ \(\d+\)$/, "")));
-            const summary = rules.abilityUpgradeSummary(className, name, features) ||
+            const surgeRevision = className === "Mage" && name === "Elemental Surge" && sheet.oakMageMana === "surge";
+            const summary = (surgeRevision ? [["Oak rework · PDF page 39",
+              `At Initiative, regain WIL + ${current.level >= 17 ? 3 : current.level >= 10 ? 2 : 1}d4 mana. Unspent mana from this feature expires at the end of combat.`]]
+              : null) || rules.abilityUpgradeSummary(className, name, features) ||
               (rows[0].subclass || source ? null : rules.featureSummary(current, name, rows));
             const consolidated = summary || (rows.length > 1
               ? [...new Set(rows.map((row) => row.description).filter(Boolean))].map((text) => ["", text])
               : null);
             const progression = consolidated ? node("details", "ability-progression") : item;
+            const sharedPool = {
+              "Menu Potions": "menuPotions", Bless: "blessingUses", Trickshot: "trickshotUses", Arsenal: "arsenalUses"
+            }[source?.replace(/ \(\d+\)$/, "")];
+            const toolbeltCosts = rows.find((row) => row.toolbeltCost > 0);
             if (consolidated) {
               for (const [label, text] of consolidated) {
                 const line = node("p", "feature-description");
@@ -2007,6 +2575,42 @@
                 detail.append(line);
               }
               progression.append(detail);
+            }
+            if (sharedPool) {
+              const button = node("button", "school-button", "Spend 1 use");
+              button.type = "button";
+              button.setAttribute("aria-label", `Spend 1 use of ${name}`);
+              button.addEventListener("click", () => {
+                const [label, key, max] = oakResources(current).find(([, key]) => key === sharedPool);
+                const remaining = tracked(key, max);
+                if (!remaining) {
+                  byId("my-sheet-status").textContent = `No ${label.toLowerCase()} remaining.`;
+                  return;
+                }
+                writeSheet(key, String(remaining - 1));
+                refreshPlay();
+                byId("my-sheet-status").textContent = `${name}: spent 1 use (${remaining - 1} remaining).`;
+              });
+              item.append(button);
+            }
+            if (className === "Engineer" && toolbeltCosts && !["Gadget Rules", "Turret Rules"].includes(name)) {
+              const { toolbeltCost, enhancedToolbeltCost } = toolbeltCosts;
+              for (const [cost, enhanced] of [[toolbeltCost, false], [enhancedToolbeltCost, true]]) {
+                if (!cost) continue;
+                const button = node("button", "school-button", `Spend ${cost} ${cost === 1 ? "scrap" : "scraps"}${enhanced ? " (enhanced)" : ""}`);
+                button.type = "button";
+                button.addEventListener("click", () => {
+                  const { remaining } = engineerScraps();
+                  if (remaining < cost) {
+                    byId("my-sheet-status").textContent = `${name} needs ${cost} Toolbelt scraps; ${remaining} left.`;
+                    return;
+                  }
+                  writeSheet("toolbeltScraps", String(remaining - cost));
+                  refreshPlay();
+                  byId("my-sheet-status").textContent = `${name}: spent ${cost} Toolbelt ${cost === 1 ? "scrap" : "scraps"}.`;
+                });
+                item.append(button);
+              }
             }
             const key = `ability:class:${JSON.stringify([className, rows[0].subclass, name])}`;
             addAbilityEdit(item, key);
@@ -2091,7 +2695,49 @@
               spellOptions((spell) => spell.school === school && spell.tier > 0 && spell.tier <= rules.maxTier({ ...current, level: f.level }))
             ];
             const avatarOptions = () => spellOptions((spell) => spell.tier > 0 && ["Fire", "Ice", "Lightning", "Wind", "Earth"].includes(spell.school));
-            const pools = /invention and 1 new gadget/i.test(text)
+            const spec = f.choiceSpec;
+            const fromKnownSchools = (spell) => spell.is_utility && (spell.school === mysticSchool ||
+              entries.some((entry) => entry.spell.school === spell.school && entry.state === "known"));
+            const favored = f.subclass === oakOptions.spellcaster && /^Favored Spell\b/.test(f.name);
+            const pools = f.blueChoice ? Array.from({ length: f.blueChoice.count }, () =>
+              f.blueChoice.schools?.map((name) => ({ name })) ||
+              blueSpells.filter(f.blueChoice.filter).map((spell) => ({ name: spell.name, spell })))
+              : f.subclass === oakOptions.martial && f.name === "Frontliner"
+              ? [oakOptions.frontliner.map((name) => ({ name }))]
+              : f.subclass === oakOptions.spellcaster && f.name === "Mystic Arts"
+              ? [oakSchoolOptions, ["INT", "WIL"].map((name) => ({ name }))]
+              : f.subclass === oakOptions.spellcaster && f.name === "Mystic Utility"
+              ? [[...spells, ...visibleOak].filter(fromKnownSchools).map((spell) => ({ name: spell.name, spell }))]
+              : favored ? [entries.filter(({ spell, state }) => spell.tier === ({ 7: 1, 11: 2, 15: 3 })[f.level] && state === "known")
+                .map(({ spell }) => ({ name: spell.name, spell }))]
+              : spec?.kind === "catalog"
+              ? Array.from({ length: spec.count }, () => data.catalogs[spec.catalog])
+              : spec?.kind === "school"
+              ? Array.from({ length: spec.count }, () => (spec.options
+                ? spec.options.filter((name) => name !== values[shamanKey]).map((name) => ({ name })) : oakSchoolOptions))
+              : spec?.kind === "utility"
+              ? (level < 14 ? shamanSchools.map((school) => [...spells, ...visibleOak].filter((spell) => spell.is_utility && spell.school === school)
+                .map((spell) => ({ name: spell.name, spell }))) : [])
+              : className === "Conduit" && f.name === "Innate Spellcasting"
+              ? [oakSchoolOptions, oakSchoolOptions]
+              : className === "Conduit" && /^Oddities\b/.test(f.name)
+              ? (level < 11 ? conduitSchools.map((school) => [...spells, ...visibleOak].filter((spell) => spell.is_utility && spell.school === school)
+                .map((spell) => ({ name: spell.name, spell }))) : [])
+              : className === "Conduit" && f.name === "Incomprehensible"
+              ? [Object.keys(sheetRules.skills).map((name) => ({ name }))]
+              : className === "Virtuoso" && /^Panache\b/.test(f.name)
+              ? Array.from({ length: f.level === 4 ? Math.max(1, Math.min(virtuoso.panache.length,
+                sheetRules.derived({ ...current, level: 4 }, sheet, features.filter(({ level }) => level <= 4), values).stats.WIL.total)) : 1 },
+                () => virtuoso.panache)
+              : f.subclass === virtuoso.lightning && /^Static\b/.test(f.name)
+              ? [spellOptions((spell) => spell.school === "Lightning" && spell.is_utility)]
+              : f.subclass === homebrew.spellthief && f.name === "Spellthief School"
+              ? [["Fire", "Ice", "Lightning", "Wind", "Radiant", "Necrotic",
+                ...oakSpells.selectableSchools.filter((school) => oakEnabled || school === spellthiefSchool)].map((name) => ({ name }))]
+              : f.subclass === homebrew.spellthief && /^Trickster/.test(f.name)
+              ? (spellthiefSchool ? [[...spells, ...visibleOak].filter((spell) =>
+                spell.school === spellthiefSchool && spell.is_utility).map((spell) => ({ name: spell.name, spell }))] : [])
+              : /invention and 1 new gadget/i.test(text)
               ? [rules.artificerCatalog(data, "Eureka!"), rules.artificerCatalog(data, "Gadgets")]
               : /^Master of Twilight/.test(f.name)
                 ? [subclass === "The Forge (story)" ? "Fire" : "Necrotic", "Radiant"]
@@ -2108,17 +2754,17 @@
                 : f.name === "Mighty Avatar" ? [avatarOptions()]
                 : /^I Know Just the Song/.test(f.name) ? ["Wind", values[JSON.stringify([className, "", 2, "Wind Spellcasting and…"])]]
                     .filter(Boolean).map((school) => spellOptions((spell) => spell.school === school && spell.is_utility))
-                : f.name === "A “People“ Person" ? [[], []]
+                : f.name === "A “People“ Person" ? [availableOptions, availableOptions]
                 : two ? [availableOptions, availableOptions] : [availableOptions];
             for (const [slot, candidates] of pools.entries()) {
               let pool = candidates;
               const storedKey = slot === 0 ? key : `${key}:${slot}`;
               const spellOnly = pool.length && pool.every((option) => option.spell);
               if (spellOnly) {
-                pool = pool.filter(({ spell }) => rules.availability(spell, current) !== "known" &&
+                if (!favored && !f.blueChoice) pool = pool.filter(({ spell }) => rules.availability(spell, current) !== "known" &&
                   spell !== utilities.get(backgroundSpell.value));
                 if (!pool.length) continue;
-                if (!draft) {
+                if (!draft && !favored) {
                   const choice = { feature: f, storedKey, spells: pool.map(({ spell }) => spell) };
                   for (const spell of choice.spells) {
                     if (!spellChoices.has(spell)) spellChoices.set(spell, []);
@@ -2130,7 +2776,7 @@
               label.append(node("span", "", `Your pick${pools.length > 1 ? ` ${slot + 1}` : ""} for ${f.name} (level ${f.level})`));
               const select = node("select");
               const options = new Map(pool.map((option) => [option.name, option]));
-              if (f.name === "A “People“ Person") {
+              if (f.name === "A “People“ Person" && !availableOptions.length) {
                 const input = node("input");
                 input.maxLength = 120;
                 input.dataset.featurePick = storedKey;
@@ -2148,7 +2794,8 @@
               select.add(new Option("Not selected", ""));
               for (const name of options.keys()) select.add(new Option(name, name));
               let custom;
-              if (!f.replacement && !spellOnly) {
+              if (!f.replacement && !spec && !f.catalog && !f.blueChoice && !spellOnly && !["Spellthief School", "Innate Spellcasting", "Incomprehensible",
+                "Frontliner", "Mystic Arts", "Mystic Utility"].includes(f.name)) {
                 select.add(new Option("Other", "__custom"));
                 custom = node("label", "character-feature-note", "Custom choice notes");
                 const text = node("textarea");
@@ -2179,7 +2826,11 @@
                   return;
                 }
                 autosave();
-                if (spellOnly || f.replacement || /^(?:Wind Spellcasting|Eureka!|Powerful Mind)/.test(f.name) || f.name === "Beastmaster Companion") {
+                if (spellOnly || f.replacement || f.blueChoice || spec?.kind === "school" || spec?.catalog === "Beast Form" ||
+                  (className === "Engineer" && f.level === 1 && f.name === "Kit Training (1)") ||
+                  (className === "Virtuoso" && f.level === 4 && f.name === "Key Stat Increase") ||
+                  /^(?:Wind Spellcasting|Eureka!|Powerful Mind)/.test(f.name) ||
+                  ["Beastmaster Companion", "Spellthief School", "Innate Spellcasting", "Frontliner", "Mystic Arts"].includes(f.name)) {
                   rerenderPick(storedKey);
                   return;
                 }
@@ -2241,10 +2892,14 @@
       }
 
       const originSpell = utilities.get(backgroundSpell.value);
-      if (entries.length || spellChoices.size || originSpell) {
-        const keyFor = (spell) => JSON.stringify([className, subclass, spell.school, spell.name]);
+      const focus = equippedFocus();
+      const focusSpell = focusUpgrades(focus).includes("Knowledgeful")
+        ? [...spells, ...oakSpells.spells, ...blueSpells].find((spell) => catalogKey(spell) === focus.focusSpell) : null;
+      if (entries.length || spellChoices.size || originSpell || focusSpell) {
+        const keyFor = (spell) => JSON.stringify([className, subclass, ...(spell.source === "blue" ? ["blue"] : []), spell.school, spell.name]);
         const states = new Map(entries.map(({ spell, state }) => [spell, state]));
         if (originSpell) states.set(originSpell, "known");
+        if (focusSpell) states.set(focusSpell, "known");
         const arcaneSpells = new Map(optionRows().filter(({ spell, source }) => spell && source === "Arcane Command")
           .map(({ spell, level }) => [spell, level]));
         for (const spell of arcaneSpells.keys()) states.set(spell, "known");
@@ -2351,6 +3006,24 @@
     return true;
   }
 
+  function restoreCatalogNames(className) {
+    const catalogs = classIndex[className]?.catalogs || {};
+    const aliases = new Map(Object.values(catalogs).flat()
+      .filter(({ legacyName }) => legacyName).map(({ legacyName, name }) => [legacyName, name]));
+    for (const [key, value] of Object.entries(featurePicks)) {
+      if (aliases.has(value)) featurePicks[key] = aliases.get(value);
+    }
+    for (const key of Object.keys(sheet)) {
+      if (!key.startsWith("ability:class:") && !/^use:[^:]+:\["class",/.test(key)) continue;
+      let updated = key;
+      for (const [legacy, name] of aliases) updated = updated.replace(JSON.stringify(legacy), JSON.stringify(name));
+      if (updated !== key) {
+        sheet[updated] ??= sheet[key];
+        delete sheet[key];
+      }
+    }
+  }
+
   function showProfile(name) {
     closeLevelGuide();
     closeItemEditor();
@@ -2382,6 +3055,7 @@
     renderOrigins();
     picks = { ...saved?.picks };
     featurePicks = { ...saved?.featurePicks };
+    restoreCatalogNames(classSelect.value);
     manaStats = { ...saved?.manaStats };
     const legacyNotes = Object.entries(saved?.featureNotes || {}).flatMap(([key, text]) => {
       if (!text) return [];
@@ -2590,13 +3264,15 @@
     createNext.textContent = createStep === createSteps.length - 1 ? "Create Character" : "Next";
     const hint = (text) => node("p", "character-note", text);
     const originsFor = (entries) => [{ value: "", name: "Choose later" },
-      ...[...entries.values()].sort(alphabetical).map(({ name, size, trait, description }) => ({
-        value: name, name, summary: size && `Size: ${size}`, rules: [[trait, description]]
+      ...[...entries.values()].filter(({ source }) => sourceVisible(source)).sort(alphabetical).map(({ name, size, trait, description, source, page }) => ({
+        value: name, name, summary: [size && `Size: ${size}`, source && `${source} · PDF page ${page}`].filter(Boolean).join(" · "),
+        rules: [[trait, description]]
       }))];
     if (createStep === 0) {
       createFields.replaceChildren(hint("Start at level 1 and use the sheet’s Level up button to advance."),
-        createCards("Class", "className", Object.entries(sheetRules.classes).map(([name, [key, die, hp]]) => ({
-          value: name, name, flavor: classFlavor[name],
+        createCards("Class", "className", Object.entries(sheetRules.classes).filter(([name]) =>
+          !Object.hasOwn(classSources, name) || sourceVisible(classSources[name])).map(([name, [key, die, hp]]) => ({
+          value: name, name, flavor: oakClasses[name]?.flavor || blueClasses[name]?.flavor || classFlavor[name],
           summary: `Key stats: ${key.replace(" ", " / ")} · Hit Die: d${die} · ${hp} starting HP`,
           rules: currentFeatures({ className: name, subclass: "", level: 1 }, {}).map(({ name, description }) => [name, description])
         })), { required: true, change: () => { draft.base = null; } }));
@@ -2641,7 +3317,7 @@
       const int = Number(draft.INT);
       const ancestry = ancestries.get(draft.ancestry);
       const secondOptions = [...backgrounds.values()].sort(alphabetical)
-        .filter(({ name }) => name !== "Made a BAD Choice" &&
+        .filter(({ name, source }) => sourceVisible(source) && name !== "Made a BAD Choice" &&
           (!Object.hasOwn(backgroundRequirements, name) || Number(draft[backgroundRequirements[name]]) <= 0))
         .map(({ name }) => [name, name]);
       if (!secondOptions.some(([name]) => name === draft.secondBackground)) draft.secondBackground = "";
@@ -2775,6 +3451,9 @@
     else if (draft.equipment === "gold") newSheet.gold = "25";
     if (draft.background === "Made a BAD Choice" && draft.backgroundGold) {
       newSheet.gold = String(Number(newSheet.gold || 0) + Number(draft.backgroundGold));
+    }
+    if (sheetRules.activeBackgrounds(draft).includes("Black Lion Trader")) {
+      newSheet.gold = String(Number(newSheet.gold || 0) + 200);
     }
     const profile = {
       className: draft.className, level: 1, subclass: "", ancestry: draft.ancestry, background: draft.background,

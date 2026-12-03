@@ -67,7 +67,10 @@ CATALOG_PAGES = {
 def lines(page: pymupdf.Page):
     for block in page.get_text("dict")["blocks"]:
         for line in block.get("lines", ()):
-            yield [span for span in line["spans"] if span["text"].strip()]
+            spans = line["spans"]
+            content = [index for index, span in enumerate(spans) if span["text"].strip()]
+            if content:
+                yield spans[content[0]:content[-1] + 1]
 
 
 def joined(spans) -> str:
@@ -141,12 +144,13 @@ def catalog_options(page: pymupdf.Page, key: str) -> list[dict]:
         )
         if table_title or old_title or inline_title or standalone_title:
             title = (first["text"] if inline_title else text.split("\x08")[0]).strip().rstrip(".")
-            if key == "Lesser Invocations":
-                title = {"Gazeof Two Minds": "Gaze of Two Minds", "Knowledgefrom Beyond": "Knowledge from Beyond",
-                         "Voiceofthe Dark": "Voice of the Dark", "Whispersofthe Grave": "Whispers of the Grave"}.get(title, title)
             if title:
                 body = joined(spans[1:]) if inline_title else ""
                 current = {"name": title, "description": body, "page": page.number + 1}
+                if not inline_title and key != "Lesser Invocations":
+                    legacy = joined([span for span in spans if span["text"].strip()]).split("\x08")[0].strip().rstrip(".")
+                    if legacy != title:
+                        current["legacyName"] = legacy
                 if key == "Psionic Abilities":
                     current["requiredLevel"] = tier
                 if key == "Commander’s Orders":
@@ -210,17 +214,20 @@ def feature_index(folder: Path) -> dict:
                         left = first["bbox"][0]
                         (subclass_levels[subclass] if subclass else base_levels).add(level)
                         spans = spans[1:]
+                        while spans and not spans[0]["text"].strip():
+                            spans = spans[1:]
                     if not spans:
                         continue
                     first = spans[0]
-                    if (current and last and len(spans) > 1 and first["text"].strip() in {"•", "\ufffd"}
-                            and spans[1]["font"].startswith("AvenirNextCondensed")
+                    bullet_body = (next((span for span in spans[1:] if span["text"].strip()), None)
+                                   if first["text"].strip() in {"•", "\ufffd"} else None)
+                    if (current and last and bullet_body and bullet_body["font"].startswith("AvenirNextCondensed")
                             and 0 < first["bbox"][1] - last[1] <= 20
                             and (abs(first["bbox"][0] - bullet_x) <= 4 if bullet_x is not None
                                  else -3 <= first["bbox"][0] - last[0] <= 32)):
                         current["description"] += "\n• " + joined(spans[1:])
                         bullet_x = first["bbox"][0]
-                        last = spans[1]["bbox"]
+                        last = bullet_body["bbox"]
                         continue
                     if (bullet_x is not None and current and last and first["font"].startswith("AvenirNextCondensed")
                             and abs(first["bbox"][0] - last[0]) <= 4 and 0 < first["bbox"][1] - last[1] <= 16):
