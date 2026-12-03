@@ -503,6 +503,14 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-wound-dot:has(.play-icon) { width: 34px; height: 34px; }
 .play-wound-dot > .play-icon { display: block; width: 100%; height: 100%; }
 .play-wound-label { font-size: .75rem; color: var(--play-caption); }
+.ability-use-trackers:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
+.ability-use-tracker { display: grid; justify-items: start; gap: 4px; }
+.ability-use-tracker .play-wound-dots { justify-content: flex-start; }
+.ability-use-tracker .ability-use-dot { width: 22px; height: 22px; border-color: var(--play-line); }
+.ability-use-tracker .ability-use-dot[aria-pressed="false"] { opacity: .35; }
+.ability-use-tracker .ability-use-dot[aria-pressed="true"] { background: var(--play-ready); }
+.ability-use-tracker .ability-use-dot + .ability-use-dot::before { background: var(--play-line); }
+.ability-use-tracker .ability-use-dot:focus-visible { opacity: 1; }
 .play-rest-buttons { margin-top: 6px; justify-content: center; }
 #my-field-options { margin-top: 7px; display: grid; gap: 6px; }
 #my-field-options input[type="number"] { width: 100%; }
@@ -2158,12 +2166,40 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     return n === 0 ? `Free ${free}` : `${n} ${n === 1 ? "action" : "actions"}`;
   }
 
+  function abilityUseLimits(text, values) {
+    const period = "safe rest|field rest|long rest|short rest|rest|encounter|combat|turn|round|day|session|location";
+    const words = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+    const term = `(?:\\d+|STR|DEX|INT|WIL|KEY|LVL|${Object.keys(words).join("|")})`;
+    const amount = `${term}(?:\\s*[×*+]\\s*${term}){0,2}`;
+    const limits = new Map();
+    const add = (count, cadence) => {
+      const value = (token) => /^\d+$/.test(token) ? Number(token) : words[token.toLowerCase()] ?? values[token.toUpperCase()];
+      const max = count.split("+").reduce((total, part) => total + part.trim().split(/[×*]/)
+        .reduce((product, token) => product * value(token.trim()), 1), 0);
+      if (!Number.isSafeInteger(max)) return;
+      const reset = { "long rest": "safe rest", "short rest": "field rest", combat: "encounter" }[cadence.toLowerCase()] ?? cadence.toLowerCase();
+      limits.set(reset, { max: Math.max(0, max), reset });
+    };
+    for (const match of text.matchAll(new RegExp(`\\b(once|twice|thrice)\\s+per\\s+(${period})\\b`, "gi"))) {
+      if (/\bat most\s*$/i.test(text.slice(0, match.index))) continue;
+      add(String({ once: 1, twice: 2, thrice: 3 }[match[1].toLowerCase()]), match[2]);
+    }
+    for (const match of text.matchAll(new RegExp(`\\b(${amount})\\s+(?:(?:extra|additional)\\s+)?(?:times|uses?)\\s*(?:per\\s+|/\\s*|a\\s+)(${period})\\b`, "gi"))) {
+      if (/[+-]\s*$/.test(text.slice(0, match.index))) continue;
+      add(match[1], match[2]);
+    }
+    for (const match of text.matchAll(new RegExp(`(?:^|[(,:;•.!?]|\\b(?:used?|free))\\s*(${amount})\\s*×?\\s*/\\s*(${period})\\b`, "gi"))) {
+      add(match[1], match[2]);
+    }
+    return [...limits.values()];
+  }
+
   function isCombatPassive(activation, description, modes) {
     if (!modes.has("exploration") || /\b(?:action|reaction)\b/i.test(activation)) return false;
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, abilityUseLimits, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -3166,8 +3202,10 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         item.append(node("span", "keyword-badge arsenal-badge", entry.source || kind));
         if (entry.page) item.append(node("small", "", ` · Core Rules · PDF page ${entry.page}`));
         if (entry.description) item.append(node("p", "feature-description", entry.description));
-        if (entry.page) addAbilityEdit(item, `ability:origin:${JSON.stringify([kind, entry.name])}`);
-        tagPlayAbility(item, [entry]);
+        const key = `ability:origin:${JSON.stringify([kind, entry.name])}`;
+        if (entry.page) addAbilityEdit(item, key);
+        tagPlayAbility(item, [entry], undefined, kind === "Ancestry");
+        addUseTrackers(item, ["origin", kind, entry.name], [["", (entry.page ? sheet[key] : undefined) ?? entry.description]]);
         list.append(item);
       }
       output.append(heading(abilityGroups[kind], list));
@@ -3374,9 +3412,83 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   }
 
   const sheetText = new WeakMap();
+  const useTrackers = new WeakMap();
+  function addUseTrackers(item, identity, rulesText) {
+    if (!rulesText.some(([, text]) => text && /\b(?:per|times|uses?)\b|\//i.test(text))) return;
+    const container = node("div", "ability-use-trackers");
+    useTrackers.set(container, { identity, rulesText });
+    item.append(container);
+  }
+
+  function refreshUseTrackers(root = editor) {
+    if (!sheetTotals) return;
+    const values = Object.fromEntries(sheetRules.stats.map((stat) => [stat, sheetTotals.stats[stat].total]));
+    values.KEY = sheetTotals.key;
+    values.LVL = character().level;
+    for (const container of root.querySelectorAll(".ability-use-trackers")) {
+      const { identity, rulesText } = useTrackers.get(container);
+      const limits = rulesText.flatMap(([label, text], index) =>
+        sheetRules.abilityUseLimits(text || "", values).map(({ max, reset }) => {
+          const key = `use:${reset}:${JSON.stringify([...identity, index])}`;
+          return { label, max, reset, key, spent: Math.max(0, sheetRules.number(sheet[key])) };
+        }));
+      const signature = JSON.stringify(limits);
+      if (container.dataset.uses === signature) continue;
+      container.dataset.uses = signature;
+      container.replaceChildren(...limits.map(({ label, max, reset, key, spent }) => {
+        const ready = Math.max(0, max - spent);
+        const group = node("div", "ability-use-tracker");
+        const cadence = reset.replace(/\b(?:safe|field|rest)\b/g, (word) => word[0].toUpperCase() + word.slice(1));
+        const title = `${label ? `${label} · ` : ""}${ready}/${max} available per ${cadence}`;
+        group.setAttribute("role", "group");
+        group.setAttribute("aria-label", title);
+        const dots = node("div", "play-wound-dots");
+        const change = (delta, button) => {
+          const index = [...dots.children].indexOf(button);
+          const next = delta < 0 ? Math.min(spent, max) - 1 : spent + 1;
+          writeSheet(key, next > 0 ? String(next) : "");
+          refreshUseTrackers();
+          const replacement = [...container.children].find((entry) => entry.dataset.useKey === key);
+          const controls = replacement.querySelectorAll("button");
+          (controls[index]?.disabled ? [...controls].find((control) => !control.disabled) : controls[index])?.focus({ preventScroll: true });
+        };
+        if (max <= 12) {
+          for (let index = 0; index < max; index++) {
+            const available = index < ready;
+            const button = node("button", "play-wound-dot ability-use-dot");
+            button.type = "button";
+            button.setAttribute("aria-pressed", String(available));
+            button.setAttribute("aria-label", `Use ${index + 1}: ${available ? "available; spend one" : "spent; restore one"}`);
+            button.addEventListener("click", () => change(available ? 1 : -1, button));
+            dots.append(button);
+          }
+        } else {
+          for (const [label, delta, disabled] of [["Spend one", 1, !ready], ["Restore one", -1, !spent]]) {
+            const button = node("button", "school-button", label);
+            button.type = "button";
+            button.disabled = disabled;
+            button.addEventListener("click", () => change(delta, button));
+            dots.append(button);
+          }
+        }
+        if (dots.childElementCount) group.append(dots);
+        group.dataset.useKey = key;
+        group.append(node("span", "play-wound-label", title));
+        return group;
+      }));
+    }
+  }
+
+  function resetAbilityUses(...periods) {
+    for (const key of Object.keys(sheet)) {
+      if (periods.some((period) => key.startsWith(`use:${period}:`))) delete sheet[key];
+    }
+  }
+
   function refreshSheetText(root = editor) {
     const { className, level } = character();
     if (!sheetTotals || !className) return;
+    refreshUseTrackers(root);
     const values = { key: sheetTotals.key, level, maxHP: Math.max(0, sheetTotals.metrics["Max HP"].total) };
     for (const description of root.querySelectorAll(".feature-description, .spell-description")) {
       const walker = document.createTreeWalker(description, NodeFilter.SHOW_TEXT);
@@ -3756,8 +3868,11 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       }
       return [...modes];
     }
-    function tagPlayAbility(item, rows, infoModes) {
-      const modesByRow = rows.map((row) => infoModes || abilityModes(row));
+    function tagPlayAbility(item, rows, infoModes, ancestry = false) {
+      const modesByRow = rows.map((row) => {
+        const modes = infoModes || abilityModes(row);
+        return ancestry ? [...new Set([...modes, "actions", "reactions"])] : modes;
+      });
       item.dataset.playMode = [...new Set(modesByRow.flat())].join(" ");
       item.classList.add("play-ability");
       const badge = node("span", "play-cost");
@@ -3897,8 +4012,10 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       refreshPlay();
     });
     byId("my-end-turn").addEventListener("click", () => {
+      resetAbilityUses("turn");
       writeSheet("currentActions", "");
       renderActionPoints();
+      refreshUseTrackers();
       byId("my-sheet-status").textContent = "Actions refreshed.";
     });
     const fieldOptions = byId("my-field-options");
@@ -3924,6 +4041,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     }
     byId("my-field-rest").addEventListener("click", () => setFieldOptions(fieldOptions.hidden));
     byId("my-safe-rest").addEventListener("click", () => {
+      resetAbilityUses("safe rest", "field rest", "rest");
       delete sheet.currentHP;
       delete sheet.currentHitDice;
       if (!manaPool(character())?.encounter) delete sheet.currentMana;
@@ -3955,6 +4073,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       sheet.currentHP = String(Math.min(maxHP, before + restored * recoveryMultiplier));
       restWater.checked = restWild.checked = false;
       sheet.currentHitDice = String(remaining - spent);
+      resetAbilityUses("field rest", "rest");
       autosave();
       refreshPlay();
       setFieldOptions(false);
@@ -4392,7 +4511,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     return list;
   }
 
-  function decoratePlaySpell(card, spell) {
+  function decoratePlaySpell(card, spell, description) {
     const timing = sheetRules.spellTiming(spell);
     card.dataset.playMode = timing.modes.join(" ");
     const casting = card.querySelector(".casting-time") || node("span", "casting-time");
@@ -4446,6 +4565,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     });
     card.prepend(button);
     card.append(status);
+    addUseTrackers(card, ["spell", spell.school, spell.name], [["", description ?? spell.description]]);
   }
 
   function render() {
@@ -4585,8 +4705,13 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
               }
               progression.append(detail);
             }
-            addAbilityEdit(item, `ability:class:${JSON.stringify([className, rows[0].subclass, name])}`);
+            const key = `ability:class:${JSON.stringify([className, rows[0].subclass, name])}`;
+            addAbilityEdit(item, key);
             tagPlayAbility(item, rows);
+            const useRules = sheet[key] !== undefined ? [["", sheet[key]]]
+              : consolidated ?? rows.map(({ name: rowName, description, activation }) =>
+                [rowName === name ? "" : rowName, [activation, description].filter(Boolean).join(". ")]);
+            addUseTrackers(item, ["class", className, rows[0].subclass, name], useRules);
             list.append(item);
           }
           section.append(node("h3", "", category), list);
@@ -4882,7 +5007,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
           if (checkbox.disabled) card.append(node("p", "character-note", "All matching feature picks are in use."));
         };
         const describeSpell = (spell) => rules.characterSpellDescription(spell, className, features);
-        if (characterSpells.length) spellOutput.append(spellList(characterSpells, decoratePlaySpell, describeSpell));
+        if (characterSpells.length) spellOutput.append(spellList(characterSpells,
+          (card, spell) => decoratePlaySpell(card, spell, describeSpell(spell)), describeSpell));
         const learnable = cards.filter(({ spell }) => !arcaneSpells.has(spell) &&
           (states.get(spell) === "option" || spellChoices.has(spell)));
         if (learnable.length) {

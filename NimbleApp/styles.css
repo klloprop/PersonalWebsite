@@ -496,6 +496,14 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-wound-dot:has(.play-icon) { width: 34px; height: 34px; }
 .play-wound-dot > .play-icon { display: block; width: 100%; height: 100%; }
 .play-wound-label { font-size: .75rem; color: var(--play-caption); }
+.ability-use-trackers:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
+.ability-use-tracker { display: grid; justify-items: start; gap: 4px; }
+.ability-use-tracker .play-wound-dots { justify-content: flex-start; }
+.ability-use-tracker .ability-use-dot { width: 22px; height: 22px; border-color: var(--play-line); }
+.ability-use-tracker .ability-use-dot[aria-pressed="false"] { opacity: .35; }
+.ability-use-tracker .ability-use-dot[aria-pressed="true"] { background: var(--play-ready); }
+.ability-use-tracker .ability-use-dot + .ability-use-dot::before { background: var(--play-line); }
+.ability-use-tracker .ability-use-dot:focus-visible { opacity: 1; }
 .play-rest-buttons { margin-top: 6px; justify-content: center; }
 #my-field-options { margin-top: 7px; display: grid; gap: 6px; }
 #my-field-options input[type="number"] { width: 100%; }

@@ -81,7 +81,12 @@ focus the info icon next to the rest buttons for requirements and effects.
 **Exploration**, **Actions**, and **Reactions** filter the character's abilities
 and known spells. The **Spells** section appears only when the current tab has
 spells to show. Click a diamond to spend or restore an action; **End turn**
-refills the bar. Select a spell card to cast it, spend the applicable mana,
+refills the bar. Ancestry abilities are available in both combat tabs. On
+abilities with listed use limits, filled circles are available uses. Click a
+filled circle to spend one, or a dimmed circle to restore one. Uses save with
+the character. Rest and End Turn refresh the corresponding limits; restore
+round, encounter, and other situational uses manually when appropriate.
+Select a spell card to cast it, spend the applicable mana,
 and see a brief confirmation. Dotted rule terms still open their definitions
 without casting. Learn or unlearn optional spells under **Feature Choices → Manage
 spell choices**. Select **Upload image** in the portrait square to upload a PNG, JPEG, or WebP.

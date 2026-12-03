@@ -500,8 +500,10 @@
         item.append(node("span", "keyword-badge arsenal-badge", entry.source || kind));
         if (entry.page) item.append(node("small", "", ` · Core Rules · PDF page ${entry.page}`));
         if (entry.description) item.append(node("p", "feature-description", entry.description));
-        if (entry.page) addAbilityEdit(item, `ability:origin:${JSON.stringify([kind, entry.name])}`);
-        tagPlayAbility(item, [entry]);
+        const key = `ability:origin:${JSON.stringify([kind, entry.name])}`;
+        if (entry.page) addAbilityEdit(item, key);
+        tagPlayAbility(item, [entry], undefined, kind === "Ancestry");
+        addUseTrackers(item, ["origin", kind, entry.name], [["", (entry.page ? sheet[key] : undefined) ?? entry.description]]);
         list.append(item);
       }
       output.append(heading(abilityGroups[kind], list));
@@ -708,9 +710,83 @@
   }
 
   const sheetText = new WeakMap();
+  const useTrackers = new WeakMap();
+  function addUseTrackers(item, identity, rulesText) {
+    if (!rulesText.some(([, text]) => text && /\b(?:per|times|uses?)\b|\//i.test(text))) return;
+    const container = node("div", "ability-use-trackers");
+    useTrackers.set(container, { identity, rulesText });
+    item.append(container);
+  }
+
+  function refreshUseTrackers(root = editor) {
+    if (!sheetTotals) return;
+    const values = Object.fromEntries(sheetRules.stats.map((stat) => [stat, sheetTotals.stats[stat].total]));
+    values.KEY = sheetTotals.key;
+    values.LVL = character().level;
+    for (const container of root.querySelectorAll(".ability-use-trackers")) {
+      const { identity, rulesText } = useTrackers.get(container);
+      const limits = rulesText.flatMap(([label, text], index) =>
+        sheetRules.abilityUseLimits(text || "", values).map(({ max, reset }) => {
+          const key = `use:${reset}:${JSON.stringify([...identity, index])}`;
+          return { label, max, reset, key, spent: Math.max(0, sheetRules.number(sheet[key])) };
+        }));
+      const signature = JSON.stringify(limits);
+      if (container.dataset.uses === signature) continue;
+      container.dataset.uses = signature;
+      container.replaceChildren(...limits.map(({ label, max, reset, key, spent }) => {
+        const ready = Math.max(0, max - spent);
+        const group = node("div", "ability-use-tracker");
+        const cadence = reset.replace(/\b(?:safe|field|rest)\b/g, (word) => word[0].toUpperCase() + word.slice(1));
+        const title = `${label ? `${label} · ` : ""}${ready}/${max} available per ${cadence}`;
+        group.setAttribute("role", "group");
+        group.setAttribute("aria-label", title);
+        const dots = node("div", "play-wound-dots");
+        const change = (delta, button) => {
+          const index = [...dots.children].indexOf(button);
+          const next = delta < 0 ? Math.min(spent, max) - 1 : spent + 1;
+          writeSheet(key, next > 0 ? String(next) : "");
+          refreshUseTrackers();
+          const replacement = [...container.children].find((entry) => entry.dataset.useKey === key);
+          const controls = replacement.querySelectorAll("button");
+          (controls[index]?.disabled ? [...controls].find((control) => !control.disabled) : controls[index])?.focus({ preventScroll: true });
+        };
+        if (max <= 12) {
+          for (let index = 0; index < max; index++) {
+            const available = index < ready;
+            const button = node("button", "play-wound-dot ability-use-dot");
+            button.type = "button";
+            button.setAttribute("aria-pressed", String(available));
+            button.setAttribute("aria-label", `Use ${index + 1}: ${available ? "available; spend one" : "spent; restore one"}`);
+            button.addEventListener("click", () => change(available ? 1 : -1, button));
+            dots.append(button);
+          }
+        } else {
+          for (const [label, delta, disabled] of [["Spend one", 1, !ready], ["Restore one", -1, !spent]]) {
+            const button = node("button", "school-button", label);
+            button.type = "button";
+            button.disabled = disabled;
+            button.addEventListener("click", () => change(delta, button));
+            dots.append(button);
+          }
+        }
+        if (dots.childElementCount) group.append(dots);
+        group.dataset.useKey = key;
+        group.append(node("span", "play-wound-label", title));
+        return group;
+      }));
+    }
+  }
+
+  function resetAbilityUses(...periods) {
+    for (const key of Object.keys(sheet)) {
+      if (periods.some((period) => key.startsWith(`use:${period}:`))) delete sheet[key];
+    }
+  }
+
   function refreshSheetText(root = editor) {
     const { className, level } = character();
     if (!sheetTotals || !className) return;
+    refreshUseTrackers(root);
     const values = { key: sheetTotals.key, level, maxHP: Math.max(0, sheetTotals.metrics["Max HP"].total) };
     for (const description of root.querySelectorAll(".feature-description, .spell-description")) {
       const walker = document.createTreeWalker(description, NodeFilter.SHOW_TEXT);
@@ -1090,8 +1166,11 @@
       }
       return [...modes];
     }
-    function tagPlayAbility(item, rows, infoModes) {
-      const modesByRow = rows.map((row) => infoModes || abilityModes(row));
+    function tagPlayAbility(item, rows, infoModes, ancestry = false) {
+      const modesByRow = rows.map((row) => {
+        const modes = infoModes || abilityModes(row);
+        return ancestry ? [...new Set([...modes, "actions", "reactions"])] : modes;
+      });
       item.dataset.playMode = [...new Set(modesByRow.flat())].join(" ");
       item.classList.add("play-ability");
       const badge = node("span", "play-cost");
@@ -1231,8 +1310,10 @@
       refreshPlay();
     });
     byId("my-end-turn").addEventListener("click", () => {
+      resetAbilityUses("turn");
       writeSheet("currentActions", "");
       renderActionPoints();
+      refreshUseTrackers();
       byId("my-sheet-status").textContent = "Actions refreshed.";
     });
     const fieldOptions = byId("my-field-options");
@@ -1258,6 +1339,7 @@
     }
     byId("my-field-rest").addEventListener("click", () => setFieldOptions(fieldOptions.hidden));
     byId("my-safe-rest").addEventListener("click", () => {
+      resetAbilityUses("safe rest", "field rest", "rest");
       delete sheet.currentHP;
       delete sheet.currentHitDice;
       if (!manaPool(character())?.encounter) delete sheet.currentMana;
@@ -1289,6 +1371,7 @@
       sheet.currentHP = String(Math.min(maxHP, before + restored * recoveryMultiplier));
       restWater.checked = restWild.checked = false;
       sheet.currentHitDice = String(remaining - spent);
+      resetAbilityUses("field rest", "rest");
       autosave();
       refreshPlay();
       setFieldOptions(false);
@@ -1726,7 +1809,7 @@
     return list;
   }
 
-  function decoratePlaySpell(card, spell) {
+  function decoratePlaySpell(card, spell, description) {
     const timing = sheetRules.spellTiming(spell);
     card.dataset.playMode = timing.modes.join(" ");
     const casting = card.querySelector(".casting-time") || node("span", "casting-time");
@@ -1780,6 +1863,7 @@
     });
     card.prepend(button);
     card.append(status);
+    addUseTrackers(card, ["spell", spell.school, spell.name], [["", description ?? spell.description]]);
   }
 
   function render() {
@@ -1919,8 +2003,13 @@
               }
               progression.append(detail);
             }
-            addAbilityEdit(item, `ability:class:${JSON.stringify([className, rows[0].subclass, name])}`);
+            const key = `ability:class:${JSON.stringify([className, rows[0].subclass, name])}`;
+            addAbilityEdit(item, key);
             tagPlayAbility(item, rows);
+            const useRules = sheet[key] !== undefined ? [["", sheet[key]]]
+              : consolidated ?? rows.map(({ name: rowName, description, activation }) =>
+                [rowName === name ? "" : rowName, [activation, description].filter(Boolean).join(". ")]);
+            addUseTrackers(item, ["class", className, rows[0].subclass, name], useRules);
             list.append(item);
           }
           section.append(node("h3", "", category), list);
@@ -2216,7 +2305,8 @@
           if (checkbox.disabled) card.append(node("p", "character-note", "All matching feature picks are in use."));
         };
         const describeSpell = (spell) => rules.characterSpellDescription(spell, className, features);
-        if (characterSpells.length) spellOutput.append(spellList(characterSpells, decoratePlaySpell, describeSpell));
+        if (characterSpells.length) spellOutput.append(spellList(characterSpells,
+          (card, spell) => decoratePlaySpell(card, spell, describeSpell(spell)), describeSpell));
         const learnable = cards.filter(({ spell }) => !arcaneSpells.has(spell) &&
           (states.get(spell) === "option" || spellChoices.has(spell)));
         if (learnable.length) {

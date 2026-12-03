@@ -60,6 +60,18 @@ test("ability cost labels distinguish explicit costs, triggered effects, and mis
   assert.equal(sheetRules.abilityCost({ description: "An ally gains 1 action." }, "actions"), "");
 });
 
+test("usage limits recognize ancestry prose and stat-based class rules without treating durations as uses", () => {
+  const limits = (text) => sheetRules.abilityUseLimits(text, { INT: 3, WIL: 2, STR: -1 });
+  assert.deepEqual(limits("Once per Safe Rest, turn a failed save into a success."), [{ max: 1, reset: "safe rest" }]);
+  assert.deepEqual(limits("(2×WIL times/Safe Rest) Free Reaction."), [{ max: 4, reset: "safe rest" }]);
+  assert.deepEqual(limits("(Reach 8, 2/encounter) After an attack."), [{ max: 2, reset: "encounter" }]);
+  assert.deepEqual(limits("Once per encounter, plus INT + 2 extra uses per Safe Rest (at most once per round)."),
+    [{ max: 1, reset: "encounter" }, { max: 5, reset: "safe rest" }]);
+  assert.deepEqual(limits("Twice per rest. Pay +1 Strain/round while active for 1 round."),
+    [{ max: 2, reset: "rest" }]);
+  assert.deepEqual(limits("(STR/Field Rest)"), [{ max: 0, reset: "field rest" }]);
+});
+
 test("KEY uses the highest current class KEY stat and ignores higher secondary stats", () => {
   const character = { className: "Hexbinder", subclass: "", level: 7 };
   const features = unlockedFeatures(classSheets.Hexbinder.features, character);

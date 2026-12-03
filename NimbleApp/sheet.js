@@ -363,12 +363,40 @@
     return n === 0 ? `Free ${free}` : `${n} ${n === 1 ? "action" : "actions"}`;
   }
 
+  function abilityUseLimits(text, values) {
+    const period = "safe rest|field rest|long rest|short rest|rest|encounter|combat|turn|round|day|session|location";
+    const words = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+    const term = `(?:\\d+|STR|DEX|INT|WIL|KEY|LVL|${Object.keys(words).join("|")})`;
+    const amount = `${term}(?:\\s*[×*+]\\s*${term}){0,2}`;
+    const limits = new Map();
+    const add = (count, cadence) => {
+      const value = (token) => /^\d+$/.test(token) ? Number(token) : words[token.toLowerCase()] ?? values[token.toUpperCase()];
+      const max = count.split("+").reduce((total, part) => total + part.trim().split(/[×*]/)
+        .reduce((product, token) => product * value(token.trim()), 1), 0);
+      if (!Number.isSafeInteger(max)) return;
+      const reset = { "long rest": "safe rest", "short rest": "field rest", combat: "encounter" }[cadence.toLowerCase()] ?? cadence.toLowerCase();
+      limits.set(reset, { max: Math.max(0, max), reset });
+    };
+    for (const match of text.matchAll(new RegExp(`\\b(once|twice|thrice)\\s+per\\s+(${period})\\b`, "gi"))) {
+      if (/\bat most\s*$/i.test(text.slice(0, match.index))) continue;
+      add(String({ once: 1, twice: 2, thrice: 3 }[match[1].toLowerCase()]), match[2]);
+    }
+    for (const match of text.matchAll(new RegExp(`\\b(${amount})\\s+(?:(?:extra|additional)\\s+)?(?:times|uses?)\\s*(?:per\\s+|/\\s*|a\\s+)(${period})\\b`, "gi"))) {
+      if (/[+-]\s*$/.test(text.slice(0, match.index))) continue;
+      add(match[1], match[2]);
+    }
+    for (const match of text.matchAll(new RegExp(`(?:^|[(,:;•.!?]|\\b(?:used?|free))\\s*(${amount})\\s*×?\\s*/\\s*(${period})\\b`, "gi"))) {
+      add(match[1], match[2]);
+    }
+    return [...limits.values()];
+  }
+
   function isCombatPassive(activation, description, modes) {
     if (!modes.has("exploration") || /\b(?:action|reaction)\b/i.test(activation)) return false;
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, abilityUseLimits, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
