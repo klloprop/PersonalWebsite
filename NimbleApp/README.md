@@ -82,7 +82,8 @@ focus the info icon next to the rest buttons for requirements and effects.
 and known spells. The **Spells** section appears only when the current tab has
 spells to show. Click a diamond to spend or restore an action; **End turn**
 refills the bar. Ancestry abilities are available in both combat tabs. On
-abilities with listed use limits, filled circles are available uses. Click a
+abilities with listed use limits, filled circles in the top-right corner
+show available uses, below the action cost when one is listed. Click a
 filled circle to spend one, or a dimmed circle to restore one. Uses save with
 the character. Rest and End Turn refresh the corresponding limits; restore
 round, encounter, and other situational uses manually when appropriate.

@@ -713,9 +713,12 @@
   const useTrackers = new WeakMap();
   function addUseTrackers(item, identity, rulesText) {
     if (!rulesText.some(([, text]) => text && /\b(?:per|times|uses?)\b|\//i.test(text))) return;
+    const cost = item.querySelector(":scope > :is(.play-card-heading, .spell-heading) > .play-cost");
+    const controls = node("div", "ability-use-controls");
     const container = node("div", "ability-use-trackers");
     useTrackers.set(container, { identity, rulesText });
-    item.append(container);
+    cost.parentElement.prepend(controls);
+    controls.append(cost, container);
   }
 
   function refreshUseTrackers(root = editor) {
@@ -737,9 +740,11 @@
         const ready = Math.max(0, max - spent);
         const group = node("div", "ability-use-tracker");
         const cadence = reset.replace(/\b(?:safe|field|rest)\b/g, (word) => word[0].toUpperCase() + word.slice(1));
-        const title = `${label ? `${label} · ` : ""}${ready}/${max} available per ${cadence}`;
+        const count = `${label ? `${label} · ` : ""}${ready}/${max}`;
+        const title = `${count} available per ${cadence}`;
         group.setAttribute("role", "group");
         group.setAttribute("aria-label", title);
+        group.title = title;
         const dots = node("div", "play-wound-dots");
         const change = (delta, button) => {
           const index = [...dots.children].indexOf(button);
@@ -769,9 +774,9 @@
             dots.append(button);
           }
         }
-        if (dots.childElementCount) group.append(dots);
         group.dataset.useKey = key;
-        group.append(node("span", "play-wound-label", title));
+        group.append(node("span", "play-wound-label", `${count} per ${cadence}`));
+        if (dots.childElementCount) group.append(dots);
         return group;
       }));
     }

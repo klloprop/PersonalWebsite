@@ -496,9 +496,22 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-wound-dot:has(.play-icon) { width: 34px; height: 34px; }
 .play-wound-dot > .play-icon { display: block; width: 100%; height: 100%; }
 .play-wound-label { font-size: .75rem; color: var(--play-caption); }
-.ability-use-trackers:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
-.ability-use-tracker { display: grid; justify-items: start; gap: 4px; }
-.ability-use-tracker .play-wound-dots { justify-content: flex-start; }
+.ability-use-controls {
+  display: grid; grid-template-columns: minmax(0, 1fr); order: 1; justify-items: end;
+  gap: 4px; margin-inline-start: auto; min-width: 0; max-width: 100%; text-align: end;
+}
+.ability-use-controls:not(:has(.play-cost:not([hidden]), .ability-use-trackers:not(:empty))) { display: none; }
+.ability-use-trackers:empty { display: none; }
+.ability-use-trackers:not(:empty) { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 100%; }
+.ability-use-tracker { display: flex; align-items: center; justify-content: flex-end; min-width: 0; gap: 5px; }
+.ability-use-tracker .play-wound-dots { flex: 0 0 auto; justify-content: flex-end; max-width: 65%; }
+.ability-use-tracker .play-wound-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:is(.play-ability, .play-spell-card):has(.ability-use-trackers:not(:empty)) { display: flow-root; }
+:is(.play-card-heading, .spell-heading):has(.ability-use-trackers:not(:empty)) { display: block; }
+.ability-use-controls:has(.ability-use-trackers:not(:empty)) {
+  float: inline-end; width: max-content; max-width: 48%;
+  margin-inline-start: 10px; margin-block-end: 4px; overflow-wrap: anywhere;
+}
 .ability-use-tracker .ability-use-dot { width: 22px; height: 22px; border-color: var(--play-line); }
 .ability-use-tracker .ability-use-dot[aria-pressed="false"] { opacity: .35; }
 .ability-use-tracker .ability-use-dot[aria-pressed="true"] { background: var(--play-ready); }
