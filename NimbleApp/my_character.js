@@ -79,7 +79,7 @@
   const portraitPreview = byId("my-portrait-preview");
   const [portraitZoom, portraitRotation] = ["zoom", "rotation"].map((axis) => byId(`my-portrait-${axis}`));
   const defaultCrop = { x: 0, y: 0, zoom: 1, rotation: 0 };
-  const portraitLimit = 96 * 1024;
+  const portraitLimit = 256 * 1024;
   let cropSource;
   let cropPosition = { ...defaultCrop };
   let cropDrag;
@@ -121,7 +121,7 @@
       const original = await decodePortrait(source);
       if (source !== portrait || settings !== sheet.portraitCrop) return;
       const canvas = node("canvas");
-      canvas.width = canvas.height = portraitPreview.width;
+      canvas.width = canvas.height = 1024;
       paintPortrait(canvas, original, readCrop(settings));
       image.src = canvas.toDataURL();
     } catch (error) {
@@ -198,7 +198,7 @@
   function preparePortrait(image) {
     const canvas = node("canvas");
     const context = canvas.getContext("2d", { alpha: false });
-    for (const size of [1024, 768, 512, 384, 256]) {
+    for (const size of [1600, 1280, 1024, 768, 512, 384, 256]) {
       const scale = Math.min(1, size / Math.max(image.naturalWidth, image.naturalHeight));
       canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -206,7 +206,7 @@
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.imageSmoothingQuality = "high";
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      for (const quality of [0.9, 0.78, 0.65]) {
+      for (const quality of [0.92, 0.82, 0.72]) {
         const source = canvas.toDataURL("image/jpeg", quality);
         if (source.startsWith("data:image/jpeg;base64,") && source.length <= portraitLimit) return source;
       }
@@ -260,6 +260,13 @@
   });
   portraitZoom.addEventListener("input", () => { cropPosition.zoom = portraitZoom.valueAsNumber; drawPortrait(); });
   portraitRotation.addEventListener("input", () => { cropPosition.rotation = portraitRotation.valueAsNumber; drawPortrait(); });
+  byId("my-portrait-reset").addEventListener("click", () => {
+    cropPosition.zoom = defaultCrop.zoom;
+    cropPosition.rotation = defaultCrop.rotation;
+    portraitZoom.value = cropPosition.zoom;
+    portraitRotation.value = cropPosition.rotation;
+    drawPortrait();
+  });
   function movePortrait(dx, dy) {
     const { width } = portraitPreview.getBoundingClientRect();
     const { cos, sin, roomX, roomY } = cropGeometry(cropImage, cropPosition, width);
@@ -1625,7 +1632,7 @@
   function updateLevelChoiceStatus() {
     const remaining = markPendingChoices(byId("my-new-features"));
     byId("my-level-choice-status").textContent = remaining
-      ? `${remaining} feature ${remaining === 1 ? "choice" : "choices"} left. You can finish ${remaining === 1 ? "it" : "them"} later in Feature Choices.` : "";
+      ? `${remaining} feature ${remaining === 1 ? "choice" : "choices"} not chosen. You can finish ${remaining === 1 ? "it" : "them"} later in Feature Choices.` : "";
   }
 
   byId("my-level-up").addEventListener("click", () => {
@@ -1822,7 +1829,7 @@
         }
         const remaining = markPendingChoices(featureChoices);
         const button = byId("my-choices-summary");
-        button.textContent = remaining ? `Feature Choices (${remaining} left)`
+        button.textContent = remaining ? `Feature Choices (${remaining} not chosen)`
           : `Feature Choices · ${count} ${count === 1 ? "option" : "options"}${subclassSelect.disabled ? "" : ` · ${subclassLabel}`}`;
         button.classList.toggle("feature-choice-pending", remaining > 0);
       }

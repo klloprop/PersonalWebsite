@@ -86,9 +86,11 @@ and see a brief confirmation. Dotted rule terms still open their definitions
 without casting. Learn or unlearn optional spells under **Feature Choices → Manage
 spell choices**. Select **Upload image** in the portrait square to upload a PNG, JPEG, or WebP.
 Drag the image or use the arrow keys to position it, then use **Zoom** and
-**Rotation** to adjust the square crop. Hover over or select the portrait to
-**Edit portrait**, replace it, or remove it. New uploads retain a resized
-source for later edits. Older portraits can be edited within their saved crop;
+**Rotation** to adjust the square crop. **Reset zoom and rotation** restores
+1× zoom and 0° rotation. Hover over or select the portrait to
+**Edit portrait**, replace it, or remove it. New uploads retain up to 1600 pixels
+on the longest side and render as a 1024-pixel square on the sheet. Older
+portraits saved as a square can be edited within that crop;
 replace them with the original to recover detail or pixels outside the crop.
 Common and eligible ancestry languages are listed automatically; add other
 languages manually. The creation wizard uses a responsive grid of selectable

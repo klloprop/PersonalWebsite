@@ -3,7 +3,7 @@ import { getRedis, getUser, nimbleProfilesKey } from '../../../lib/auth';
 
 export const prerender = false;
 
-const maxPortraitLength = 96 * 1024;
+const maxPortraitLength = 256 * 1024;
 const maxBytes = 64 * 1024 + maxPortraitLength;
 const textFields = ['subclass', 'ancestry', 'background', 'secondBackground', 'backgroundSpell'];
 const profileFields = new Set([
