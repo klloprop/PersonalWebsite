@@ -54,6 +54,7 @@
 
   function card([name, effect, file = "/NimbleCoreRules3.3.pdf", page, source], group) {
     const article = element("article", "spell-card");
+    if (group.key === "Blue") article.dataset.expansion = "blue";
     const heading = element("div", "spell-heading");
     heading.append(element("h3", "", name));
     const text = element("p", "spell-description");

@@ -540,6 +540,9 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-tabs [aria-selected="true"], #my-sheet-override[aria-pressed="true"] { outline: 2px solid var(--play-line); outline-offset: 2px; }
 .play-turn { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-block: 20px 24px; }
 .play-turn > button { justify-self: end; }
+.play-encounter { margin: 0 0 12px; text-align: center; }
+.play-encounter summary { width: fit-content; margin-inline: auto; padding: 4px; cursor: pointer; font-size: .85rem; }
+.play-encounter-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-block: 4px 8px; }
 .play-actions-remaining { font-weight: bold; font-size: .9rem; }
 .play-points { flex: 1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 38px; padding: 12px; }
 .play-point {
@@ -746,13 +749,23 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
 .school-button, .tier-button { min-height: 34px; padding: 7px 15px; border: 1px solid #cbb8a5; background: transparent; color: #625348; font: 700 12px/1 Arial, sans-serif; }
 .school-button:hover, .tier-button:hover { border-color: #9c6050; }
 .school-button.active, .tier-button.active { border-color: #863e30; background: #863e30; color: #fffaf1; }
-#my-source-blue { --source-ink: #24537a; --source-border: #6484a2; --source-bg: #e7eff6; --source-active: #2e5e86; }
-#my-source-oak { --source-ink: #375836; --source-border: #73886b; --source-bg: #edf0e3; --source-active: #456541; }
-.tavern-reference.dark #my-source-blue { --source-ink: #c5e0fb; --source-border: #789abc; --source-bg: #233750; --source-active: #305f8c; }
-.tavern-reference.dark #my-source-oak { --source-ink: #d6e8c7; --source-border: #899d75; --source-bg: #303e2a; --source-active: #496643; }
-:is(#my-source-blue, #my-source-oak) { color: var(--source-ink); border-color: var(--source-border); background: var(--source-bg); }
-:is(#my-source-blue, #my-source-oak):hover { border-color: var(--source-ink); }
-:is(#my-source-blue, #my-source-oak)[aria-pressed="true"] { color: #fffaf1; border-color: var(--source-border); background: var(--source-active); }
+:is(#my-source-blue, [data-expansion="blue"]) { --source-ink: #24537a; --source-border: #6484a2; --source-bg: #e7eff6; --source-active: #2e5e86; }
+:is(#my-source-oak, [data-expansion="oak"]) { --source-ink: #375836; --source-border: #73886b; --source-bg: #edf0e3; --source-active: #456541; }
+.tavern-reference.dark :is(#my-source-blue, [data-expansion="blue"]) { --source-ink: #c5e0fb; --source-border: #789abc; --source-bg: #233750; --source-active: #305f8c; }
+.tavern-reference.dark :is(#my-source-oak, [data-expansion="oak"]) { --source-ink: #d6e8c7; --source-border: #899d75; --source-bg: #303e2a; --source-active: #496643; }
+:is(#my-source-blue, #my-source-oak)[aria-pressed="false"] {
+  color: var(--muted);
+  border: 1px dashed var(--rule);
+  background: var(--card, #fbf8f1);
+}
+:is(#my-source-blue, #my-source-oak)[aria-pressed="false"]:hover { border-color: currentColor; }
+:is(#my-source-blue, #my-source-oak)[aria-pressed="true"] {
+  color: #fffaf1;
+  border: 1px solid var(--source-border);
+  background: var(--source-active);
+}
+:is(option, optgroup, .expansion-badge)[data-expansion] { color: var(--source-ink); background: var(--source-bg); }
+.expansion-badge { display: inline-block; margin-inline-start: .5em; padding: 2px 6px; border: 1px solid var(--source-border); border-radius: 3px; font: 700 11px/1.2 Arial, sans-serif; }
 .filter-hint { margin-left: 6px; color: #ad9687; font-weight: normal; }
 .results-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 28px; padding: 13px 0; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 .results-bar p { margin: 0; color: #796a60; font: 700 11px/1.4 Arial, sans-serif; letter-spacing: .03em; }
@@ -786,6 +799,15 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
 }
 .blue-spell-card { --school-color: #315f85; border-color: #809cb5; }
 .tavern-reference.dark .blue-spell-card { --school-color: #315f85; border-color: #789abc; }
+.spell-card[data-expansion]::before {
+  content: "";
+  position: absolute;
+  inset-block: 5px;
+  inset-inline-start: 0;
+  width: 3px;
+  background: var(--source-border);
+  border-radius: 2px;
+}
 .blue-upcast { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
 .spell-label {
   position: absolute;
@@ -1178,6 +1200,13 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
             <div id="my-action-points" class="play-points" aria-label="Action points"></div>
             <button id="my-end-turn" type="button">End turn</button>
           </div>
+          <details id="my-encounter" class="play-encounter" hidden>
+            <summary>Encounter controls</summary>
+            <div class="play-encounter-buttons">
+              <button id="my-encounter-start" type="button">Start encounter</button>
+              <button id="my-encounter-end" type="button">End encounter</button>
+            </div>
+          </details>
           <div id="my-heroic-actions" class="play-cards"></div>
           <p id="my-free-action-note" class="play-note" hidden><strong>Free action:</strong> Once on your turn, do one simple task without spending an action, such as opening an unlocked door, dropping an item, or ending Concentration.</p>
           <div id="my-unlocks"></div>
@@ -1474,7 +1503,13 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     Whirling: "If you have not moved this round, add your damage modifier a second time."
   };
 
-  const api = { blue, oak, blueAncestries, blueBackgrounds, blueConditions, oakSubclass, oakFeatures, spellthief, spellthiefFeatures,
+  function sourceLabel(source) {
+    if (source === blue || source === "blue") return "Blue";
+    if (source === oak || source === "oak") return "Oak";
+    return "";
+  }
+
+  const api = { blue, oak, sourceLabel, blueAncestries, blueBackgrounds, blueConditions, oakSubclass, oakFeatures, spellthief, spellthiefFeatures,
     isSpellthief, oakEquipment, oakTraits };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NimbleHomebrew = api;
@@ -4917,6 +4952,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   const error = document.getElementById("error");
   const coreSchools = ["Fire", "Ice", "Lightning", "Wind", "Radiant", "Necrotic"];
   const oakSpells = window.NimbleOakSpells;
+  const { sourceLabel } = window.NimbleHomebrew;
   const oakClasses = window.NimbleOakClasses;
   const blueRules = window.NimbleBlueRules;
   const { spells: blueSpells, secretSpells: blueSecretSpells, schoolNotes: blueSchoolNotes } = window.NimbleBlueSpells;
@@ -5107,6 +5143,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   function spellCard(spell, availability, description = spell.description) {
     const card = element("article", "spell-card");
     if (spell.source === "blue") card.classList.add("blue-spell-card");
+    const expansion = sourceLabel(spell.source);
+    if (expansion) card.dataset.expansion = expansion.toLowerCase();
     const label = spell.school === "Muscle Mage" ? "MUSCLE SPELL" : spell.is_utility ? "UTILITY CANTRIP" : spell.tier === 0 ? "CANTRIP" : `TIER ${spell.tier}`;
     const tags = [label, spell.tags, spell.is_secret ? "SECRET · GM APPROVAL" : null].filter(Boolean).join(" · ");
     card.append(element("span", "spell-label", tags));
@@ -5228,7 +5266,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   }
 
   if (offlineData) {
-    const oakOptions = Object.keys(oakClasses).map((name) => new Option(name, name));
+    const oakOptions = Object.keys(oakClasses).map((name) => expansionOption(name, "oak"));
     const oakButtons = oakSpells.schools.map((school) => {
       const button = element("button", "school-button", school);
       button.type = "button";
@@ -5236,7 +5274,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       button.setAttribute("aria-pressed", "false");
       return button;
     });
-    const blueOptions = Object.keys(blueClasses).map((name) => new Option(name, name));
+    const blueOptions = Object.keys(blueClasses).map((name) => expansionOption(name, "blue"));
     const blueButtons = blueSchools.filter((school) => !coreSchools.includes(school)).map((school) => {
       const button = element("button", "school-button", school);
       button.type = "button";
@@ -5359,11 +5397,19 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     render();
   });
   query.addEventListener("input", render);
+  function expansionOption(name, source) {
+    const option = new Option(source ? `${name} · ${sourceLabel(source)}` : name, name);
+    if (source) option.dataset.expansion = source;
+    return option;
+  }
+
   function updateSubclassOptions(selected = "") {
     subclassSelect.replaceChildren(new Option(classSelect.value ? "No subclass selected" : "Choose a class first", ""));
     if (classSelect.value) {
       const additional = blueEnabled ? blueSubclasses[classSelect.value]?.subclasses || [] : [];
-      for (const name of [...rules.classes[classSelect.value], ...additional]) subclassSelect.add(new Option(name, name));
+      const source = Object.hasOwn(oakClasses, classSelect.value) ? "oak" : Object.hasOwn(blueClasses, classSelect.value) ? "blue" : "";
+      for (const name of rules.classes[classSelect.value]) subclassSelect.add(expansionOption(name, source));
+      for (const name of additional) subclassSelect.add(expansionOption(name, "blue"));
     }
     if ([...subclassSelect.options].some(({ value }) => value === selected)) subclassSelect.value = selected;
     updateCharacter();
@@ -5433,6 +5479,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 
   function card([name, effect, file = "/NimbleCoreRules3.3.pdf", page, source], group) {
     const article = element("article", "spell-card");
+    if (group.key === "Blue") article.dataset.expansion = "blue";
     const heading = element("div", "spell-heading");
     heading.append(element("h3", "", name));
     const text = element("p", "spell-description");
@@ -5689,7 +5736,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   let cropDrag;
   let cropImage;
   let cropRequest = 0;
-  for (const name of Object.keys(rules.classes)) classSelect.add(new Option(name));
+  for (const name of Object.keys(rules.classes)) classSelect.add(sourceOption(name, classSources[name]));
   for (let level = 1; level <= 20; level++) levelSelect.add(new Option(String(level)));
 
   function node(tag, className, text) {
@@ -5992,10 +6039,27 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       name && (sourceVisible(homebrew.oak) || selected === name))];
   }
 
+  function subclassSource(className, name) {
+    if (name && (name === homebrew.oakSubclass || name === homebrew.spellthief || oakOptions.subclasses.includes(name))) return homebrew.oak;
+    if (blueSubclasses[className]?.subclasses.includes(name)) return homebrew.blue;
+    return classSources[className];
+  }
+
+  function markOption(option, caption, source) {
+    const label = homebrew.sourceLabel(source);
+    if (label) option.dataset.expansion = label.toLowerCase();
+    option.textContent = label ? `${caption} · ${label}` : caption;
+    return option;
+  }
+
+  function sourceOption(value, source, caption = value) {
+    return markOption(new Option("", value), caption, source);
+  }
+
   function updateSubclass(selected = "") {
     subclassSelect.replaceChildren(new Option("None selected", ""));
     const options = subclassOptions(classSelect.value, selected);
-    for (const name of options) subclassSelect.add(new Option(name));
+    for (const name of options) subclassSelect.add(sourceOption(name, subclassSource(classSelect.value, name)));
     subclassSelect.value = options.includes(selected) ? selected : "";
     updateLevel();
   }
@@ -6080,6 +6144,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     [backgroundSelect, homebrew.blueBackgrounds], [secondBackground, homebrew.blueBackgrounds]]) {
     const group = node("optgroup");
     group.label = homebrew.blue;
+    group.dataset.expansion = "blue";
     for (const { name } of [...entries].sort(alphabetical)) group.append(new Option(name));
     select.add(group, select.querySelector('[value="__custom"]'));
   }
@@ -6832,15 +6897,6 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       resourceCards.push(playResourceHint("Deadeye", `d${die}`, "Deadeye",
         `Add 1d${die} to ranged or thrown attacks, or ${closeDice}d${die} at Closequarters.`));
     }
-    if (Object.hasOwn(classSources, current.className) || blueSubclasses[current.className]?.subclasses.includes(current.subclass) ||
-      [homebrew.oakSubclass, homebrew.spellthief, ...oakOptions.subclasses].includes(current.subclass)) {
-      for (const [label, start] of [["Start encounter", true], ["End encounter", false]]) {
-        const button = node("button", "school-button", label);
-        button.type = "button";
-        button.addEventListener("click", () => updateEncounter(current, start));
-        resourceCards.push(button);
-      }
-    }
     if (secondary) {
       const caption = {
         "Thrill of the Hunt Charges": "Hunt Charges",
@@ -7154,9 +7210,14 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     }
     function renderPlayMode() {
       const inventory = playMode === "inventory";
+      const combat = playMode === "actions" || playMode === "reactions";
+      const { className, subclass } = character();
+      const encounter = byId("my-encounter");
+      encounter.hidden = !combat || !subclassSource(className, subclass);
+      if (encounter.hidden) encounter.open = false;
       byId("my-inventory-panel").hidden = !inventory;
       byId("my-play-panel").hidden = inventory;
-      byId("my-turn").hidden = playMode !== "actions" && playMode !== "reactions";
+      byId("my-turn").hidden = !combat;
       byId("my-free-action-note").hidden = playMode !== "actions";
       if (!inventory) byId("my-play-panel").setAttribute("aria-labelledby", `my-tab-${playMode}`);
       for (const tab of editor.querySelectorAll(".play-tabs button")) {
@@ -7258,6 +7319,14 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       refreshPlay();
       byId("my-sheet-status").textContent = "Actions refreshed.";
     });
+    for (const [id, start] of [["my-encounter-start", true], ["my-encounter-end", false]]) {
+      byId(id).addEventListener("click", () => {
+        updateEncounter(character(), start);
+        const encounter = byId("my-encounter");
+        encounter.open = false;
+        encounter.querySelector("summary").focus();
+      });
+    }
     const fieldOptions = byId("my-field-options");
     const restWater = byId("my-rest-water");
     const restWild = byId("my-rest-wild");
@@ -7485,7 +7554,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       if (focus && upgrades.includes("Knowledgeful")) {
         const select = node("select");
         select.add(new Option("Choose a public spell or record a secret spell in notes", ""));
-        for (const spell of eligibleFocusSpells) select.add(new Option(`${spell.name} (${spell.school})`, catalogKey(spell)));
+        for (const spell of eligibleFocusSpells) select.add(sourceOption(catalogKey(spell), spell.source, `${spell.name} (${spell.school})`));
         select.value = focusSpell;
         select.addEventListener("change", () => { focusSpell = select.value; });
         crafting.append(field("GM-approved spell", select));
@@ -7504,7 +7573,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       const options = Object.keys(itemCatalog[kind.value]).filter((key) => key && key !== "Custom" &&
         (key === selected || ((!Object.hasOwn(homebrew.oakEquipment, key) || sourceVisible(homebrew.oak)) &&
           (!Object.hasOwn(sheetRules.firearms, key) || sourceVisible(homebrew.blue) || classSelect.value === "Engineer"))));
-      base.replaceChildren(new Option("Custom", ""), ...options.map((key) => new Option(key)));
+      base.replaceChildren(new Option("Custom", ""), ...options.map((key) => sourceOption(key,
+        Object.hasOwn(sheetRules.firearms, key) ? homebrew.blue : Object.hasOwn(homebrew.oakEquipment, key) ? homebrew.oak : "")));
       base.value = selected === "Custom" ? "" : selected;
       template.hidden = kind.value === "focus" || (kind.value === "item" && !options.length);
       updateStats();
@@ -7799,7 +7869,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     updateLevelSkillMove();
     const subclass = byId("my-level-subclass");
     subclass.replaceChildren(new Option("Choose later", ""));
-    for (const option of subclassOptions(className)) subclass.add(new Option(option));
+    for (const option of subclassOptions(className)) subclass.add(sourceOption(option, subclassSource(className, option)));
     byId("my-level-subclass-field").hidden = pendingLevel !== 3;
     byId("my-level-guide").hidden = false;
     previewLevel();
@@ -8067,14 +8137,15 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       }
       function refreshFeaturePicks() {
         const { claimed, duplicates } = rules.resolveFeaturePicks(selectedOptions, values, knownFeatures);
-        for (const { storedKey, options, select, explanation, custom } of selectedOptions) {
+        for (const { feature, storedKey, options, select, explanation, custom } of selectedOptions) {
           for (const item of select.options) {
             const option = options.get(item.value);
             if (!option) continue;
             item.disabled = !option.repeatable && claimed.has(option.name) && claimed.get(option.name) !== storedKey;
             const spell = option.spell;
             const label = spell ? `${option.name} (${spell.tier ? `tier ${spell.tier}` : spell.is_utility ? "utility spell" : "cantrip"})` : option.name;
-            item.textContent = item.disabled ? `${label} (already learned)` : label;
+            markOption(item, item.disabled ? `${label} (already learned)` : label,
+              spell ? spell.source : subclassSource(className, feature.subclass));
           }
           const value = values[storedKey];
           select.value = !duplicates.includes(storedKey) && (options.has(value) || value === "__custom") ? value : "";
@@ -8781,7 +8852,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     group.dataset.choice = key;
     const grid = node("div", "create-card-grid");
     group.append(node("legend", "", label), grid);
-    for (const { value, name, flavor, summary, rules = [] } of choices) {
+    for (const { value, name, flavor, summary, source, rules = [] } of choices) {
       const card = node("label", "create-card");
       const input = node("input");
       input.type = "radio";
@@ -8798,6 +8869,14 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       title.id = `${input.name}-${grid.childElementCount}`;
       input.setAttribute("aria-labelledby", title.id);
       content.append(title);
+      const expansion = homebrew.sourceLabel(source);
+      if (expansion) {
+        const badge = node("span", "expansion-badge", expansion);
+        badge.dataset.expansion = expansion.toLowerCase();
+        badge.id = `${title.id}-source`;
+        input.setAttribute("aria-labelledby", `${title.id} ${badge.id}`);
+        content.append(badge);
+      }
       const description = node("span", "create-card-description");
       if (flavor) description.append(node("span", "create-card-flavor", flavor));
       if (summary) description.append(node("span", "create-card-summary", summary));
@@ -8847,14 +8926,14 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const hint = (text) => node("p", "character-note", text);
     const originsFor = (entries) => [{ value: "", name: "Choose later" },
       ...[...entries.values()].filter(({ source }) => sourceVisible(source)).sort(alphabetical).map(({ name, size, trait, description, source, page }) => ({
-        value: name, name, summary: [size && `Size: ${size}`, source && `${source} · PDF page ${page}`].filter(Boolean).join(" · "),
+        value: name, name, source, summary: [size && `Size: ${size}`, source && `PDF page ${page}`].filter(Boolean).join(" · "),
         rules: [[trait, description]]
       }))];
     if (createStep === 0) {
       createFields.replaceChildren(hint("Start at level 1 and use the sheet’s Level up button to advance."),
         createCards("Class", "className", Object.entries(sheetRules.classes).filter(([name]) =>
           !Object.hasOwn(classSources, name) || sourceVisible(classSources[name])).map(([name, [key, die, hp]]) => ({
-          value: name, name, flavor: oakClasses[name]?.flavor || blueClasses[name]?.flavor || classFlavor[name],
+          value: name, name, source: classSources[name], flavor: oakClasses[name]?.flavor || blueClasses[name]?.flavor || classFlavor[name],
           summary: `Key stats: ${key.replace(" ", " / ")} · Hit Die: d${die} · ${hp} starting HP`,
           rules: currentFeatures({ className: name, subclass: "", level: 1 }, {}).map(({ name, description }) => [name, description])
         })), { required: true, change: () => { draft.base = null; } }));

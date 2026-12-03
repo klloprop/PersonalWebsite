@@ -107,7 +107,7 @@
   let cropDrag;
   let cropImage;
   let cropRequest = 0;
-  for (const name of Object.keys(rules.classes)) classSelect.add(new Option(name));
+  for (const name of Object.keys(rules.classes)) classSelect.add(sourceOption(name, classSources[name]));
   for (let level = 1; level <= 20; level++) levelSelect.add(new Option(String(level)));
 
   function node(tag, className, text) {
@@ -410,10 +410,27 @@
       name && (sourceVisible(homebrew.oak) || selected === name))];
   }
 
+  function subclassSource(className, name) {
+    if (name && (name === homebrew.oakSubclass || name === homebrew.spellthief || oakOptions.subclasses.includes(name))) return homebrew.oak;
+    if (blueSubclasses[className]?.subclasses.includes(name)) return homebrew.blue;
+    return classSources[className];
+  }
+
+  function markOption(option, caption, source) {
+    const label = homebrew.sourceLabel(source);
+    if (label) option.dataset.expansion = label.toLowerCase();
+    option.textContent = label ? `${caption} · ${label}` : caption;
+    return option;
+  }
+
+  function sourceOption(value, source, caption = value) {
+    return markOption(new Option("", value), caption, source);
+  }
+
   function updateSubclass(selected = "") {
     subclassSelect.replaceChildren(new Option("None selected", ""));
     const options = subclassOptions(classSelect.value, selected);
-    for (const name of options) subclassSelect.add(new Option(name));
+    for (const name of options) subclassSelect.add(sourceOption(name, subclassSource(classSelect.value, name)));
     subclassSelect.value = options.includes(selected) ? selected : "";
     updateLevel();
   }
@@ -498,6 +515,7 @@
     [backgroundSelect, homebrew.blueBackgrounds], [secondBackground, homebrew.blueBackgrounds]]) {
     const group = node("optgroup");
     group.label = homebrew.blue;
+    group.dataset.expansion = "blue";
     for (const { name } of [...entries].sort(alphabetical)) group.append(new Option(name));
     select.add(group, select.querySelector('[value="__custom"]'));
   }
@@ -1250,15 +1268,6 @@
       resourceCards.push(playResourceHint("Deadeye", `d${die}`, "Deadeye",
         `Add 1d${die} to ranged or thrown attacks, or ${closeDice}d${die} at Closequarters.`));
     }
-    if (Object.hasOwn(classSources, current.className) || blueSubclasses[current.className]?.subclasses.includes(current.subclass) ||
-      [homebrew.oakSubclass, homebrew.spellthief, ...oakOptions.subclasses].includes(current.subclass)) {
-      for (const [label, start] of [["Start encounter", true], ["End encounter", false]]) {
-        const button = node("button", "school-button", label);
-        button.type = "button";
-        button.addEventListener("click", () => updateEncounter(current, start));
-        resourceCards.push(button);
-      }
-    }
     if (secondary) {
       const caption = {
         "Thrill of the Hunt Charges": "Hunt Charges",
@@ -1572,9 +1581,14 @@
     }
     function renderPlayMode() {
       const inventory = playMode === "inventory";
+      const combat = playMode === "actions" || playMode === "reactions";
+      const { className, subclass } = character();
+      const encounter = byId("my-encounter");
+      encounter.hidden = !combat || !subclassSource(className, subclass);
+      if (encounter.hidden) encounter.open = false;
       byId("my-inventory-panel").hidden = !inventory;
       byId("my-play-panel").hidden = inventory;
-      byId("my-turn").hidden = playMode !== "actions" && playMode !== "reactions";
+      byId("my-turn").hidden = !combat;
       byId("my-free-action-note").hidden = playMode !== "actions";
       if (!inventory) byId("my-play-panel").setAttribute("aria-labelledby", `my-tab-${playMode}`);
       for (const tab of editor.querySelectorAll(".play-tabs button")) {
@@ -1676,6 +1690,14 @@
       refreshPlay();
       byId("my-sheet-status").textContent = "Actions refreshed.";
     });
+    for (const [id, start] of [["my-encounter-start", true], ["my-encounter-end", false]]) {
+      byId(id).addEventListener("click", () => {
+        updateEncounter(character(), start);
+        const encounter = byId("my-encounter");
+        encounter.open = false;
+        encounter.querySelector("summary").focus();
+      });
+    }
     const fieldOptions = byId("my-field-options");
     const restWater = byId("my-rest-water");
     const restWild = byId("my-rest-wild");
@@ -1903,7 +1925,7 @@
       if (focus && upgrades.includes("Knowledgeful")) {
         const select = node("select");
         select.add(new Option("Choose a public spell or record a secret spell in notes", ""));
-        for (const spell of eligibleFocusSpells) select.add(new Option(`${spell.name} (${spell.school})`, catalogKey(spell)));
+        for (const spell of eligibleFocusSpells) select.add(sourceOption(catalogKey(spell), spell.source, `${spell.name} (${spell.school})`));
         select.value = focusSpell;
         select.addEventListener("change", () => { focusSpell = select.value; });
         crafting.append(field("GM-approved spell", select));
@@ -1922,7 +1944,8 @@
       const options = Object.keys(itemCatalog[kind.value]).filter((key) => key && key !== "Custom" &&
         (key === selected || ((!Object.hasOwn(homebrew.oakEquipment, key) || sourceVisible(homebrew.oak)) &&
           (!Object.hasOwn(sheetRules.firearms, key) || sourceVisible(homebrew.blue) || classSelect.value === "Engineer"))));
-      base.replaceChildren(new Option("Custom", ""), ...options.map((key) => new Option(key)));
+      base.replaceChildren(new Option("Custom", ""), ...options.map((key) => sourceOption(key,
+        Object.hasOwn(sheetRules.firearms, key) ? homebrew.blue : Object.hasOwn(homebrew.oakEquipment, key) ? homebrew.oak : "")));
       base.value = selected === "Custom" ? "" : selected;
       template.hidden = kind.value === "focus" || (kind.value === "item" && !options.length);
       updateStats();
@@ -2217,7 +2240,7 @@
     updateLevelSkillMove();
     const subclass = byId("my-level-subclass");
     subclass.replaceChildren(new Option("Choose later", ""));
-    for (const option of subclassOptions(className)) subclass.add(new Option(option));
+    for (const option of subclassOptions(className)) subclass.add(sourceOption(option, subclassSource(className, option)));
     byId("my-level-subclass-field").hidden = pendingLevel !== 3;
     byId("my-level-guide").hidden = false;
     previewLevel();
@@ -2485,14 +2508,15 @@
       }
       function refreshFeaturePicks() {
         const { claimed, duplicates } = rules.resolveFeaturePicks(selectedOptions, values, knownFeatures);
-        for (const { storedKey, options, select, explanation, custom } of selectedOptions) {
+        for (const { feature, storedKey, options, select, explanation, custom } of selectedOptions) {
           for (const item of select.options) {
             const option = options.get(item.value);
             if (!option) continue;
             item.disabled = !option.repeatable && claimed.has(option.name) && claimed.get(option.name) !== storedKey;
             const spell = option.spell;
             const label = spell ? `${option.name} (${spell.tier ? `tier ${spell.tier}` : spell.is_utility ? "utility spell" : "cantrip"})` : option.name;
-            item.textContent = item.disabled ? `${label} (already learned)` : label;
+            markOption(item, item.disabled ? `${label} (already learned)` : label,
+              spell ? spell.source : subclassSource(className, feature.subclass));
           }
           const value = values[storedKey];
           select.value = !duplicates.includes(storedKey) && (options.has(value) || value === "__custom") ? value : "";
@@ -3199,7 +3223,7 @@
     group.dataset.choice = key;
     const grid = node("div", "create-card-grid");
     group.append(node("legend", "", label), grid);
-    for (const { value, name, flavor, summary, rules = [] } of choices) {
+    for (const { value, name, flavor, summary, source, rules = [] } of choices) {
       const card = node("label", "create-card");
       const input = node("input");
       input.type = "radio";
@@ -3216,6 +3240,14 @@
       title.id = `${input.name}-${grid.childElementCount}`;
       input.setAttribute("aria-labelledby", title.id);
       content.append(title);
+      const expansion = homebrew.sourceLabel(source);
+      if (expansion) {
+        const badge = node("span", "expansion-badge", expansion);
+        badge.dataset.expansion = expansion.toLowerCase();
+        badge.id = `${title.id}-source`;
+        input.setAttribute("aria-labelledby", `${title.id} ${badge.id}`);
+        content.append(badge);
+      }
       const description = node("span", "create-card-description");
       if (flavor) description.append(node("span", "create-card-flavor", flavor));
       if (summary) description.append(node("span", "create-card-summary", summary));
@@ -3265,14 +3297,14 @@
     const hint = (text) => node("p", "character-note", text);
     const originsFor = (entries) => [{ value: "", name: "Choose later" },
       ...[...entries.values()].filter(({ source }) => sourceVisible(source)).sort(alphabetical).map(({ name, size, trait, description, source, page }) => ({
-        value: name, name, summary: [size && `Size: ${size}`, source && `${source} · PDF page ${page}`].filter(Boolean).join(" · "),
+        value: name, name, source, summary: [size && `Size: ${size}`, source && `PDF page ${page}`].filter(Boolean).join(" · "),
         rules: [[trait, description]]
       }))];
     if (createStep === 0) {
       createFields.replaceChildren(hint("Start at level 1 and use the sheet’s Level up button to advance."),
         createCards("Class", "className", Object.entries(sheetRules.classes).filter(([name]) =>
           !Object.hasOwn(classSources, name) || sourceVisible(classSources[name])).map(([name, [key, die, hp]]) => ({
-          value: name, name, flavor: oakClasses[name]?.flavor || blueClasses[name]?.flavor || classFlavor[name],
+          value: name, name, source: classSources[name], flavor: oakClasses[name]?.flavor || blueClasses[name]?.flavor || classFlavor[name],
           summary: `Key stats: ${key.replace(" ", " / ")} · Hit Die: d${die} · ${hp} starting HP`,
           rules: currentFeatures({ className: name, subclass: "", level: 1 }, {}).map(({ name, description }) => [name, description])
         })), { required: true, change: () => { draft.base = null; } }));

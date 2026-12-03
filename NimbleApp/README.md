@@ -86,12 +86,15 @@ Toolbelt tracks scraps, but weapon kits with unspecified scrap costs are left
 to the GM. Blue's bestiary is not included.
 With GM approval, use **Advanced setup → Oak's optional rules**, select an
 Oak martial or spellcaster archetype as your subclass, or apply crafting
-upgrades in the inventory item editor. **Start encounter** and **End encounter**
-refresh encounter trackers; resolve dice rolls and effects on other creatures
-at the table.
+upgrades in the inventory item editor. Expansion options are marked **Blue**
+or **Oak** in pickers and use matching blue or green accents in the reference.
+On the combat tabs, open **Encounter controls** to start or end an encounter
+and apply class-specific tracker resets. Resolve dice rolls and effects on
+other creatures at the table.
 Turning off a source does not remove choices from
 saved characters. The buttons remember their settings in the current browser
-(separately for each Tavern account).
+(separately for each Tavern account). A solid blue or green button is on;
+a neutral button with a dashed outline is off.
 
 Select **Create Character** to choose a class, ancestry and background, base
 stats, and starting equipment in order. Review and name the character to save

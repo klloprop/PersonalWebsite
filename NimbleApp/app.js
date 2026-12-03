@@ -17,6 +17,7 @@
   const error = document.getElementById("error");
   const coreSchools = ["Fire", "Ice", "Lightning", "Wind", "Radiant", "Necrotic"];
   const oakSpells = window.NimbleOakSpells;
+  const { sourceLabel } = window.NimbleHomebrew;
   const oakClasses = window.NimbleOakClasses;
   const blueRules = window.NimbleBlueRules;
   const { spells: blueSpells, secretSpells: blueSecretSpells, schoolNotes: blueSchoolNotes } = window.NimbleBlueSpells;
@@ -207,6 +208,8 @@
   function spellCard(spell, availability, description = spell.description) {
     const card = element("article", "spell-card");
     if (spell.source === "blue") card.classList.add("blue-spell-card");
+    const expansion = sourceLabel(spell.source);
+    if (expansion) card.dataset.expansion = expansion.toLowerCase();
     const label = spell.school === "Muscle Mage" ? "MUSCLE SPELL" : spell.is_utility ? "UTILITY CANTRIP" : spell.tier === 0 ? "CANTRIP" : `TIER ${spell.tier}`;
     const tags = [label, spell.tags, spell.is_secret ? "SECRET · GM APPROVAL" : null].filter(Boolean).join(" · ");
     card.append(element("span", "spell-label", tags));
@@ -328,7 +331,7 @@
   }
 
   if (offlineData) {
-    const oakOptions = Object.keys(oakClasses).map((name) => new Option(name, name));
+    const oakOptions = Object.keys(oakClasses).map((name) => expansionOption(name, "oak"));
     const oakButtons = oakSpells.schools.map((school) => {
       const button = element("button", "school-button", school);
       button.type = "button";
@@ -336,7 +339,7 @@
       button.setAttribute("aria-pressed", "false");
       return button;
     });
-    const blueOptions = Object.keys(blueClasses).map((name) => new Option(name, name));
+    const blueOptions = Object.keys(blueClasses).map((name) => expansionOption(name, "blue"));
     const blueButtons = blueSchools.filter((school) => !coreSchools.includes(school)).map((school) => {
       const button = element("button", "school-button", school);
       button.type = "button";
@@ -459,11 +462,19 @@
     render();
   });
   query.addEventListener("input", render);
+  function expansionOption(name, source) {
+    const option = new Option(source ? `${name} · ${sourceLabel(source)}` : name, name);
+    if (source) option.dataset.expansion = source;
+    return option;
+  }
+
   function updateSubclassOptions(selected = "") {
     subclassSelect.replaceChildren(new Option(classSelect.value ? "No subclass selected" : "Choose a class first", ""));
     if (classSelect.value) {
       const additional = blueEnabled ? blueSubclasses[classSelect.value]?.subclasses || [] : [];
-      for (const name of [...rules.classes[classSelect.value], ...additional]) subclassSelect.add(new Option(name, name));
+      const source = Object.hasOwn(oakClasses, classSelect.value) ? "oak" : Object.hasOwn(blueClasses, classSelect.value) ? "blue" : "";
+      for (const name of rules.classes[classSelect.value]) subclassSelect.add(expansionOption(name, source));
+      for (const name of additional) subclassSelect.add(expansionOption(name, "blue"));
     }
     if ([...subclassSelect.options].some(({ value }) => value === selected)) subclassSelect.value = selected;
     updateCharacter();

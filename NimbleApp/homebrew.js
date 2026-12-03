@@ -191,7 +191,13 @@
     Whirling: "If you have not moved this round, add your damage modifier a second time."
   };
 
-  const api = { blue, oak, blueAncestries, blueBackgrounds, blueConditions, oakSubclass, oakFeatures, spellthief, spellthiefFeatures,
+  function sourceLabel(source) {
+    if (source === blue || source === "blue") return "Blue";
+    if (source === oak || source === "oak") return "Oak";
+    return "";
+  }
+
+  const api = { blue, oak, sourceLabel, blueAncestries, blueBackgrounds, blueConditions, oakSubclass, oakFeatures, spellthief, spellthiefFeatures,
     isSpellthief, oakEquipment, oakTraits };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NimbleHomebrew = api;
