@@ -103,6 +103,7 @@
             <select id="my-level-subclass"></select></li>
           <li>New class features and choices <div id="my-new-features"></div></li>
         </ol>
+        <p id="my-level-choice-status" class="feature-choice-flag" role="status"></p>
         <button type="button" class="school-button" id="my-level-apply">Apply level</button>
         <button type="button" class="school-button" id="my-level-cancel">Cancel</button>
       </section>
@@ -133,17 +134,18 @@
           <input type="file" id="my-portrait-file" accept="image/png,image/jpeg,image/webp" hidden>
           <button type="button" class="school-button" id="my-level-up">Level up</button>
           <div class="play-portrait-actions" id="my-portrait-actions" hidden>
-            <button type="button" class="school-button" id="my-portrait-replace">Replace image</button>
-            <button type="button" class="school-button" id="my-portrait-remove">Remove photo</button>
+            <button type="button" class="school-button" id="my-portrait-edit" aria-label="Edit portrait">Edit</button>
+            <button type="button" class="school-button" id="my-portrait-replace" aria-label="Replace image">Replace</button>
+            <button type="button" class="school-button" id="my-portrait-remove" aria-label="Remove photo">Remove</button>
           </div>
         </div>
         <p class="character-note" id="my-portrait-status" role="status"></p>
         <form class="play-crop" id="my-portrait-crop" hidden>
-          <canvas id="my-portrait-preview" width="192" height="192" role="img" aria-label="Square portrait crop preview"></canvas>
+          <canvas id="my-portrait-preview" width="512" height="512" tabindex="0" role="img" aria-label="Square portrait preview. Drag or use arrow keys to reposition."></canvas>
           <div>
-            <label>Horizontal position <input id="my-portrait-x" type="range" min="0" max="100" value="50"></label>
-            <label>Vertical position <input id="my-portrait-y" type="range" min="0" max="100" value="50"></label>
+            <p class="character-note">Drag the image or use the arrow keys to position it.</p>
             <label>Zoom <input id="my-portrait-zoom" type="range" min="1" max="5" step=".05" value="1"></label>
+            <label>Rotation <input id="my-portrait-rotation" type="range" min="-180" max="180" step="1" value="0"></label>
             <button type="submit">Save square crop</button>
             <button type="button" id="my-portrait-cancel">Cancel</button>
           </div>

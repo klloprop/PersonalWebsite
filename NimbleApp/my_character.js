@@ -77,7 +77,12 @@
   const portraitCrop = byId("my-portrait-crop");
   const portraitStatus = byId("my-portrait-status");
   const portraitPreview = byId("my-portrait-preview");
-  const portraitControls = ["x", "y", "zoom"].map((axis) => byId(`my-portrait-${axis}`));
+  const [portraitZoom, portraitRotation] = ["zoom", "rotation"].map((axis) => byId(`my-portrait-${axis}`));
+  const defaultCrop = { x: 0, y: 0, zoom: 1, rotation: 0 };
+  const portraitLimit = 96 * 1024;
+  let cropSource;
+  let cropPosition = { ...defaultCrop };
+  let cropDrag;
   let cropImage;
   let cropRequest = 0;
   for (const name of Object.keys(rules.classes)) classSelect.add(new Option(name));
@@ -90,11 +95,10 @@
     return element;
   }
 
-  function renderPortrait() {
+  async function renderPortrait() {
     const image = byId("my-portrait-image");
     image.hidden = !portrait;
-    if (portrait) image.src = portrait;
-    else image.removeAttribute("src");
+    image.removeAttribute("src");
     byId("my-portrait-label").hidden = Boolean(portrait);
     portraitActions.hidden = !portrait;
     portraitPicker.removeAttribute("aria-expanded");
@@ -106,24 +110,108 @@
       portraitPicker.removeAttribute("aria-label");
       portraitPicker.removeAttribute("aria-controls");
     }
+    if (!portrait) return;
+    const source = portrait;
+    const settings = sheet.portraitCrop;
+    if (!settings) {
+      image.src = source;
+      return;
+    }
+    try {
+      const original = await decodePortrait(source);
+      if (source !== portrait || settings !== sheet.portraitCrop) return;
+      const canvas = node("canvas");
+      canvas.width = canvas.height = portraitPreview.width;
+      paintPortrait(canvas, original, readCrop(settings));
+      image.src = canvas.toDataURL();
+    } catch (error) {
+      if (source !== portrait || settings !== sheet.portraitCrop) return;
+      console.warn("Could not display the saved portrait.", error);
+      portraitStatus.textContent = "Could not display the saved portrait. Replace it to try again.";
+    }
+  }
+
+  async function decodePortrait(source) {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    return image;
+  }
+
+  function readCrop(value) {
+    const entries = (value || "").split(",").map(Number);
+    if (entries.length !== 4 || entries.some((entry) => !Number.isFinite(entry))) return { ...defaultCrop };
+    const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+    const [x, y, zoom, rotation] = entries;
+    return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), zoom: clamp(zoom, 1, 5), rotation: clamp(rotation, -180, 180) };
   }
 
   function closePortraitCrop() {
     cropRequest++;
     cropImage = undefined;
+    cropSource = undefined;
+    cropDrag = undefined;
     portraitCrop.hidden = true;
     portraitStatus.textContent = "";
   }
 
-  function drawPortrait() {
-    const [x, y, zoom] = portraitControls.map((input) => input.valueAsNumber);
-    const { naturalWidth: width, naturalHeight: height } = cropImage;
-    const side = Math.min(width, height) / zoom;
-    const context = portraitPreview.getContext("2d");
+  function cropGeometry(image, { zoom, rotation }, side) {
+    const angle = rotation * Math.PI / 180;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const extent = Math.abs(cos) + Math.abs(sin);
+    const scale = side * extent * zoom / Math.min(image.naturalWidth, image.naturalHeight);
+    const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+    return { angle, cos, sin, width, height, roomX: (width - side * extent) / 2, roomY: (height - side * extent) / 2 };
+  }
+
+  function paintPortrait(canvas, image, crop) {
+    const side = canvas.width;
+    const { angle, width, height, roomX, roomY } = cropGeometry(image, crop, side);
+    const context = canvas.getContext("2d");
     context.fillStyle = "#fff";
-    context.fillRect(0, 0, portraitPreview.width, portraitPreview.height);
-    context.drawImage(cropImage, (width - side) * x / 100, (height - side) * y / 100, side, side,
-      0, 0, portraitPreview.width, portraitPreview.height);
+    context.fillRect(0, 0, side, side);
+    context.save();
+    context.imageSmoothingQuality = "high";
+    context.translate(side / 2, side / 2);
+    context.rotate(angle);
+    context.drawImage(image, crop.x * roomX - width / 2, crop.y * roomY - height / 2, width, height);
+    context.restore();
+  }
+
+  function drawPortrait() {
+    if (cropImage) paintPortrait(portraitPreview, cropImage, cropPosition);
+  }
+
+  async function openPortraitCrop(source, settings, request) {
+    const image = await decodePortrait(source);
+    if (request !== cropRequest) return;
+    cropImage = image;
+    cropPosition = readCrop(settings);
+    portraitZoom.value = cropPosition.zoom;
+    portraitRotation.value = cropPosition.rotation;
+    drawPortrait();
+    portraitCrop.hidden = false;
+    portraitPicker.setAttribute("aria-expanded", "false");
+    portraitPreview.focus();
+  }
+
+  function preparePortrait(image) {
+    const canvas = node("canvas");
+    const context = canvas.getContext("2d", { alpha: false });
+    for (const size of [1024, 768, 512, 384, 256]) {
+      const scale = Math.min(1, size / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.imageSmoothingQuality = "high";
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.9, 0.78, 0.65]) {
+        const source = canvas.toDataURL("image/jpeg", quality);
+        if (source.startsWith("data:image/jpeg;base64,") && source.length <= portraitLimit) return source;
+      }
+    }
+    throw new Error("Could not fit the portrait within the save limit.");
   }
 
   portraitPicker.addEventListener("click", () => {
@@ -131,6 +219,18 @@
     else portraitPicker.setAttribute("aria-expanded", String(portraitPicker.getAttribute("aria-expanded") !== "true"));
   });
   byId("my-portrait-replace").addEventListener("click", () => portraitFile.click());
+  byId("my-portrait-edit").addEventListener("click", async () => {
+    closePortraitCrop();
+    const request = cropRequest;
+    try {
+      cropSource = portrait;
+      await openPortraitCrop(portrait, sheet.portraitCrop, request);
+    } catch (error) {
+      if (request !== cropRequest) return;
+      console.warn("Could not edit the saved portrait.", error);
+      portraitStatus.textContent = "Could not open the saved portrait. Try replacing it.";
+    }
+  });
   portraitFile.addEventListener("change", async () => {
     const file = portraitFile.files[0];
     portraitFile.value = "";
@@ -148,20 +248,43 @@
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(file);
       });
-      const image = new Image();
-      image.src = source;
-      await image.decode();
+      const image = await decodePortrait(source);
       if (request !== cropRequest) return;
-      cropImage = image;
-      portraitControls.forEach((input) => { input.value = input.defaultValue; });
-      drawPortrait();
-      portraitCrop.hidden = false;
-      portraitControls[0].focus();
-    } catch {
-      if (request === cropRequest) portraitStatus.textContent = "Could not read that image. Try another PNG, JPEG, or WebP.";
+      cropSource = preparePortrait(image);
+      await openPortraitCrop(cropSource, "", request);
+    } catch (error) {
+      if (request !== cropRequest) return;
+      console.warn("Could not prepare the portrait.", error);
+      portraitStatus.textContent = "Could not prepare that image. Try another PNG, JPEG, or WebP.";
     }
   });
-  for (const control of portraitControls) control.addEventListener("input", drawPortrait);
+  portraitZoom.addEventListener("input", () => { cropPosition.zoom = portraitZoom.valueAsNumber; drawPortrait(); });
+  portraitRotation.addEventListener("input", () => { cropPosition.rotation = portraitRotation.valueAsNumber; drawPortrait(); });
+  function movePortrait(dx, dy) {
+    const { width } = portraitPreview.getBoundingClientRect();
+    const { cos, sin, roomX, roomY } = cropGeometry(cropImage, cropPosition, width);
+    const clamp = (n) => Math.max(-1, Math.min(1, n));
+    if (roomX > 0) cropPosition.x = clamp(cropPosition.x + (dx * cos + dy * sin) / roomX);
+    if (roomY > 0) cropPosition.y = clamp(cropPosition.y + (-dx * sin + dy * cos) / roomY);
+    drawPortrait();
+  }
+  portraitPreview.addEventListener("pointerdown", (event) => {
+    if (!cropImage || !event.isPrimary || event.button !== 0) return;
+    portraitPreview.setPointerCapture(event.pointerId);
+    cropDrag = event;
+  });
+  portraitPreview.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== cropDrag?.pointerId) return;
+    movePortrait(event.clientX - cropDrag.clientX, event.clientY - cropDrag.clientY);
+    cropDrag = event;
+  });
+  portraitPreview.addEventListener("lostpointercapture", () => { cropDrag = undefined; });
+  portraitPreview.addEventListener("keydown", (event) => {
+    const delta = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[event.key];
+    if (!cropImage || !delta) return;
+    event.preventDefault();
+    movePortrait(...delta);
+  });
   byId("my-portrait-cancel").addEventListener("click", () => {
     closePortraitCrop();
     portraitPicker.focus();
@@ -169,6 +292,7 @@
   byId("my-portrait-remove").addEventListener("click", () => {
     closePortraitCrop();
     portrait = "";
+    delete sheet.portraitCrop;
     renderPortrait();
     autosave();
     portraitPicker.focus();
@@ -176,17 +300,13 @@
   portraitCrop.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!cropImage) return;
-    for (const quality of [0.85, 0.65, 0.45, 0.25]) {
-      const candidate = portraitPreview.toDataURL("image/jpeg", quality);
-      if (!candidate.startsWith("data:image/jpeg;base64,") || candidate.length > 24 * 1024) continue;
-      portrait = candidate;
-      closePortraitCrop();
-      renderPortrait();
-      autosave();
-      portraitPicker.focus();
-      return;
-    }
-    portraitStatus.textContent = "This crop is too large to save. Try a tighter crop or another image.";
+    portrait = cropSource;
+    const { x, y, zoom, rotation } = cropPosition;
+    sheet.portraitCrop = [x, y, zoom, rotation].join(",");
+    closePortraitCrop();
+    renderPortrait();
+    autosave();
+    portraitPicker.focus();
   });
 
   function refreshProfiles(selected = "") {
@@ -1457,6 +1577,24 @@
     return sheetGrid(...fields);
   }
 
+  function markPendingChoices(container) {
+    let remaining = 0;
+    for (const control of container.querySelectorAll("select[data-feature-pick], input[data-feature-pick]")) {
+      const field = control.closest("label");
+      const isSelect = control.tagName === "SELECT";
+      const available = !control.disabled && (!isSelect || [...control.options].some((option) => option.value && !option.disabled));
+      const pending = available && (!control.value.trim() || (isSelect && control.selectedOptions[0]?.disabled));
+      if (pending) remaining++;
+      field.classList.toggle("feature-choice-pending", pending);
+      let flag = field.querySelector(".feature-choice-flag");
+      if (pending && !flag) {
+        flag = node("span", "feature-choice-flag", "! Pick needed");
+        field.append(flag);
+      } else if (!pending) flag?.remove();
+    }
+    return remaining;
+  }
+
   function previewLevel(focusKey) {
     const current = character();
     const subclass = pendingLevel === 3 ? byId("my-level-subclass").value : current.subclass;
@@ -1479,8 +1617,15 @@
     if (automatic.childElementCount) container.append(automatic);
     if (!fresh.length) container.append(node("p", "character-note", "No additional features listed at this level."));
     const final = sheetRules.capstone(fresh);
-    if (final) container.append(capstoneChoices(final, levelDraft));
+    if (final) container.append(capstoneChoices(final, levelDraft, updateLevelChoiceStatus));
+    updateLevelChoiceStatus();
     if (focusKey) [...container.querySelectorAll("select")].find((item) => item.dataset.featurePick === focusKey)?.focus();
+  }
+
+  function updateLevelChoiceStatus() {
+    const remaining = markPendingChoices(byId("my-new-features"));
+    byId("my-level-choice-status").textContent = remaining
+      ? `${remaining} feature ${remaining === 1 ? "choice" : "choices"} left. You can finish ${remaining === 1 ? "it" : "them"} later in Feature Choices.` : "";
   }
 
   byId("my-level-up").addEventListener("click", () => {
@@ -1638,6 +1783,7 @@
     spellChoicesOutput.replaceChildren();
     featureChoices.replaceChildren();
     byId("my-choices-summary").textContent = "Feature Choices";
+    byId("my-choices-summary").classList.remove("feature-choice-pending");
     byId("my-prompt").hidden = Boolean(className);
     const data = classIndex[className];
     const features = currentFeatures(current);
@@ -1669,6 +1815,17 @@
             ? [{ ...pick, level: feature.level, subclass: feature.subclass, source: feature.replacement || feature.name }] : [];
         });
       };
+      function updateChoiceStatus() {
+        if (draft) {
+          updateLevelChoiceStatus();
+          return;
+        }
+        const remaining = markPendingChoices(featureChoices);
+        const button = byId("my-choices-summary");
+        button.textContent = remaining ? `Feature Choices (${remaining} left)`
+          : `Feature Choices · ${count} ${count === 1 ? "option" : "options"}${subclassSelect.disabled ? "" : ` · ${subclassLabel}`}`;
+        button.classList.toggle("feature-choice-pending", remaining > 0);
+      }
       function refreshFeaturePicks() {
         const { claimed, duplicates } = rules.resolveFeaturePicks(selectedOptions, values, knownFeatures);
         for (const { storedKey, options, select, explanation, custom } of selectedOptions) {
@@ -1687,6 +1844,7 @@
           explanation.hidden = !explanation.textContent;
           if (custom) custom.hidden = select.value !== "__custom";
         }
+        if (!draft) updateChoiceStatus();
       }
       const spellChoices = new Map();
       const unlocked = node("div", "ability-categories");
@@ -1879,6 +2037,7 @@
                 input.addEventListener("input", () => {
                   values[storedKey] = input.value;
                   if (!draft) autosave();
+                  updateChoiceStatus();
                 });
                 label.append(input);
                 item.append(label);
@@ -1944,13 +2103,13 @@
         ["Aetheric Infusions (2)", "Shieldstorm"].includes(f.name));
       const subclassLabel = subclass || "Choose subclass";
       const list = makeFeatureList(choices);
+      const final = sheetRules.capstone(features);
+      const count = choices.length + Number(Boolean(final));
       if (!draft) {
-        const final = sheetRules.capstone(features);
-        const count = choices.length + Number(Boolean(final));
-        byId("my-choices-summary").textContent = `Feature Choices · ${count} ${count === 1 ? "option" : "options"}${subclassSelect.disabled ? "" : ` · ${subclassLabel}`}`;
         if (choices.length) featureChoices.append(list);
         if (final) featureChoices.append(capstoneChoices(final, sheet, () => {
           autosave();
+          updateChoiceStatus();
           renderSheet(current, features, true);
         }));
       }

@@ -84,9 +84,12 @@ spells to show. Click a diamond to spend or restore an action; **End turn**
 refills the bar. Select a spell card to cast it, spend the applicable mana,
 and see a brief confirmation. Dotted rule terms still open their definitions
 without casting. Learn or unlearn optional spells under **Feature Choices → Manage
-spell choices**. Select **Upload image** in the portrait square to upload a PNG, JPEG, or WebP, then
-choose a square crop. Only that crop saves with the character. Hover over an
-existing portrait or select it to reveal the replace and remove controls.
+spell choices**. Select **Upload image** in the portrait square to upload a PNG, JPEG, or WebP.
+Drag the image or use the arrow keys to position it, then use **Zoom** and
+**Rotation** to adjust the square crop. Hover over or select the portrait to
+**Edit portrait**, replace it, or remove it. New uploads retain a resized
+source for later edits. Older portraits can be edited within their saved crop;
+replace them with the original to recover detail or pixels outside the crop.
 Common and eligible ancestry languages are listed automatically; add other
 languages manually. The creation wizard uses a responsive grid of selectable
 cards with class flavor and rules, ancestry and background traits, starting arrays, and
@@ -150,7 +153,9 @@ points with GM approval. Use **Allocate & reassign skill points** on the sheet
 to fill in or correct an existing allocation without changing manual bonuses.
 Choose your subclass at level 3 and make new class feature and spell picks in
 the level-up screen. **Apply level** saves the picks; **Cancel** discards them.
-You can review or change the picks later in **Feature Choices**. The direct
+Unfinished feature picks are highlighted during level-up and counted on the
+**Feature Choices** button after applying the level. You can finish or change
+the picks there later. The direct
 level selector still works for imported characters. Conditional effects and
 unmodeled bonuses can be applied manually.
 
