@@ -179,6 +179,7 @@ function fileIcon(ext: string): string {
 				margin: 1.5rem auto;
 				padding: 0 !important;
 			}
+			#library-nimble.has-nimble-dock { padding-bottom: var(--nimble-dock-height, 0px) !important; }
 			#library-nimble .library-header { margin-bottom: 0.5rem; }
 			#library-nimble > :is(.library-header, p) { padding-inline: 6px; }
 			.nimble-reference {
@@ -989,12 +990,18 @@ function fileIcon(ext: string): string {
 		</div>}
 
 		<Footer />
+		<div id="nimble-mobile-dock" hidden></div>
 
 		<script>
+			import { mountNimbleDock } from '../../lib/nimble-dock';
+			import '../../styles/nimble-dock.css';
+
 			const libraryNav = document.getElementById('library-nav');
 			const filesPanel = document.getElementById('library-files');
 			const nimblePanel = document.getElementById('library-nimble');
 			const nimbleFrame = nimblePanel?.querySelector('iframe');
+			const nimbleDock = document.getElementById('nimble-mobile-dock');
+			if (nimbleFrame && nimblePanel && nimbleDock) mountNimbleDock(nimbleFrame, nimblePanel, nimbleDock);
 
 			function showLibraryView() {
 				if (!filesPanel || !nimblePanel || !nimbleFrame) return;

@@ -769,7 +769,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 @media (max-width: 720px) {
   .play-body { padding-block-end: var(--play-dock-height, 0px); }
   .play-dock {
-    position: fixed; inset-inline: 0; bottom: var(--play-dock-bottom, 0px); z-index: 6;
+    position: fixed; inset-inline: 0; bottom: 0; z-index: 6;
     display: flex; flex-direction: column-reverse; gap: 2px;
     padding: 1px max(6px, env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
     border-block-start: 3px solid var(--play-line); background: var(--play-fill); color: var(--play-text);

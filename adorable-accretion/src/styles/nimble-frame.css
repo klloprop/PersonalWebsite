@@ -32,6 +32,11 @@
 .tavern-reference.tavern-autosize .page-frame {
 	background: transparent;
 }
+@media (max-width: 720px) {
+	.tavern-autosize .play-body { padding-block-end: 0; }
+	.tavern-autosize .play-dock { position: static; }
+	.tavern-host-dock .play-dock { display: none; }
+}
 .tavern-reference.tavern-autosize .page-frame {
 	min-height: 0;
 	padding: 6px 6px 0;

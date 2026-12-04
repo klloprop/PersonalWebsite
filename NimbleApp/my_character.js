@@ -1692,9 +1692,10 @@
       point.setAttribute("aria-pressed", String(ready));
       point.setAttribute("aria-label", `Action point ${index + 1}: ${ready ? "available; spend one" : "spent; restore one"}`);
       point.addEventListener("click", () => {
+        const focused = document.activeElement === point;
         writeSheet("currentActions", String(current + (ready ? -1 : 1)));
         renderActionPoints();
-        bar.querySelectorAll("button")[index]?.focus({ preventScroll: true });
+        if (focused) bar.querySelectorAll("button")[index]?.focus({ preventScroll: true });
       });
       bar.append(point);
     }

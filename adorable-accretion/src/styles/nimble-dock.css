@@ -1,0 +1,95 @@
+#nimble-mobile-dock {
+	--dock-fill: #fff7e9;
+	--dock-line: #88612c;
+	--dock-text: #352305;
+	--dock-ready: #efb369;
+	position: fixed;
+	inset: auto 0 0;
+	z-index: 20;
+	display: flex;
+	flex-direction: column-reverse;
+	gap: 2px;
+	padding: 1px max(6px, env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+	border-block-start: 3px solid var(--dock-line);
+	background: var(--dock-fill);
+	color: var(--dock-text);
+	font: 700 .8rem/1.2 Arial, sans-serif;
+}
+
+.dark #nimble-mobile-dock {
+	--dock-fill: #3a2818;
+	--dock-line: #f6c07a;
+	--dock-text: #fff;
+	--dock-ready: #f6c07a;
+}
+
+#nimble-mobile-dock button {
+	min-width: 0;
+	padding: 2px 4px;
+	border: 1px solid var(--dock-line);
+	border-radius: 6px;
+	background: var(--dock-fill);
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+#nimble-mobile-dock button:focus-visible { outline: 2px solid var(--dock-line); outline-offset: -3px; }
+#nimble-mobile-dock .play-tabs {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	border: 1px solid var(--dock-line);
+	border-radius: 7px;
+	overflow: hidden;
+}
+#nimble-mobile-dock .play-tabs button { min-height: 38px; border: 0; border-radius: 0; font-size: clamp(.75rem, 3.2vw, .95rem); }
+#nimble-mobile-dock .play-tabs button + button { border-inline-start: 1px solid var(--dock-line); }
+#nimble-mobile-dock .play-tabs [data-mode="inventory"] {
+	grid-column: 1 / -1;
+	min-height: 34px;
+	border-inline-start: 0;
+	border-block-start: 1px solid var(--dock-line);
+}
+#nimble-mobile-dock .play-tabs [aria-pressed="true"] {
+	background: color-mix(in srgb, var(--dock-fill) 85%, var(--dock-line));
+	box-shadow: inset 0 -2px var(--dock-ready);
+}
+
+#nimble-mobile-dock .play-turn {
+	--turn-button-width: clamp(3.75rem, 22%, 6rem);
+	display: grid;
+	grid-template: minmax(44px, auto) minmax(0, 1fr) / var(--turn-button-width) minmax(0, 1fr) var(--turn-button-width);
+	align-items: center;
+	gap: 0 4px;
+	min-height: 73px;
+	padding-block-start: 1px;
+}
+#nimble-mobile-dock .play-turn-buttons { display: contents; }
+#nimble-mobile-dock .play-turn-buttons button { min-height: 44px; }
+#nimble-mobile-dock [data-command="my-end-turn"] { grid-area: 1 / 1 / span 2; }
+#nimble-mobile-dock [data-command="my-next-round"] { grid-area: 1 / 3 / span 2; }
+#nimble-mobile-dock .play-actions-remaining { grid-area: 2 / 2; text-align: center; }
+#nimble-mobile-dock .play-points { grid-area: 1 / 2; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; }
+#nimble-mobile-dock .play-point { position: relative; width: 44px; height: 44px; border: 0; background: transparent; padding: 0; }
+#nimble-mobile-dock .play-point::after {
+	content: "";
+	position: absolute;
+	inset: 7px;
+	border: 1px solid var(--dock-line);
+	background: var(--dock-ready);
+	opacity: .22;
+	transform: rotate(45deg);
+	pointer-events: none;
+}
+#nimble-mobile-dock .play-point[aria-pressed="true"]::after { opacity: 1; }
+#nimble-mobile-dock .play-point + .play-point::before {
+	content: "";
+	position: absolute;
+	inset: 50% calc(100% + .5px) auto auto;
+	width: 11px;
+	height: 2px;
+	background: var(--dock-line);
+	opacity: .3;
+}
+#nimble-mobile-dock .play-point[aria-pressed="true"] + .play-point[aria-pressed="true"]::before { opacity: 1; }
+#nimble-mobile-dock[hidden], #nimble-mobile-dock [hidden] { display: none; }

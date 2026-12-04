@@ -66,33 +66,33 @@
 			const host = window.parent;
 			const viewport = host.visualViewport;
 			const mobile = window.matchMedia('(max-width: 720px)');
-			let pendingDockUpdate;
-			const updateDock = () => {
-				if (pendingDockUpdate !== undefined) return;
-				pendingDockUpdate = window.requestAnimationFrame(() => {
-					pendingDockUpdate = undefined;
-					if (!mobile.matches) return;
-					// The iframe scrolls with the Library; pin its dock to the host's visible bottom.
+			const creator = document.getElementById('my-create-dialog');
+			let pendingCreatorUpdate;
+			const updateCreator = () => {
+				if (!creator?.open || !mobile.matches || pendingCreatorUpdate !== undefined) return;
+				pendingCreatorUpdate = window.requestAnimationFrame(() => {
+					pendingCreatorUpdate = undefined;
+					if (!creator.open || !mobile.matches) return;
 					const top = viewport?.offsetTop ?? 0;
 					const bottom = top + (viewport?.height ?? host.innerHeight);
 					const rect = frame.getBoundingClientRect();
 					const style = document.documentElement.style;
-					style.setProperty('--play-dock-bottom', `${Math.max(0, rect.bottom - bottom)}px`);
 					style.setProperty('--nimble-viewport-top', `${Math.max(0, top - rect.top)}px`);
 					style.setProperty('--nimble-viewport-height', `${Math.max(0, bottom - Math.max(top, rect.top))}px`);
 				});
 			};
-			host.addEventListener('scroll', updateDock, { passive: true });
-			host.addEventListener('resize', updateDock);
-			viewport?.addEventListener('resize', updateDock);
-			viewport?.addEventListener('scroll', updateDock);
-			mobile.addEventListener('change', updateDock);
+			host.addEventListener('scroll', updateCreator, { passive: true });
+			host.addEventListener('resize', updateCreator);
+			viewport?.addEventListener('resize', updateCreator);
+			viewport?.addEventListener('scroll', updateCreator);
+			mobile.addEventListener('change', updateCreator);
+			if (creator) new MutationObserver(updateCreator).observe(creator, { attributeFilter: ['open'] });
 
 			// Measure the content, not the document viewport, so the iframe can shrink too.
 			new ResizeObserver(() => {
 				const height = Math.ceil(content.getBoundingClientRect().height);
 				if (height > 0) frame.style.setProperty('--nimble-content-height', `${height}px`);
-				updateDock();
+				updateCreator();
 			}).observe(content, { box: 'border-box' });
 		});
 	}

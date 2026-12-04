@@ -187,7 +187,10 @@ adjustments, including reallocating progression skill points and changing the
 maximum inventory slots. Edit the ancestry name on the dashboard for flavor; hover for
 the original name. On mobile, Exploration, Actions, and Reactions share a bottom
 navigation row, with Inventory & languages beneath. In combat, action points and
-turn controls occupy two rows above the navigation. The character creator keeps
+turn controls occupy two rows above the navigation. In the Tavern Library, the
+bar is fixed to the outer page and hides while typing on touch devices or while
+the character creator is open. The standalone app keeps its own bottom bar.
+The character creator keeps
 its navigation visible while its choices scroll. **Inventory & languages** contains equipment, editable coins
 and used slots, plus known languages. Use **+** to add a catalog or custom item.
 Equip and unequip items without losing them, and edit names, supported stats,
