@@ -580,6 +580,34 @@
     Zephyr: { "Iron Defense": [], "Unyielding Resolve": [], Momentum: ["Kinetic Marvel"], "Swift Feet": [] }
   };
 
+  function direbeastForms({ className, subclass, level }) {
+    if (className !== "Stormshifter") return {};
+    const fang = subclass === "Fang & Claw" && level >= 3;
+    const doubled = fang && level >= 7;
+    const forms = {
+      "Fearsome Beast": { size: "Large", defenseScale: doubled ? 2 : 1, advantage: "STR", rules: [
+        ["Bonuses", `Gain ${doubled ? "twice WIL" : "WIL"} Defense, ${doubled ? "twice (WIL + LVL)" : "WIL + LVL"} temporary HP, and advantage on STR saves.`],
+        ["Fearsome", "When you Defend or Interpose, spend 1 mana to make the attacker reroll. Pick either result."],
+        ["Gore · 1 action", `Deal 1d8 + LVL damage. On a hit, gain LVL temporary HP${fang ? " and Taunt the target through the end of its next turn" : ""}.`]
+      ] }
+    };
+    if (level >= 2) {
+      const dex = doubled ? "twice DEX" : "DEX";
+      forms["Beast of the Pack"] = { size: "Medium", speedScale: doubled ? 2 : 1, advantage: "DEX", rules: [
+        ["Bonuses", `Gain ${dex} Speed, move ${dex} spaces free on your turn, and roll DEX saves with advantage.${doubled ? " You can teleport instead of moving." : ""}`],
+        ["Lightning Step · once per turn", "Spend 1 mana to teleport DEX spaces for free."],
+        ["Frenzy · 1 action", `Deal ${fang ? "1d8" : "1d6"} + LVL damage. Build advantage on your next attack instead of disadvantage. The bonus resets when you crit or use a different attack.`]
+      ] };
+    }
+    if (level >= 5) {
+      forms["Beast of Nightmares"] = { size: "Tiny", fixedSpeed: 2, rules: [
+        ["Silent But Deadly", "Become a frightening beast or insect with Speed 2. You cannot be targeted until you draw attention. Attacks against you have disadvantage. You cannot Defend or Interpose, and any damage ends the form."],
+        ["Sting · 1 action · once per round · Reach 0", "Deal 1d4 + 3 × LVL acid damage that ignores Defense. On a crit, Daze the target."]
+      ] };
+    }
+    return forms;
+  }
+
   function featureSummary(character, name, rows) {
     const { level, className } = character;
     const has = (title) => rows.some((row) => row.name === title);
@@ -633,7 +661,7 @@
       case "Songweaver’s Inspiration":
         return [["Inspiration", `Free Reaction, 2×WIL uses per Safe Rest: let an ally reroll a die${has("Unfailing Resolve") ? " with advantage or increase its result by 2" : " or increase its result by 1"}.${has("Fire in My Bones") ? " They also gain one action." : ""}${level >= 3 ? " On Initiative, regain two spent uses until combat ends." : ""}${level >= 20 ? " The ally gains advantage on subsequent rolls that round. Increase two stats by 1." : ""}`]];
       case "Beastshift":
-        return [["Beastshift", base], ["Direbeast", `For up to a minute, take a Direbeast form up to DEX times per encounter. Forms: Fearsome Beast${level >= 2 ? ", Beast of the Pack" : ""}${level >= 5 ? ", Beast of Nightmares" : ""}.`]];
+        return [["Beastshift", base], ["Direbeast", `For up to a minute, take a Direbeast form up to DEX times per encounter. Forms: ${Object.keys(direbeastForms(character)).join(", ")}.`]];
       case "Sneak Attack":
         return [["On crit", `Once per turn, deal +${highest([[1, "1d6"], [3, "1d8"], [7, "2d8"], [9, "2d10"], [11, "2d12"], [15, "2d20"], [17, "3d20"]])} damage.`],
           ...(has("Twist the Blade") ? [["Twist the Blade", `Set one Sneak Attack die to a result of your choice. ${has("Twist the Blade (2)") ? "You may do this for free once per turn." : "Costs 1 action."}`]] : [])];
@@ -651,7 +679,7 @@
   }
 
   const api = { classes, availability, explanation, castingResource, conduitCastingCost, hitDieMinimum, homebrewerPotionDice, deadeye, featureCategory, classTier, maxTier, featureChains,
-    featureSummary, rageSummary, unlockedFeatures, resolveFeaturePicks, companionOptions, epicBoons,
+    featureSummary, direbeastForms, rageSummary, unlockedFeatures, resolveFeaturePicks, companionOptions, epicBoons,
     artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource, hasOngoingChoiceRules,
     abilityUpgradeSummary, characterSpellDescription, arcaneCommandOptions };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

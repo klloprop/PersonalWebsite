@@ -9,6 +9,7 @@
     ({ ...feature(level, name, description, true, subclass, page), choiceSpec });
   const entry = (name, description, page = 33) => ({ name, description, page, sourceLabel });
   const blessingUses = "Apply a known Blessing at most once per round, with KEY uses per encounter. Each Wound you gain adds one use.";
+  const manifest = { ...entry("Manifest", "You can swap Shaman choices by communing with nature or spirits during a Safe Rest."), level: 4 };
 
   const catalogs = {
     Blessings: [
@@ -17,8 +18,7 @@
       entry("Overflow", "Double your Domain's Reach through the end of your next turn."),
       entry("Reinforce", "Create Cover around KEY allies inside the Domain until your next turn starts."),
       entry("Restrain", "Try to Grapple KEY enemies in the Domain."),
-      entry("Restore", "Clear one negative condition each from KEY allies."),
-      entry("Manifest", "When you commune with nature or spirits during a Safe Rest, you can reselect your available Shaman options.")
+      entry("Restore", "Clear one negative condition each from KEY allies.")
     ],
     Totem: [
       entry("Bravery Totem", "Allies in the Domain have advantage on every save."),
@@ -57,7 +57,7 @@
 
   for (const [index, level] of [4, 7, 9, 13].entries()) {
     core.push(choose(level, index ? `Bless (${index + 1})` : "Bless",
-      index ? "Learn one more Blessing." : `Learn two Blessings. ${blessingUses}`,
+      index ? "Learn one more Blessing." : `Learn two Blessings. ${blessingUses} ${manifest.name} (PDF page ${manifest.page}): ${manifest.description}`,
       { kind: "catalog", catalog: "Blessings", count: index ? 1 : 2 }));
   }
   for (const [index, level] of [5, 10, 17].entries()) {
@@ -116,6 +116,7 @@
   const notes = [
     entry("Proficiencies", "Leather armor; maces, staves, and wands.", 32),
     entry("Blessings", blessingUses),
+    manifest,
     entry("Dismissal / Desummon", "The advancement table calls this Dismissal; the spell entry calls it Desummon. They are treated as one grant. The save wording is read as a race to three successes or three failures; confirm that reading with the GM."),
     entry("Synergy", "The text names Synergy as its own trigger. The feature here assumes it extends Together's Domain Interpose; confirm that reading with the GM.", 34),
     entry("Chronologist", "The source calls the casting free but does not specify whether this waives actions, mana, or both.", 34)

@@ -121,7 +121,7 @@
       <p class="character-note" id="my-sheet-status" role="status"></p>
       <div class="play-dashboard">
         <div class="play-identity">
-          <label class="play-cell"><input id="my-play-name" type="text" maxlength="80"><span>Name</span></label>
+          <label class="play-cell play-name"><input id="my-play-name" type="text" maxlength="80"><span>Name</span></label>
           <div class="play-cell"><strong id="my-sheet-subtitle"></strong><span>Level · Class · Subclass</span></div>
         </div>
         <div id="my-sheet-attributes" class="play-attributes"></div>
@@ -131,8 +131,13 @@
         </div>
         <div class="play-health">
           <div class="play-pair play-hp" id="my-play-hp"></div>
-          <div class="play-pair play-defense" id="my-play-defense"></div>
-          <div class="play-resources" id="my-play-resources"></div>
+          <div class="play-resource-stack">
+            <div class="play-pair play-defense" id="my-play-defense"></div>
+            <div class="play-resources" id="my-play-resources"></div>
+            <button type="button" class="play-form" id="my-play-form" aria-pressed="false" hidden>
+              <span></span>
+            </button>
+          </div>
         </div>
         <label class="play-ancestry play-cell"><input id="my-play-ancestry" maxlength="80"><span>Ancestry</span></label>
         <div class="play-dice" id="my-play-dice"></div>

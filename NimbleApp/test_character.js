@@ -180,6 +180,76 @@ test("Virtuoso gets its own gear, advancement and situational Stylish bonuses", 
   assert.ok(unlockedFeatures(features, { ...character, level: 7 }).some(({ name }) => name === "Static (2)"));
 });
 
+test("Dashboard forms unlock only for eligible characters and distinguish initiative from manual forms", () => {
+  for (const [className, subclass, level, key, atInitiative] of [
+    ["Virtuoso", "", 2, "stylish", true],
+    ["Homebrewer", "Alchemical Abomination (story)", 3, "beastForm", true],
+    ["Conduit", "Secrets of the Specter", 3, "conduitSpectral", true],
+    ["Stormshifter", "", 1, "beastshift", false],
+    ["Berserker", "Path of the Lycan", 3, "lycanBeastForm", false]
+  ]) {
+    const form = sheetRules.dashboardForm({ className, subclass, level });
+    assert.equal(form?.key, key);
+    assert.equal(Boolean(form?.atInitiative), atInitiative);
+    if (level > 1) assert.equal(sheetRules.dashboardForm({ className, subclass, level: level - 1 }), undefined);
+    if (subclass) assert.equal(sheetRules.dashboardForm({ className, subclass: "", level: 20 }), undefined);
+  }
+});
+
+test("Direbeast explanations follow form unlocks and Fang & Claw bonuses", () => {
+  const forms = (level, subclass = "") => require("./character.js").direbeastForms({ className: "Stormshifter", level, subclass });
+  assert.deepEqual(Object.keys(forms(1)), ["Fearsome Beast"]);
+  assert.deepEqual(Object.keys(forms(2)), ["Fearsome Beast", "Beast of the Pack"]);
+  const formText = (form) => form.rules.flat().join(" ");
+  assert.match(formText(forms(5)["Beast of Nightmares"]), /Reach 0.*3 × LVL acid damage.*ignores Defense/);
+  assert.match(formText(forms(2)["Beast of the Pack"]), /Frenzy.*1d6 \+ LVL/);
+  const fang = forms(7, "Fang & Claw");
+  assert.match(formText(fang["Fearsome Beast"]), /twice WIL Defense.*twice \(WIL \+ LVL\).*Taunt/);
+  assert.match(formText(fang["Beast of the Pack"]), /twice DEX Speed.*teleport instead of moving.*Frenzy.*1d8 \+ LVL/);
+});
+
+test("A named Direbeast form replaces only its applicable stats and stops applying when cleared", () => {
+  const current = { className: "Stormshifter", subclass: "Fang & Claw", level: 7 };
+  const base = { "base:WIL": "3", "base:DEX": "2", "bonus:Speed": "1" };
+  const totals = (beastshift, character = current) => sheetRules.derived(character, { ...base, beastshift }, [], {});
+  const normal = totals("");
+  const fearsome = totals("Fearsome Beast");
+  assert.equal(fearsome.metrics.Defense.total, normal.metrics.Defense.total + 6);
+  assert.equal(fearsome.direbeast.size, "Large");
+  assert.equal(sheetRules.saveMode(current, { beastshift: "Fearsome Beast" }, "STR", {}), "Advantage");
+  assert.equal(sheetRules.saveMode(current, {}, "STR", {}), "Disadvantage");
+  const pack = totals("Beast of the Pack");
+  assert.equal(pack.metrics.Speed.total, normal.metrics.Speed.total + 4);
+  assert.equal(pack.metrics.Defense.total, normal.metrics.Defense.total);
+  assert.equal(sheetRules.saveMode(current, { beastshift: "Beast of the Pack" }, "DEX", {}), "Advantage");
+  assert.equal(totals("Beast of Nightmares").metrics.Speed.total, 2);
+  assert.equal(totals("Harmless Beast").metrics.Speed.total, normal.metrics.Speed.total);
+  const low = { ...current, level: 1 };
+  assert.equal(totals("Beast of Nightmares", low).metrics.Speed.total, totals("", low).metrics.Speed.total);
+});
+
+test("Virtuoso explains Show and tell without treating it as a Panache pick", () => {
+  const { features, panache, notes } = virtuoso;
+  const note = notes.find(({ name }) => name === "Show and tell");
+  assert.match(note.description, /swap Virtuoso choices.*Safe Rest/);
+  assert.ok(features.find(({ name }) => name === "Panache").description.includes(note.description));
+  assert.ok(!panache.some(({ name }) => name === "Show and tell"));
+});
+
+test("Conduit and Shaman explain their Safe Rest swaps without offering them as abilities", () => {
+  for (const [data, feature, catalog, note, ability] of [
+    [oakClasses.Conduit, "Truths", "Truths", "Shhhhh", "Arcanist"],
+    [oakClasses.Shaman, "Bless", "Blessings", "Manifest", "Restore"]
+  ]) {
+    const rule = data.notes.find(({ name }) => name === note);
+    assert.match(rule.description, /swap.*Safe Rest/);
+    assert.ok(data.features.find(({ name }) => name === feature).description.includes(rule.description));
+    const options = data.catalogs[catalog].map(({ name }) => name);
+    assert.ok(!options.includes(note));
+    assert.ok(options.includes(ability));
+  }
+});
+
 test("Conduit gates its two schools, tier access, utility grants, and HP cost", () => {
   const { unknown, features } = oakClasses.Conduit;
   const character = { className: "Conduit", subclass: unknown, level: 7, conduitSchools: ["Fire", "Crystal"] };

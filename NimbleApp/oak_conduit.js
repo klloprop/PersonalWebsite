@@ -2,6 +2,8 @@
   "use strict";
 
   const sourceLabel = "Oak's Nimble Expansion";
+  const shhhhh = { name: "Shhhhh", page: 20, level: 2,
+    description: "You can swap Conduit choices by uncovering new secrets during a Safe Rest." };
   const feature = (level, name, description, choice = false, subclass = "", page = 19) =>
     ({ level, name, description, choice, subclass, page, sourceLabel });
   const core = [
@@ -18,7 +20,8 @@
     [20, "Conduit Supreme", "+1 to any 2 of your stats. Gain +20 maximum HP. Spellcasting costs 2 HP per tier instead of 3."]
   ].map((row) => feature(...row));
   for (const [index, level] of [2, 9, 13].entries()) {
-    core.push(feature(level, index ? `Truths (${index + 1})` : "Truths", "Choose one Truth.", true));
+    core.push(feature(level, index ? `Truths (${index + 1})` : "Truths",
+      index ? "Choose one Truth." : `Choose one Truth. ${shhhhh.name} (PDF page ${shhhhh.page}): ${shhhhh.description}`, true));
   }
   for (const [index, level] of [4, 9, 17].entries()) {
     core.push(feature(level, index ? `Spell Stands (${index + 1})` : "Spell Stands", "Choose one Spell Stand.", true));
@@ -42,8 +45,7 @@
       ["Clockwork", "You always know the time, even without daylight."],
       ["Eidetic", "You have a photographic memory."],
       ["Arcanist", "You can detect magic by smell."],
-      ["Magical Density", "Count as one size larger than your actual size."],
-      ["Shhhhh", "When you uncover new secrets during a Safe Rest, you may revisit your Conduit choices."]
+      ["Magical Density", "Count as one size larger than your actual size."]
     ],
     "Spell Stands": [
       ["Arcane Fury", "Spend an action. While you concentrate, your spells are Empowered KEY."],
@@ -90,7 +92,7 @@
     entries.map(([level, name, text, choice]) => feature(level, name, text, choice, subclass, 21)))
   ].sort((a, b) => a.level - b.level);
 
-  const api = { subclasses, features, catalogs, unknown, specter,
+  const api = { subclasses, features, catalogs, unknown, specter, notes: [shhhhh],
     starting: ["STR WIL", 12, 20, "STR DEX", "Rusty Mail", "", "Mace", "Old Artifact"],
     flavor: "A durable spellcaster whose magic draws power from their own vitality." };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

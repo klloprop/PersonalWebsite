@@ -823,6 +823,9 @@
   }
 
   function writeSheet(key, value) {
+    if (key === "tempHP" && (!sheetRules.number(value) || sheetRules.number(value) > sheetRules.number(sheet.tempHP))) {
+      delete sheet.direbeastTempHP;
+    }
     if (key === "wounds" && classSelect.value === "Shaman" && Number(levelSelect.value) >= 4 &&
       sheet.encounter === "yes") {
       const gained = sheetRules.number(value) - sheetRules.number(sheet.wounds);
@@ -929,18 +932,23 @@
     controls.append(cost, container);
   }
 
-  function refreshUseTrackers(root = editor) {
-    if (!sheetTotals) return;
+  function abilityLimits(container) {
     const values = Object.fromEntries(sheetRules.stats.map((stat) => [stat, sheetTotals.stats[stat].total]));
     values.KEY = sheetTotals.key;
     values.LVL = character().level;
+    const { identity, rulesText } = useTrackers.get(container);
+    return rulesText.flatMap(([label, text], index) =>
+      sheetRules.abilityUseLimits(text || "", values).map(({ max, reset }) => {
+        const key = `use:${reset}:${JSON.stringify([...identity, index])}`;
+        return { label, max, reset, key, spent: Math.max(0, sheetRules.number(sheet[key])) };
+      }));
+  }
+
+  function refreshUseTrackers(root = editor) {
+    if (!sheetTotals) return;
     for (const container of root.querySelectorAll(".ability-use-trackers")) {
-      const { identity, rulesText } = useTrackers.get(container);
-      const limits = rulesText.flatMap(([label, text], index) =>
-        sheetRules.abilityUseLimits(text || "", values).map(({ max, reset }) => {
-          const key = `use:${reset}:${JSON.stringify([...identity, index])}`;
-          return { label, max, reset, key, spent: Math.max(0, sheetRules.number(sheet[key])) };
-        }));
+      const { identity } = useTrackers.get(container);
+      const limits = abilityLimits(container);
       const signature = JSON.stringify(limits);
       if (container.dataset.uses === signature) continue;
       container.dataset.uses = signature;
@@ -960,12 +968,20 @@
           const current = character();
           const gainsWound = delta > 0 && identity[0] === "class" && identity[3] === "Distort" &&
             current.className === "Conduit" && current.subclass === conduit.unknown && current.level >= 7;
+          const direbeastUse = reset === "encounter" &&
+            identity[0] === "class" && identity[1] === "Stormshifter" && identity[3] === "Beastshift";
           if (gainsWound) {
             const wounds = sheetRules.number(sheet.wounds);
             if (wounds < sheetTotals.metrics["Max Wounds"].total) sheet.wounds = String(wounds + 1);
           }
+          if (direbeastUse) {
+            if (delta > 0) {
+              sheet.direbeastPrepaid = key;
+              if (!sheet.beastshift) sheet.beastshift = "yes";
+            } else if (sheet.direbeastPrepaid === key) delete sheet.direbeastPrepaid;
+          }
           writeSheet(key, next > 0 ? String(next) : "");
-          if (gainsWound) refreshPlay();
+          if (gainsWound || direbeastUse) refreshPlay();
           else refreshUseTrackers();
           const replacement = [...container.children].find((entry) => entry.dataset.useKey === key);
           const controls = replacement.querySelectorAll("button");
@@ -1040,6 +1056,83 @@
     card.tabIndex = 0;
     card.setAttribute("aria-describedby", id);
     card.append(tooltip);
+    return tooltip;
+  }
+
+  function appendFormRules(container, rules) {
+    for (const [label, text] of rules) {
+      const line = node("span", "form-rule");
+      if (label) line.append(node("strong", "", label), " ");
+      line.append(text);
+      container.append(line);
+    }
+  }
+
+  function formBoxes(base, forms, item) {
+    const list = node("ul", "form-boxes");
+    const options = [["Harmless Beast", { rules: [["", base]] }], ...Object.entries(forms)];
+    for (const [name, { size, rules, defenseScale }] of options) {
+      const box = node("li", "form-box feature-description");
+      const heading = node("h4");
+      const button = node("button", "form-choice", name);
+      button.type = "button";
+      button.dataset.beastshiftForm = name;
+      button.setAttribute("aria-pressed", String(sheet.beastshift === name));
+      button.addEventListener("click", () => {
+        const notice = byId("my-sheet-status");
+        if (sheet.beastshift === name) {
+          notice.textContent = `${name} is already active.`;
+          return;
+        }
+        if (size) {
+          const tracker = item.querySelector(".ability-use-trackers");
+          const limit = tracker && abilityLimits(tracker).find(({ reset }) => reset === "encounter");
+          if (!limit || (limit.spent >= limit.max && sheet.direbeastPrepaid !== limit.key)) {
+            notice.textContent = `No Direbeast uses available for ${name}.`;
+            return;
+          }
+          if (sheet.direbeastPrepaid === limit.key) delete sheet.direbeastPrepaid;
+          else sheet[limit.key] = String(limit.spent + 1);
+        }
+        if (defenseScale) {
+          const grant = defenseScale * (sheetTotals.stats.WIL.total + character().level);
+          if (grant > sheetRules.number(sheet.tempHP)) {
+            sheet.tempHP = String(grant);
+            sheet.direbeastTempHP = "yes";
+          }
+        }
+        writeSheet("beastshift", name);
+        refreshPlay();
+        notice.textContent = `${name} is active.`;
+      });
+      heading.append(button);
+      box.append(heading, node("p", "form-box-meta", size ? `${size} · 1 action · 1 Direbeast use` : "1 action · No Direbeast use"));
+      appendFormRules(box, rules);
+      list.append(box);
+    }
+    return list;
+  }
+
+  let featureTermId = 0;
+  function appendFeatureText(line, text, terms) {
+    const names = Object.keys(terms);
+    if (!names.length) {
+      line.append(text);
+      return;
+    }
+    const pattern = new RegExp(`\\b(${names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "g");
+    for (const part of text.split(pattern)) {
+      if (!Object.hasOwn(terms, part)) {
+        line.append(part);
+        continue;
+      }
+      const term = node("span", "feature-term", part);
+      const { size, rules } = terms[part];
+      const tip = attachSheetHint(term, `feature-term-${++featureTermId}`, "");
+      tip.append(node("strong", "form-tip-title", part), node("span", "form-box-meta", `${size} · 1 action`));
+      appendFormRules(tip, rules);
+      line.append(term);
+    }
   }
 
   const tracked = (key, max) => Math.max(0, Math.min(max, sheetRules.number(sheet[key], max)));
@@ -1134,8 +1227,18 @@
 
   function updateEncounter(current, start) {
     resetAbilityUses("encounter");
-    for (const key of ["quickdraw", "beastForm", "encounter", "blessingUses", "blessingWounds",
-      "trickshotUses", "spellthiefMana", "enGarde", "stylish", "combatRush", "combatRushDefense"]) delete sheet[key];
+    delete sheet.direbeastPrepaid;
+    if (!start && sheet.direbeastTempHP === "yes") {
+      delete sheet.tempHP;
+      delete sheet.direbeastTempHP;
+    }
+    for (const key of ["quickdraw", "encounter", "blessingUses", "blessingWounds",
+      "trickshotUses", "spellthiefMana", "enGarde", "combatRush", "combatRushDefense"]) delete sheet[key];
+    const form = sheetRules.dashboardForm(current);
+    if (form) {
+      if (!start) delete sheet[form.key];
+      else if (form.atInitiative) sheet[form.key] = "yes";
+    }
     if (current.subclass === oakOptions.martial) sheet.combatRush = String(start ? oakOptions.rushDie(current.level) : 0);
     if (start) {
       sheet.encounter = "yes";
@@ -1144,8 +1247,6 @@
         sheet.toolbeltScraps = String(Math.min(max, remaining + (current.level >= 17 ? 4 : 2)));
       }
       if (current.className === "Sharpshooter" && current.level >= 2) sheet.quickdraw = "yes";
-      if (current.className === "Virtuoso" && current.level >= 2) sheet.stylish = "yes";
-      if (current.className === "Homebrewer" && current.subclass === "Alchemical Abomination (story)" && current.level >= 3) sheet.beastForm = "yes";
       if (current.className === "Conduit" && current.level >= 5) {
         sheet.tempHP = String(Math.max(current.level, sheetRules.number(sheet.tempHP)));
       }
@@ -1157,7 +1258,7 @@
   }
 
   function renderPlayDashboard(current, ancestry, features) {
-    const { metrics, stats, skills, hitDie, key, initiativeAdvantage } = sheetTotals;
+    const { metrics, stats, skills, hitDie, key, direbeast, initiativeAdvantage } = sheetTotals;
     const keyAttributes = sheetRules.keyStats(current.className);
     if (document.activeElement !== playName) playName.value = nameInput.value;
     byId("my-sheet-subtitle").textContent = [`Level ${current.level}`, current.className, current.subclass].filter(Boolean).join(" · ");
@@ -1182,6 +1283,7 @@
     const equippedArmor = sheetTotals.items.find(({ equipped, kind }) => equipped && kind === "armor");
     const extraMovement = [sheet.movement, sheetRules.ancestryMovement(current.ancestry,
       equippedArmor?.base || (equippedArmor?.defense !== undefined ? "Custom" : "")),
+      direbeast?.speedScale && `${direbeast.speedScale * stats.DEX.total} spaces free on your turn`,
       features.some(({ name }) => name === "Explorer of the Wilds") && "Climbing Speed"].filter(Boolean);
     const speed = playTotal("Speed", "Speed", metrics.Speed, {}, extraMovement.join(" · "));
     const initiative = playTotal("Initiative", initiativeAdvantage ? "Initiative (Adv.)" : "Initiative",
@@ -1219,6 +1321,16 @@
     const pool = manaPool(current);
     const secondary = rules.secondaryResource(current);
     const resources = byId("my-play-resources");
+    const form = sheetRules.dashboardForm(current);
+    const formButton = byId("my-play-form");
+    formButton.hidden = !form;
+    formButton.firstElementChild.textContent = direbeast?.name ?? form?.label ?? "";
+    formButton.classList.toggle("play-form-extra-peek",
+      direbeast?.name === "Beast of Nightmares" || direbeast?.name === "Beast of the Pack");
+    formButton.setAttribute("aria-pressed", String(Boolean(direbeast || (form && sheet[form.key] === "yes"))));
+    for (const button of editor.querySelectorAll("[data-beastshift-form]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.beastshiftForm === direbeast?.name));
+    }
     const resourceCards = [];
     for (const [label, key, max, hint] of oakResources(current)) {
       const value = key === "combatRush" ? Math.min(max, sheetRules.number(sheet[key])) : tracked(key, max);
@@ -1250,18 +1362,6 @@
       const bonus = playField("En Garde! bonus", "enGarde", Math.max(0, Math.min(stats.DEX.total, sheetRules.number(sheet.enGarde))),
         { max: Math.max(0, stats.DEX.total) });
       resourceCards.push(resourceHelp(bonus, "En Garde!", "Increase on melee hits, up to DEX. It does not apply to Rushed Attacks. Reset on a crit until level 18, and always at the end of combat."));
-      if (current.level >= 2) {
-        const stylish = node("button", "school-button", "Stylish");
-        stylish.type = "button";
-        stylish.setAttribute("aria-pressed", String(sheet.stylish === "yes"));
-        stylish.classList.toggle("active", sheet.stylish === "yes");
-        stylish.addEventListener("click", () => {
-          writeSheet("stylish", sheet.stylish === "yes" ? "" : "yes");
-          refreshPlay();
-          resources.querySelector("button[aria-pressed]")?.focus({ preventScroll: true });
-        });
-        resourceCards.push(stylish);
-      }
     }
     if (current.className === "Sharpshooter") {
       const { die, closeDice } = rules.deadeye(current);
@@ -1674,6 +1774,13 @@
       nameInput.value = playName.value.trim();
       playName.value = nameInput.value;
       if (activeName && nameInput.value !== activeName && !profileBusy) queueSave(nameInput.value);
+    });
+    byId("my-play-form").addEventListener("click", () => {
+      const { key } = sheetRules.dashboardForm(character());
+      const active = sheet[key] === "yes" || (key === "beastshift" && sheetTotals.direbeast);
+      if (key === "beastshift" && active) delete sheet.direbeastPrepaid;
+      writeSheet(key, active ? "" : "yes");
+      refreshPlay();
     });
     byId("my-sheet-override").addEventListener("click", (event) => {
       overrideSheet = !overrideSheet;
@@ -2090,7 +2197,8 @@
     const climbs = features.some(({ name }) => name === "Explorer of the Wilds") ? " Class movement: climbing Speed (Explorer of the Wilds)." : "";
     byId("my-sheet-traits-summary").replaceChildren(...[
       ["Known languages", sheetRules.knownLanguages(sheet.languages, ancestry?.name, stats.INT.total, sheet, features, current)],
-      ["Size", sheet.size || (ancestry?.size === "Small or Medium" && sheet.ancestrySize) || ancestry?.size || "Medium"]
+      ["Size", sheetTotals.direbeast?.size || sheet.size ||
+        (ancestry?.size === "Small or Medium" && sheet.ancestrySize) || ancestry?.size || "Medium"]
     ].map(([label, text]) => {
       const pair = node("div", "");
       pair.append(node("dt", "sheet-label", label), node("dd", "", text));
@@ -2553,6 +2661,7 @@
         const groups = groupFeatures([...features.filter((f) => (!f.choice && !replacedByAbility.has(f.name)) ||
           rules.hasOngoingChoiceRules(f)), ...uniquePicks, ...granted]
           .sort((a, b) => a.level - b.level), className);
+        const featureTerms = rules.direbeastForms(current);
         for (const category of ["Attacks & combat actions", "Reactions", "Utility & support", "Passives & upgrades", "Progression"]) {
           const items = groups.filter(({ rows }) => featureCategory(rows[0]) === category);
           if (!items.length) continue;
@@ -2576,13 +2685,16 @@
               "Menu Potions": "menuPotions", Bless: "blessingUses", Trickshot: "trickshotUses", Arsenal: "arsenalUses"
             }[source?.replace(/ \(\d+\)$/, "")];
             const toolbeltCosts = rows.find((row) => row.toolbeltCost > 0);
+            const showFormBoxes = className === "Stormshifter" && name === "Beastshift" && !rows[0].subclass;
             if (consolidated) {
               for (const [label, text] of consolidated) {
+                if (showFormBoxes && label === "Beastshift") continue;
                 const line = node("p", "feature-description");
                 if (label) line.append(node("span", "keyword-badge", label), document.createTextNode(" "));
-                line.append(document.createTextNode(text));
+                appendFeatureText(line, text, featureTerms);
                 item.append(line);
               }
+              if (showFormBoxes) item.append(formBoxes(rows[0].description, featureTerms, item));
               progression.append(node("summary", "", "Original features by level"));
               item.append(progression);
             }
@@ -2592,7 +2704,11 @@
               if (row.activation) detail.append(node("span", "keyword-badge", row.activation));
               if (consolidated || row.name !== name) detail.append(node("strong", "", ` ${row.name}`));
               detail.append(node("small", "", ` · ${row.sourceLabel || row.source || row.subclass || className} · PDF page ${row.page}`));
-              if (row.description) detail.append(node("p", "feature-description", row.description));
+              if (row.description) {
+                const line = node("p", "feature-description");
+                appendFeatureText(line, row.description, featureTerms);
+                detail.append(line);
+              }
               for (const upgrade of upgrades.filter(({ target }) => target === row.name)) {
                 const line = node("p", "feature-description");
                 line.append(node("strong", "", `Upgrade: ${upgrade.upgrade}. `), document.createTextNode(upgrade.description));
@@ -2900,6 +3016,7 @@
       renderAbilities();
       const notes = node("div", "class-sheet-notes");
       for (const note of data.notes) {
+        if (note.level > level) continue;
         const card = node("aside", "class-sheet-note");
         const description = note.name === "Making Your Own People"
           ? "With GM approval, create your own people in place of the defaults: one combat ally with damage that scales by level, one out-of-combat helper, one narrative contact, and one who provides occasional utility."

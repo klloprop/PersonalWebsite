@@ -103,7 +103,23 @@ current sheet unchanged. For imported or higher-level characters, use the
 manual sheet controls and **Save manual sheet** instead.
 
 Use the sheet dashboard to track health, wounds, Hit Dice, conditions, and
-class resources. Ability scores stay aligned with or without a KEY badge.
+class resources. The outlined panel under Defense and Temp HP lights up
+when **Stylish** (Virtuoso), **Beast Form** (Alchemical Abomination),
+**Spectral** (Secrets of the Specter), **Beastshift** (Stormshifter), or
+**Beast Form** (Path of the Lycan's animal shape) is active. Starting an
+encounter activates the first three; ending it clears the form. Click the
+panel to update it as the form changes at the table. The panel doesn't spend
+uses or count turns. Spending a Direbeast use activates Beastshift; restoring a
+use doesn't change the form. Select a box on the Beastshift card to apply
+that form's size, Speed, Defense, and save changes where applicable. A
+Direbeast selection spends one use (or uses the one you just spent with
+the tracker); Harmless Beast is free of charges. Click the named dashboard
+marker to end the form. Fearsome Beast's remaining temporary HP lasts until
+the end of the encounter. Roll attacks and manage action costs at the table.
+Hover or focus the dotted-underlined names for a quick rules reference.
+**Feature Choices** lists learnable abilities; the Oak
+classes' Safe Rest rules for swapping choices are also visible in **Exploration**.
+Ability scores stay aligned with or without a KEY badge.
 On phones, health and Hit Dice each get their own row, and
 skills are listed in two columns. **Override** unlocks calculated totals without
 altering the underlying class rules. Use **Safe Rest** in GM-approved lodging, or spend

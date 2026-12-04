@@ -2,6 +2,8 @@
   "use strict";
 
   const sourceLabel = "Oak's Nimble Expansion";
+  const showAndTell = { name: "Show and tell", page: 24, level: 4,
+    description: "You can swap Virtuoso choices by telling or creating stories during a Safe Rest." };
   const feature = (level, name, description, choice = false, subclass = "", page = 23) =>
     ({ level, name, description, choice, subclass, page, sourceLabel });
   const core = [
@@ -21,7 +23,7 @@
   ].map((row) => feature(...row));
   for (const [index, level] of [4, 6, 8, 10, 12, 14].entries()) {
     core.push(feature(level, index ? `Panache (${index + 1})` : "Panache",
-      index ? "Learn one more Panache ability." : "Learn WIL Panache abilities, minimum one.", true));
+      index ? "Learn one more Panache ability." : `Learn WIL Panache abilities, minimum one. ${showAndTell.name} (PDF page ${showAndTell.page}): ${showAndTell.description}`, true));
   }
   for (const level of [4, 8, 12, 16]) core.push(feature(level, "Key Stat Increase", "Gain +1 DEX or WIL.", true));
   for (const level of [5, 9, 13, 17]) core.push(feature(level, "Secondary Stat Increase", "Gain +1 STR or INT.", true));
@@ -40,8 +42,7 @@
     ["Parry", "When Defending, spend Stylish to add a roll of your weapon's damage dice to your Defense."],
     ["Precise Throw", "Spend Stylish to throw a melee weapon with Reach 4, or double its Thrown distance if it has that trait."],
     ["Sweep", "Spend Stylish. On a hit, your next attack makes its target Prone."],
-    ["Surprise!", "Spend Stylish to Hide for free; leaving Hiding makes you Stylish again."],
-    ["Show and tell", "You can change your Virtuoso choices when you tell or create stories during a Safe Rest."]
+    ["Surprise!", "Spend Stylish to Hide for free; leaving Hiding makes you Stylish again."]
   ].map(([name, description]) => ({ name, description, page: 24, sourceLabel }));
 
   const lightning = "Art of the Lightning Dancer";
@@ -82,7 +83,8 @@
     entries.map(([level, name, text, choice]) => feature(level, name, text, choice, subclass, 25)))
   ].sort((a, b) => a.level - b.level);
 
-  const api = { subclasses, lightning, features, panache, flavor: "A daring duelist who turns a good entrance, a clean hit, or a narrow escape into an advantage." };
+  const api = { subclasses, lightning, features, panache, notes: [showAndTell],
+    flavor: "A daring duelist who turns a good entrance, a clean hit, or a narrow escape into an advantage." };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NimbleOakVirtuoso = api;
 })(globalThis);

@@ -6,6 +6,7 @@
   const oakClasses = typeof module !== "undefined" && module.exports ? require("./oak_classes.js") : root.NimbleOakClasses;
   const blueClasses = typeof module !== "undefined" && module.exports ? require("./blue_classes.js") : root.NimbleBlueClasses;
   const oakOptions = typeof module !== "undefined" && module.exports ? require("./oak_options.js") : root.NimbleOakOptions;
+  const characterRules = typeof module !== "undefined" && module.exports ? require("./character.js") : root.CharacterRules;
   const blueAncestries = new Map(homebrew.blueAncestries.map((entry) => [entry.name, entry]));
   const blueBackgrounds = new Map(homebrew.blueBackgrounds.map((entry) => [entry.name, entry]));
   const blueVariant = (name, sheet) => {
@@ -114,7 +115,7 @@
     const [advantage, disadvantage] = classes[character.className][3].split(" ");
     const beast = activeBeastForms(character, sheet, picks);
     return sheet[`save:${stat}`] ?? (stat === advantage || (stat === "STR" && beast.hulking) ||
-      (stat === "DEX" && beast.hasty) ? "Advantage"
+      (stat === "DEX" && beast.hasty) || stat === activeDirebeast(character, sheet)?.advantage ? "Advantage"
       : stat === disadvantage && character.ancestry !== "Celestial" && !blueVariant(character.ancestry, sheet)?.neutralSave ? "Disadvantage"
       : character.ancestry === "Fiendkin" && stat === sheet.flamebornSave && stat !== disadvantage ? "Advantage" : "Normal");
   }
@@ -287,10 +288,35 @@
     return Object.fromEntries(stats.map((stat) => [stat, breakdown(parts[stat])]));
   }
 
-  function activeBeastForms({ className, subclass, level }, sheet, picks = {}) {
-    if (className !== "Homebrewer" || subclass !== "Alchemical Abomination (story)" || level < 3 || sheet.beastForm !== "yes") return {};
+  function dashboardForm({ className, subclass, level }) {
+    if (className === "Virtuoso" && level >= 2) {
+      return { key: "stylish", label: "Stylish", atInitiative: true };
+    }
+    if (className === "Homebrewer" && subclass === "Alchemical Abomination (story)" && level >= 3) {
+      return { key: "beastForm", label: "Beast Form", atInitiative: true };
+    }
+    if (className === "Conduit" && subclass === "Secrets of the Specter" && level >= 3) {
+      return { key: "conduitSpectral", label: "Spectral", atInitiative: true };
+    }
+    if (className === "Stormshifter") return { key: "beastshift", label: "Beastshift" };
+    if (className === "Berserker" && subclass === "Path of the Lycan" && level >= 3) {
+      return { key: "lycanBeastForm", label: "Beast Form" };
+    }
+  }
+
+  function activeBeastForms(character, sheet, picks = {}) {
+    if (sheet.beastForm !== "yes" || dashboardForm(character)?.key !== "beastForm") return {};
+    const { className, subclass, level } = character;
     const form = picks[JSON.stringify([className, subclass, 3, "Beast Form"])];
     return { hulking: level >= 15 || form === "Hulking Beast", hasty: level >= 15 || form === "Hasty Monster" };
+  }
+
+  function activeDirebeast(character, sheet) {
+    if (character.className !== "Stormshifter" || !sheet.beastshift || sheet.beastshift === "yes") return;
+    const name = sheet.beastshift;
+    if (name === "Harmless Beast") return { name };
+    const forms = characterRules.direbeastForms(character);
+    if (Object.hasOwn(forms, name)) return { name, ...forms[name] };
   }
 
   function derived(character, sheet, features, picks) {
@@ -312,6 +338,7 @@
       return bonus ? [[name, bonus]] : [];
     });
     const beast = activeBeastForms(character, sheet, picks);
+    const direbeast = activeDirebeast(character, sheet);
     const [, baseDie, startingHP] = classes[className];
     const classDie = beast.hulking ? 8 : baseDie;
     const ancestryDie = (die) => ancestry === "Oozeling/Construct" ? ({ 4: 6, 6: 8, 8: 10, 10: 12, 12: 20 })[die] ?? die : die;
@@ -323,7 +350,7 @@
     const has = (name) => features.some((feature) => feature.name === name);
     const frontliner = character.subclass === oakOptions.martial && level >= 3;
     const frontlinerChoice = frontliner && picks[JSON.stringify([className, oakOptions.martial, 3, "Frontliner"])];
-    const stylish = className === "Virtuoso" && level >= 2 && sheet.stylish === "yes" ? [["Stylish (KEY)", key]] : [];
+    const stylish = sheet.stylish === "yes" && dashboardForm(character)?.key === "stylish" ? [["Stylish (KEY)", key]] : [];
     const items = inventoryItems(sheet);
     const equippedArmor = items.find(({ kind, equipped }) => kind === "armor" && equipped);
     const equippedShield = items.find(({ kind, equipped }) => kind === "shield" && equipped);
@@ -335,6 +362,7 @@
       ...(secondStat ? [[secondStat, value(secondStat)]] : [])]
       : [["DEX (unarmored)", value("DEX")], ...(className === "Zephyr" ? [["Iron Defense", value("STR") * (level >= 5 ? 3 : 1)]] : [])]);
     const defense = [...armorDefense.parts];
+    if (direbeast?.defenseScale) defense.push([direbeast.name, direbeast.defenseScale * value("WIL")]);
     if (frontliner && level >= 11 && number(sheet.combatRushDefense) > 0) defense.push(["Combat Rush", number(sheet.combatRushDefense)]);
     if (beast.hasty && !gear) defense.push(["Hasty Monster (LVL)", level]);
     if (equippedShield) defense.push([equippedShield.name, number(equippedShield.defense,
@@ -365,7 +393,7 @@
     const grants = skillGrants(level, sheet);
     const transfers = skillTransfers(level, sheet);
     return {
-      stats: totals, hitDie, advancementDie, key, armorDefense, items, initiativeAdvantage: Boolean(origin.initiativeAdvantage),
+      stats: totals, hitDie, advancementDie, key, armorDefense, items, direbeast, initiativeAdvantage: Boolean(origin.initiativeAdvantage),
       metrics: {
         "Max HP": measure("Max HP", [["Starting HP", startingHP], ...hpSteps,
           ...(has("Conduit Supreme") ? [["Conduit Supreme", 20]] : []), ...(beast.hulking ? [["Hulking Beast", 5]] : []),
@@ -379,7 +407,8 @@
         Defense: measure("Defense", [...defense, ...stylish]),
         Initiative: measure("Initiative", [["DEX", value("DEX")], ...(swift ? [["Swift Feet", swift]] : []),
           ...(className === "Homebrewer" && has("Pregame") ? [["Pregame (INT)", value("INT")]] : [])]),
-        Speed: measure("Speed", [["Base", 6], ...gearSpeed, ...stylish,
+        Speed: direbeast?.fixedSpeed !== undefined ? breakdown([[direbeast.name, direbeast.fixedSpeed]]) : measure("Speed", [["Base", 6], ...gearSpeed, ...stylish,
+          ...(direbeast?.speedScale ? [[direbeast.name, direbeast.speedScale * value("DEX")]] : []),
           ...(frontlinerChoice === oakOptions.frontliner[1] ? [["Frontliner", 2]] : []),
           ...(swift ? [["Swift Feet", swift]] : []), ...(has("Explorer of the Wilds") ? [["Explorer of the Wilds", 2]] : [])]),
         Actions: measure("Actions", [[className === "Revenant" ? "Between Two Worlds" : "Base", className === "Revenant" ? 2 : 3],
@@ -472,7 +501,7 @@
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, abilityUseLimits, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, abilityUseLimits, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
