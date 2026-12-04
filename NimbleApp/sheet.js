@@ -111,6 +111,25 @@
       .replace(/(\byour\s+|\+\s*)max(?:imum)?\s+HP\b/gi, (term) => `${term} (${maxHP})`);
   }
 
+  const formulaVariable = String.raw`\b(?:LVL\b|KEY\b(?![-\s]+(?:[Ss]tats?|STATS?)\b))`;
+  const formulaTerm = String.raw`(?:${formulaVariable}|\b(?:\d*d\d+|\d+)\b)`;
+  const sheetFormulaPattern = new RegExp(
+    String.raw`(?:${formulaTerm}\s*[+×]\s*)*(?:\+\s*)?${formulaVariable}(?:\s*[+×]\s*${formulaTerm})*`, "g");
+  function sheetFormulaParts(text, values) {
+    const matches = [...text.matchAll(sheetFormulaPattern),
+      ...text.matchAll(/(?:\byour\s+|\+\s*)max(?:imum)?\s+HP\b/gi)].sort((a, b) => a.index - b.index);
+    const parts = [];
+    let offset = 0;
+    for (const { 0: formula, index } of matches) {
+      if (index < offset) continue;
+      if (index > offset) parts.push({ text: text.slice(offset, index) });
+      parts.push({ text: resolveSheetText(formula, values), formula });
+      offset = index + formula.length;
+    }
+    if (offset < text.length) parts.push({ text: text.slice(offset) });
+    return parts;
+  }
+
   function saveMode(character, sheet, stat, picks) {
     const [advantage, disadvantage] = classes[character.className][3].split(" ");
     const beast = activeBeastForms(character, sheet, picks);
@@ -457,7 +476,7 @@
     }
     if (/\bfree action\b/i.test(activation) || /\bas a free action\b|(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?free action:/i.test(description)) return "Free action";
     const paid = activation.match(/^\s*(\d+)\s+actions?\b/i) ||
-      description.match(/(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?(\d+)\s+actions?\b(?!\s*[:,–—-]?\s*reaction\b)|\bas an action\b/i);
+      description.match(/(?:^|[.!?,;]\s+)(?:\([^)]*\)\s*)?(?:(?:take|spend)\s+)?(\d+)\s+actions?\b(?!\s*[:,–—-]?\s*reaction\b)|\bas an action\b/i);
     if (paid) return actionCostLabel(paid[1] ?? "1");
     if (/^action\b/i.test(activation) || /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?action:/i.test(description)) return "1 action";
     if (/^passive\b/i.test(activation)) return "Passive";
@@ -484,26 +503,25 @@
   }
 
   function abilityUseLimits(text, values) {
-    const period = "safe rest|field rest|long rest|short rest|rest|encounter|combat|turn|round|day|week|session|location";
+    const period = "safe rest|field rest|long rest|short rest|rest|encounter|combat|turn|round|day|week|year|session|location";
     const words = { one: 1, two: 2, three: 3, four: 4, five: 5 };
     const term = `(?:\\d+|STR|DEX|INT|WIL|KEY|LVL|${Object.keys(words).join("|")})`;
     const amount = `${term}(?:\\s*[×*+]\\s*${term}){0,2}`;
     const limits = new Map();
-    const add = (count, cadence) => {
+    const add = (count, cadence, extra = false) => {
       const value = (token) => /^\d+$/.test(token) ? Number(token) : words[token.toLowerCase()] ?? values[token.toUpperCase()];
       const max = count.split("+").reduce((total, part) => total + part.trim().split(/[×*]/)
         .reduce((product, token) => product * value(token.trim()), 1), 0);
       if (!Number.isSafeInteger(max)) return;
       const reset = { "long rest": "safe rest", "short rest": "field rest", combat: "encounter" }[cadence.toLowerCase()] ?? cadence.toLowerCase();
-      limits.set(reset, { max: Math.max(0, max), reset });
+      limits.set(reset, { max: Math.max(0, max), reset, ...(extra ? { extra } : {}) });
     };
     for (const match of text.matchAll(new RegExp(`\\b(once|twice|thrice)\\s+per\\s+(${period})\\b`, "gi"))) {
-      if (/\bat most\s*$/i.test(text.slice(0, match.index))) continue;
       add(String({ once: 1, twice: 2, thrice: 3 }[match[1].toLowerCase()]), match[2]);
     }
-    for (const match of text.matchAll(new RegExp(`\\b(${amount})\\s+(?:(?:extra|additional)\\s+)?(?:times|uses?)\\s*(?:per\\s+|/\\s*|a\\s+)(${period})\\b`, "gi"))) {
+    for (const match of text.matchAll(new RegExp(`\\b(${amount})\\s+(?:(extra|additional)\\s+)?(?:times|uses?(?:\\(s\\))?)\\s*(?:per\\s+|/\\s*|a\\s+)(${period})\\b`, "gi"))) {
       if (/[+-]\s*$/.test(text.slice(0, match.index))) continue;
-      add(match[1], match[2]);
+      add(match[1], match[3], Boolean(match[2]) && /\bplus\s*$/i.test(text.slice(0, match.index)));
     }
     for (const match of text.matchAll(new RegExp(`(?:^|[(,:;•.!?]|\\b(?:used?|free))\\s*(${amount})\\s*×?\\s*/\\s*(${period})\\b`, "gi"))) {
       add(match[1], match[2]);
@@ -511,12 +529,51 @@
     return [...limits.values()];
   }
 
+  function spellUseRules(text = "") {
+    const body = text.replace(/^\s*(?:(?:range|reach):[^.]+\.\s*)*/i, "");
+    const compact = body.match(/^\(\d+\s*\/\s*(?:turn|round|encounter)\s*\)(?!\s*Any friendly creature may use\b)/i) ??
+      body.match(/^(?:Damage:|ALL your Shadows\b)[^.!?]*?(\(\d+\s*\/\s*(?:turn|round|encounter)\s*\))/i);
+    if (compact) return compact[1] ?? compact[0];
+    if (/\beach reaction is limited to 1\/round\b/i.test(text)) return "Once per round";
+    return text.match(/\b(?:once|twice|thrice|\d+ (?:times|uses)) per [\w ]+(?=:\s*after casting\b)/i)?.[0]
+      ?? text.match(/\b(?:once|twice|thrice|\d+ times) per (?:turn|round|encounter)(?=\s*,?\s+(?:you (?:can|may) )?cast (?:this spell|it)\b)/i)?.[0]
+      ?? (/\bone week of Safe Rest before casting again\b|\bSafe Rest for 1 week before (?:using it again|you can use it again)\b/i.test(text) ? "Once per week" :
+        /\bwait a year before casting again\b/i.test(text) ? "Once per year" : "");
+  }
+
+  // These limits are on using an ongoing effect, not on casting or on each target.
+  const spellEffectUses = {
+    core: {
+      "Warding Bond": ["Take the ward's damage", "Once per round"],
+      "Celestial Legion": ["Call on the Legion", "Once per turn"],
+      "Seething Storm": ["Free move", "Once per round"]
+    },
+    blue: {
+      "Abyssal Drift": ["Free move", "Once per round"],
+      "Natures Herald": ["Wraithvine or Serene Grace", "Once per turn", 2]
+    }
+  };
+
+  function spellUseTrackers(spell, description = spell.description) {
+    const effect = spellEffectUses[spell.source ?? "core"]?.[spell.name];
+    return [["", spellUseRules(description)], ...(effect ? [effect] : [])];
+  }
+
+  function usePayment(limits) {
+    const reserve = limits.find(({ extra }) => extra);
+    const base = reserve && limits.find(({ reset }) => reset === "encounter");
+    const charged = limits.filter((limit) => !base || limit !== (base.spent < base.max ? reserve : base));
+    const empty = charged.find(({ spent, max }) => spent >= max);
+    return empty ? { error: `No ${empty.reset} uses remaining${empty.label ? ` for ${empty.label}` : ""}.` }
+      : { charged };
+  }
+
   function isCombatPassive(activation, description, modes) {
     if (!modes.has("exploration") || /\b(?:action|reaction)\b/i.test(activation)) return false;
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

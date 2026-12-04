@@ -556,6 +556,10 @@
   }
 
   function characterSpellDescription(spell, className, features) {
+    if (!spell.source && spell.school === "Fire" && spell.name === "Enchant Weapon") {
+      return spell.description.replace("on crit and gains (1/turn) +KEY damage.",
+        "on a crit. Its wielder can apply +KEY bonus damage once per turn.");
+    }
     if (className === "Hexbinder" && spell.school === "Hexbinder" && spell.name === "Misery" &&
         features.some(({ name }) => name === "Sage of Banes")) {
       return "Reach: 8. Damage: 1d8+LVL. On hit: apply 2 Afflictions. On crit: apply 3 Afflictions instead.";

@@ -920,14 +920,15 @@
     return features;
   }
 
-  const sheetText = new WeakMap();
+  const sheetFormulas = new WeakMap();
   const useTrackers = new WeakMap();
-  function addUseTrackers(item, identity, rulesText) {
+  const useByCard = new WeakMap();
+  function addUseTrackers(item, identity, rulesText, sharedRoundKey) {
     if (!rulesText.some(([, text]) => text && /\b(?:per|times|uses?)\b|\//i.test(text))) return;
     const cost = item.querySelector(":scope > :is(.play-card-heading, .spell-heading) > .play-cost");
     const controls = node("div", "ability-use-controls");
     const container = node("div", "ability-use-trackers");
-    useTrackers.set(container, { identity, rulesText });
+    useTrackers.set(container, { identity, rulesText, sharedRoundKey });
     cost.parentElement.prepend(controls);
     controls.append(cost, container);
   }
@@ -936,54 +937,71 @@
     const values = Object.fromEntries(sheetRules.stats.map((stat) => [stat, sheetTotals.stats[stat].total]));
     values.KEY = sheetTotals.key;
     values.LVL = character().level;
-    const { identity, rulesText } = useTrackers.get(container);
-    return rulesText.flatMap(([label, text], index) =>
-      sheetRules.abilityUseLimits(text || "", values).map(({ max, reset }) => {
-        const key = `use:${reset}:${JSON.stringify([...identity, index])}`;
-        return { label, max, reset, key, spent: Math.max(0, sheetRules.number(sheet[key])) };
+    const { identity, rulesText, sharedRoundKey } = useTrackers.get(container);
+    return rulesText.flatMap(([label, text, actions], index) =>
+      sheetRules.abilityUseLimits(text || "", values).map((limit) => {
+        const { reset } = limit;
+        const key = (reset === "round" && sharedRoundKey) || `use:${reset}:${JSON.stringify([...identity, index])}`;
+        return { ...limit, index, label, key, actions, spent: Math.max(0, sheetRules.number(sheet[key])) };
       }));
+  }
+
+  const cardTracker = (card) => card.querySelector(":scope > :is(.play-card-heading, .spell-heading) .ability-use-trackers");
+  const cardLimits = (card) => {
+    const tracker = cardTracker(card);
+    return tracker ? abilityLimits(tracker) : [];
+  };
+  const isDirebeastUse = (identity, { reset }) => reset === "encounter" &&
+    identity?.[0] === "class" && identity[1] === "Stormshifter" && identity[3] === "Beastshift";
+
+  function applyUsePayment(cost, charged, identity) {
+    spendActions(cost);
+    for (const limit of charged) {
+      sheet[limit.key] = String(limit.spent + 1);
+      if (isDirebeastUse(identity, limit)) {
+        sheet.direbeastPrepaid = limit.key;
+        if (!sheet.beastshift) sheet.beastshift = "yes";
+      }
+    }
+    const current = character();
+    if (charged.length && identity?.[0] === "class" && identity[3] === "Distort" &&
+        current.className === "Conduit" && current.subclass === conduit.unknown && current.level >= 7) {
+      const wounds = sheetRules.number(sheet.wounds);
+      if (wounds < sheetTotals.metrics["Max Wounds"].total) sheet.wounds = String(wounds + 1);
+    }
   }
 
   function refreshUseTrackers(root = editor) {
     if (!sheetTotals) return;
     for (const container of root.querySelectorAll(".ability-use-trackers")) {
       const { identity } = useTrackers.get(container);
+      const card = container.closest("[data-play-mode]");
       const limits = abilityLimits(container);
       const signature = JSON.stringify(limits);
       if (container.dataset.uses === signature) continue;
       container.dataset.uses = signature;
-      container.replaceChildren(...limits.map(({ label, max, reset, key, spent }) => {
+      container.replaceChildren(...limits.map(({ label, max, reset, key, actions, spent, index: ruleIndex }) => {
         const ready = Math.max(0, max - spent);
         const group = node("div", "ability-use-tracker");
         const cadence = reset.replace(/\b(?:safe|field|rest)\b/g, (word) => word[0].toUpperCase() + word.slice(1));
         const count = `${label ? `${label} · ` : ""}${ready}/${max}`;
-        const title = `${count} available per ${cadence}`;
+        const title = `${count} available per ${cadence}${actions ? ` · ${sheetRules.actionCostLabel(actions)}` : ""}`;
         group.setAttribute("role", "group");
         group.setAttribute("aria-label", title);
         group.title = title;
         const dots = node("div", "play-wound-dots");
-        const change = (delta, button) => {
+        const change = (delta, button, event) => {
           const index = [...dots.children].indexOf(button);
-          const next = delta < 0 ? Math.min(spent, max) - 1 : spent + 1;
-          const current = character();
-          const gainsWound = delta > 0 && identity[0] === "class" && identity[3] === "Distort" &&
-            current.className === "Conduit" && current.subclass === conduit.unknown && current.level >= 7;
-          const direbeastUse = reset === "encounter" &&
-            identity[0] === "class" && identity[1] === "Stormshifter" && identity[3] === "Beastshift";
-          if (gainsWound) {
-            const wounds = sheetRules.number(sheet.wounds);
-            if (wounds < sheetTotals.metrics["Max Wounds"].total) sheet.wounds = String(wounds + 1);
+          if (delta > 0) {
+            useByCard.get(card)(ruleIndex, event);
+          } else {
+            if (sheet.direbeastPrepaid === key) delete sheet.direbeastPrepaid;
+            const next = Math.min(spent, max) - 1;
+            writeSheet(key, next > 0 ? String(next) : "");
+            refreshUseTrackers();
           }
-          if (direbeastUse) {
-            if (delta > 0) {
-              sheet.direbeastPrepaid = key;
-              if (!sheet.beastshift) sheet.beastshift = "yes";
-            } else if (sheet.direbeastPrepaid === key) delete sheet.direbeastPrepaid;
-          }
-          writeSheet(key, next > 0 ? String(next) : "");
-          if (gainsWound || direbeastUse) refreshPlay();
-          else refreshUseTrackers();
           const replacement = [...container.children].find((entry) => entry.dataset.useKey === key);
+          if (!replacement || replacement === group) return;
           const controls = replacement.querySelectorAll("button");
           (controls[index]?.disabled ? [...controls].find((control) => !control.disabled) : controls[index])?.focus({ preventScroll: true });
         };
@@ -994,7 +1012,7 @@
             button.type = "button";
             button.setAttribute("aria-pressed", String(available));
             button.setAttribute("aria-label", `Use ${index + 1}: ${available ? "available; spend one" : "spent; restore one"}`);
-            button.addEventListener("click", () => change(available ? 1 : -1, button));
+            button.addEventListener("click", (event) => change(available ? 1 : -1, button, event));
             dots.append(button);
           }
         } else {
@@ -1002,7 +1020,7 @@
             const button = node("button", "school-button", label);
             button.type = "button";
             button.disabled = disabled;
-            button.addEventListener("click", () => change(delta, button));
+            button.addEventListener("click", (event) => change(delta, button, event));
             dots.append(button);
           }
         }
@@ -1028,13 +1046,32 @@
     for (const description of root.querySelectorAll(".feature-description, .spell-description")) {
       const spellValues = subclass === blueRules.wraith && description.closest(".blue-spell-card")
         ? { ...values, key: sheetTotals.stats.INT.total } : values;
+      const updateFormula = (term, text, formula) => {
+        term.textContent = text;
+        term.setAttribute("aria-label", `${text} (${formula})`);
+      };
+      for (const term of description.querySelectorAll(".sheet-formula")) {
+        const formula = sheetFormulas.get(term);
+        const text = sheetRules.resolveSheetText(formula, spellValues);
+        if (text !== term.textContent) updateFormula(term, text, formula);
+      }
       const walker = document.createTreeWalker(description, NodeFilter.SHOW_TEXT);
+      const changes = [];
       for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-        const formula = sheetText.get(text) ?? text.data;
-        const resolved = sheetRules.resolveSheetText(formula, spellValues);
-        if (resolved === text.data) continue;
-        sheetText.set(text, formula);
-        text.data = resolved;
+        if (text.parentElement.closest("button")) continue;
+        const parts = sheetRules.sheetFormulaParts(text.data, spellValues);
+        if (parts.some(({ formula }) => formula)) changes.push([text, parts]);
+      }
+      for (const [original, parts] of changes) {
+        original.replaceWith(...parts.map(({ text, formula }) => {
+          if (!formula) return text;
+          const term = node("button", "glossary-term sheet-formula");
+          term.type = "button";
+          sheetFormulas.set(term, formula);
+          updateFormula(term, text, formula);
+          window.SpellbookCards.bindTooltip(term, formula);
+          return term;
+        }));
       }
     }
   }
@@ -1084,16 +1121,23 @@
           notice.textContent = `${name} is already active.`;
           return;
         }
+        const cost = inCombatTab() ? 1 : 0;
+        const limit = size && cardLimits(item).find(({ reset }) => reset === "encounter");
+        const prepaid = limit && sheet.direbeastPrepaid === limit.key;
+        const shortfall = actionShortfall(prepaid ? 0 : cost);
+        if (shortfall) {
+          notice.textContent = shortfall;
+          return;
+        }
         if (size) {
-          const tracker = item.querySelector(".ability-use-trackers");
-          const limit = tracker && abilityLimits(tracker).find(({ reset }) => reset === "encounter");
-          if (!limit || (limit.spent >= limit.max && sheet.direbeastPrepaid !== limit.key)) {
+          if (!limit || (limit.spent >= limit.max && !prepaid)) {
             notice.textContent = `No Direbeast uses available for ${name}.`;
             return;
           }
-          if (sheet.direbeastPrepaid === limit.key) delete sheet.direbeastPrepaid;
+          if (prepaid) delete sheet.direbeastPrepaid;
           else sheet[limit.key] = String(limit.spent + 1);
         }
+        if (!prepaid) spendActions(cost);
         if (defenseScale) {
           const grant = defenseScale * (sheetTotals.stats.WIL.total + character().level);
           if (grant > sheetRules.number(sheet.tempHP)) {
@@ -1226,7 +1270,7 @@
   }
 
   function updateEncounter(current, start) {
-    resetAbilityUses("encounter");
+    resetAbilityUses("encounter", "round", "turn");
     delete sheet.direbeastPrepaid;
     if (!start && sheet.direbeastTempHP === "yes") {
       delete sheet.tempHP;
@@ -1509,45 +1553,84 @@
       window.getSelection()?.isCollapsed;
   }
 
-  function addActionControl(card, badge, name, costLabelForMode) {
+  function addActionControl(card, badge, name, costLabelForMode, { forms = false, resource } = {}) {
     const status = node("p", "play-cast-popup");
     status.setAttribute("role", "status");
     const shortcut = node("button", "play-cast-control");
     shortcut.type = "button";
     card.append(shortcut, status);
-    let costs = [];
+    let options = [];
     let feedbackTimer;
-    const use = (cost) => {
-      const error = actionShortfall(cost);
+    const report = (error) => {
       clearTimeout(feedbackTimer);
       status.textContent = error;
       if (error) feedbackTimer = setTimeout(() => { status.textContent = ""; }, 3500);
-      if (error || !cost) return;
-      spendActions(cost);
-      autosave();
-      renderActionPoints();
     };
-    shortcut.addEventListener("click", () => { if (costs.length === 1) use(costs[0]); });
+    const use = ({ cost, index }, enhanced = false) => {
+      const limits = cardLimits(card).filter((limit) => limit.index === index);
+      const tracker = cardTracker(card);
+      const identity = tracker && useTrackers.get(tracker).identity;
+      const payment = sheetRules.usePayment(limits);
+      const charge = resource?.(enhanced);
+      const error = actionShortfall(cost) || payment.error || charge?.error ||
+        (forms && sheet.direbeastPrepaid ? "Choose a form before spending another Direbeast use." : "");
+      report(error);
+      if (error || (!cost && !payment.charged.length && !charge?.changes)) return;
+      applyUsePayment(cost, payment.charged, identity);
+      if (charge?.changes) Object.assign(sheet, charge.changes);
+      autosave();
+      if (charge?.changes || identity?.[3] === "Distort" || forms) refreshPlay();
+      else {
+        renderActionPoints();
+        refreshUseTrackers();
+      }
+    };
+    const useOption = (index, _event, enhanced = false) => {
+      const matches = index === undefined ? options : options.filter((option) => option.index === index);
+      if (matches.length === 1) use(matches[0], enhanced);
+      else report("Choose the specific use or action cost on this card.");
+    };
+    useByCard.set(card, useOption);
+    shortcut.addEventListener("click", () => useOption());
     const update = () => {
       const labels = costLabelForMode(playMode).split(" / ");
-      costs = inCombatTab() ? [...new Set(labels.map(sheetRules.actionCount).filter((cost) => cost !== undefined))] : [];
-      shortcut.hidden = costs.length !== 1;
-      if (costs.length === 1) shortcut.textContent = `Use ${name}: ${sheetRules.actionCostLabel(costs[0])}`;
-      if (costs.length > 1) badge.replaceChildren(...labels.flatMap((label, index) => {
-        const cost = sheetRules.actionCount(label);
-        const control = cost === undefined ? label : node("button", "play-cost-option", label);
-        if (typeof control !== "string") {
-          control.type = "button";
-          control.setAttribute("aria-label", `Use ${name}: ${label}`);
-          control.addEventListener("click", () => use(cost));
+      const costs = inCombatTab() ? [...new Set(labels.map(sheetRules.actionCount).filter((cost) => cost !== undefined))] : [];
+      const rules = cardTracker(card);
+      const rulesText = rules ? useTrackers.get(rules).rulesText : [];
+      const limited = new Map(cardLimits(card).map(({ index, label }) => [index, label]));
+      options = rulesText.flatMap(([label, description], index) => {
+        const row = { activation: label, description };
+        const rowCost = inCombatTab() ? sheetRules.actionCount(sheetRules.abilityCost(row, playMode)) : undefined;
+        if (rowCost !== undefined && !abilityModes(row).includes(playMode)) return [];
+        if (!limited.has(index) && (rowCost === undefined || !costs.includes(rowCost))) return [];
+        if (rowCost === undefined && costs.length > 1 && rulesText.length === 1) {
+          return costs.map((cost) => ({ index, label, cost }));
         }
+        const fallback = forms && inCombatTab() ? 1 : rulesText.length === 1 ? costs[0] : undefined;
+        return [{ index, label, cost: rowCost ?? fallback ?? 0 }];
+      });
+      if (!forms) {
+        options.push(...costs.filter((cost) => !options.some((option) => option.cost === cost)).map((cost) => ({ cost })));
+        if (!options.length && resource && !limited.size) options.push({ cost: 0 });
+      }
+      const clickable = !forms && options.length === 1;
+      shortcut.hidden = !clickable;
+      if (clickable) shortcut.textContent = `Use ${name}${options[0].cost ? `: ${sheetRules.actionCostLabel(options[0].cost)}` : ""}`;
+      if (!forms && options.length > 1) badge.replaceChildren(...options.flatMap((option, index) => {
+        const cost = sheetRules.actionCostLabel(option.cost);
+        const label = option.label ? `${option.label} · ${cost}` : cost;
+        const control = node("button", "play-cost-option", label);
+        control.type = "button";
+        control.setAttribute("aria-label", `Use ${name}: ${label}`);
+        control.addEventListener("click", () => use(option));
         return index ? [" / ", control] : [control];
       }));
-      card.classList.toggle("play-action-clickable", costs.length === 1);
+      if (options.length > 1 && !forms) badge.hidden = false;
+      card.classList.toggle("play-action-clickable", clickable);
       status.textContent = "";
     };
     card.addEventListener("click", (event) => {
-      if (costs.length === 1 && cardClick(event)) use(costs[0]);
+      if (!forms && options.length === 1 && cardClick(event)) use(options[0]);
     });
     updateActionControls.set(card, update);
     update();
@@ -1676,7 +1759,8 @@
       if (/reaction|when(?:ever)? you defend/i.test(activation) ||
           /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?(?:free |[0-9]+ actions?:?\s*)?reaction\b|when(?:ever)? you Defend\b/i.test(description)) modes.add("reactions");
       if (/^(?:free |heroic )?(?:\d+ )?actions?\b/i.test(activation) ||
-          /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?(?:free action|action:|\d+ actions?\b)/i.test(description)) modes.add("actions");
+          /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?(?:free action|action:|\d+ actions?\b)/i.test(description) ||
+          (modes.size === 0 && sheetRules.actionCount(sheetRules.abilityCost({ activation, description }, "actions")) !== undefined)) modes.add("actions");
       if (!modes.size) {
         const group = featureCategory({ activation, description, name, category });
         modes.add(group === "Reactions" ? "reactions" : group === "Attacks & combat actions" ? "actions" : "exploration");
@@ -1687,7 +1771,7 @@
       }
       return [...modes];
     }
-    function tagPlayAbility(item, rows, infoModes, ancestry = false) {
+    function tagPlayAbility(item, rows, infoModes, ancestry = false, options) {
       const modesByRow = rows.map((row) => {
         const modes = infoModes || abilityModes(row);
         return ancestry ? [...new Set([...modes, "actions", "reactions"])] : modes;
@@ -1709,9 +1793,7 @@
       title.replaceWith(header);
       header.append(title, badge);
       const costLabel = (mode) => badge.dataset[mode] || "";
-      if (["actions", "reactions"].some((mode) => costLabel(mode).split(" / ").some((label) => sheetRules.actionCount(label) !== undefined))) {
-        addActionControl(item, badge, title.textContent, costLabel);
-      }
+      if (!infoModes) addActionControl(item, badge, title.textContent, costLabel, options);
     }
     function applyPlayFilter() {
       const matches = (item) => item.dataset.playMode.split(" ").includes(playMode);
@@ -1865,6 +1947,12 @@
       writeSheet("currentActions", "");
       refreshPlay();
       byId("my-sheet-status").textContent = "Actions refreshed.";
+    });
+    byId("my-next-round").addEventListener("click", () => {
+      resetAbilityUses("round");
+      autosave();
+      refreshUseTrackers();
+      byId("my-sheet-status").textContent = "Round-based uses refreshed.";
     });
     for (const [id, start] of [["my-encounter-start", true], ["my-encounter-end", false]]) {
       byId(id).addEventListener("click", () => {
@@ -2492,6 +2580,7 @@
 
   function decoratePlaySpell(card, spell, description) {
     const timing = sheetRules.spellTiming(spell);
+    const useRules = sheetRules.spellUseTrackers(spell, description);
     card.dataset.playMode = timing.modes.join(" ");
     const casting = card.querySelector(".casting-time") || node("span", "casting-time");
     casting.classList.add("play-cost");
@@ -2530,6 +2619,21 @@
       card.append(control);
     }
     let upcast;
+    let variableActions;
+    const variableCost = spell.casting_time?.match(/^(\d+)\+ actions?(?: \(max (\d+)\))?$/i);
+    if (variableCost) {
+      const control = node("label", "blue-upcast", "Casting actions ");
+      control.dataset.playMode = "actions";
+      variableActions = node("input");
+      variableActions.type = "number";
+      variableActions.required = true;
+      variableActions.min = variableCost[1];
+      variableActions.value = variableCost[1];
+      if (variableCost[2]) variableActions.max = variableCost[2];
+      variableActions.setAttribute("aria-label", `Casting actions for ${spell.name}`);
+      control.append(variableActions);
+      card.append(control);
+    }
     if (spell.source === "blue" && (spell.tier > 0 || spell.is_utility)) {
       const max = rules.maxTier(character());
       const min = spell.tier;
@@ -2555,22 +2659,26 @@
       if (cast) highlightTimer = setTimeout(() => card.classList.remove("play-spell-cast"), 650);
       popupTimer = setTimeout(() => { status.textContent = ""; }, cast ? 1800 : 3500);
     };
-    card.addEventListener("click", (event) => {
-      if (event.target !== button && !cardClick(event)) return;
-      const actionCost = inCombatTab() ? (sheetRules.spellActionCost(spell, playMode, target?.value === "self") ?? 0) : 0;
-      const shortfall = actionShortfall(actionCost);
+    const castSpell = (event) => {
+      const variable = playMode === "actions" && variableActions;
+      if (variable && !variable.reportValidity()) return;
+      const actionCost = variable ? variable.valueAsNumber :
+        inCombatTab() ? (sheetRules.spellActionCost(spell, playMode, target?.value === "self") ?? 0) : 0;
+      const payment = sheetRules.usePayment(cardLimits(card).filter(({ index }) => index === 0));
+      const shortfall = actionShortfall(actionCost) || payment.error;
       if (shortfall) {
         feedback(`${spell.name}: ${shortfall}`, event);
         return;
       }
       const commitCast = (key, value) => {
-        spendActions(actionCost);
+        applyUsePayment(actionCost, payment.charged);
         if (key) {
           writeSheet(key, String(value));
           refreshPlay();
-        } else if (actionCost) {
+        } else if (actionCost || payment.charged.length) {
           autosave();
           renderActionPoints();
+          refreshUseTrackers();
         }
       };
       const current = character();
@@ -2620,10 +2728,32 @@
       if (cost) commitCast(pool.currentKey || "currentMana", remaining - cost);
       else commitCast();
       feedback(`Cast Spell: ${spell.name}${castTier > spell.tier ? ` (tier ${castTier})` : ""}`, event, true);
+    };
+    useByCard.set(card, (index, event) => {
+      if (index === 0) {
+        castSpell(event);
+        return;
+      }
+      const [effect, , actions = 0] = useRules[index];
+      const cost = inCombatTab() ? actions : 0;
+      const payment = sheetRules.usePayment(cardLimits(card).filter((limit) => limit.index === index));
+      const shortfall = actionShortfall(cost) || payment.error;
+      if (shortfall) {
+        feedback(shortfall, event);
+        return;
+      }
+      applyUsePayment(cost, payment.charged);
+      autosave();
+      renderActionPoints();
+      refreshUseTrackers();
+      feedback(`${effect}: marked one use.`, event, true);
+    });
+    card.addEventListener("click", (event) => {
+      if (event.target === button || cardClick(event)) castSpell(event);
     });
     card.prepend(button);
     card.append(status);
-    addUseTrackers(card, ["spell", spell.school, spell.name], [["", description ?? spell.description]]);
+    addUseTrackers(card, ["spell", spell.school, spell.name], useRules);
   }
 
   function render() {
@@ -2777,6 +2907,18 @@
             }[source?.replace(/ \(\d+\)$/, "")];
             const toolbeltCosts = rows.find((row) => row.toolbeltCost > 0);
             const showFormBoxes = className === "Stormshifter" && name === "Beastshift" && !rows[0].subclass;
+            const spendsScraps = className === "Engineer" && toolbeltCosts && !["Gadget Rules", "Turret Rules"].includes(name);
+            const resource = sharedPool ? () => {
+              const [label, key, max] = oakResources(character()).find(([, key]) => key === sharedPool);
+              const remaining = tracked(key, max);
+              if (!remaining) return { error: `No ${label.toLowerCase()} remaining.` };
+              return { changes: { [key]: String(remaining - 1) } };
+            } : spendsScraps ? (enhanced) => {
+              const cost = enhanced ? toolbeltCosts.enhancedToolbeltCost : toolbeltCosts.toolbeltCost;
+              const { remaining } = engineerScraps();
+              if (remaining < cost) return { error: `${name} needs ${cost} Toolbelt scraps; ${remaining} left.` };
+              return { changes: { toolbeltScraps: String(remaining - cost) } };
+            } : undefined;
             if (consolidated) {
               for (const [label, text] of consolidated) {
                 if (showFormBoxes && label === "Beastshift") continue;
@@ -2811,45 +2953,29 @@
               const button = node("button", "school-button", "Spend 1 use");
               button.type = "button";
               button.setAttribute("aria-label", `Spend 1 use of ${name}`);
-              button.addEventListener("click", () => {
-                const [label, key, max] = oakResources(current).find(([, key]) => key === sharedPool);
-                const remaining = tracked(key, max);
-                if (!remaining) {
-                  byId("my-sheet-status").textContent = `No ${label.toLowerCase()} remaining.`;
-                  return;
-                }
-                writeSheet(key, String(remaining - 1));
-                refreshPlay();
-                byId("my-sheet-status").textContent = `${name}: spent 1 use (${remaining - 1} remaining).`;
-              });
+              button.addEventListener("click", (event) => useByCard.get(item)(undefined, event));
               item.append(button);
             }
-            if (className === "Engineer" && toolbeltCosts && !["Gadget Rules", "Turret Rules"].includes(name)) {
+            if (spendsScraps) {
               const { toolbeltCost, enhancedToolbeltCost } = toolbeltCosts;
               for (const [cost, enhanced] of [[toolbeltCost, false], [enhancedToolbeltCost, true]]) {
                 if (!cost) continue;
                 const button = node("button", "school-button", `Spend ${cost} ${cost === 1 ? "scrap" : "scraps"}${enhanced ? " (enhanced)" : ""}`);
                 button.type = "button";
-                button.addEventListener("click", () => {
-                  const { remaining } = engineerScraps();
-                  if (remaining < cost) {
-                    byId("my-sheet-status").textContent = `${name} needs ${cost} Toolbelt scraps; ${remaining} left.`;
-                    return;
-                  }
-                  writeSheet("toolbeltScraps", String(remaining - cost));
-                  refreshPlay();
-                  byId("my-sheet-status").textContent = `${name}: spent ${cost} Toolbelt ${cost === 1 ? "scrap" : "scraps"}.`;
-                });
+                button.addEventListener("click", (event) => useByCard.get(item)(undefined, event, enhanced));
                 item.append(button);
               }
             }
             const key = `ability:class:${JSON.stringify([className, rows[0].subclass, name])}`;
             addAbilityEdit(item, key);
-            tagPlayAbility(item, rows);
+            tagPlayAbility(item, rows, undefined, false, { forms: showFormBoxes, resource });
             const useRules = sheet[key] !== undefined ? [["", sheet[key]]]
               : consolidated ?? rows.map(({ name: rowName, description, activation }) =>
                 [rowName === name ? "" : rowName, [activation, description].filter(Boolean).join(". ")]);
-            addUseTrackers(item, ["class", className, rows[0].subclass, name], useRules);
+            const blessing = sharedPool === "blessingUses";
+            addUseTrackers(item, ["class", className, rows[0].subclass, name],
+              blessing ? useRules.map(([label, text]) => [label, `${text} Once per round.`]) : useRules,
+              blessing ? "use:round:blessing" : undefined);
             list.append(item);
           }
           section.append(node("h3", "", category), list);

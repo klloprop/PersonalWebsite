@@ -123,6 +123,19 @@
   window.addEventListener("resize", hideTooltip);
   window.addEventListener("scroll", hideTooltip, { passive: true });
 
+  function bindTooltip(term, definition) {
+    const show = () => showTooltip(term, definition);
+    term.addEventListener("pointerenter", show);
+    term.addEventListener("focus", show);
+    term.addEventListener("click", show);
+    term.addEventListener("pointerleave", (event) => {
+      if (activeTerm === term && event.relatedTarget !== tooltip && document.activeElement !== term) hideTooltip();
+    });
+    term.addEventListener("blur", () => {
+      if (activeTerm === term) hideTooltip();
+    });
+  }
+
   function appendGlossaryTerms(row, text) {
     let position = 0;
     for (const match of text.matchAll(glossaryPattern)) {
@@ -133,16 +146,7 @@
       const term = element("button", "glossary-term", match[0]);
       term.type = "button";
       term.setAttribute("aria-describedby", `definition-${key}`);
-      const show = () => showTooltip(term, definition);
-      term.addEventListener("pointerenter", show);
-      term.addEventListener("focus", show);
-      term.addEventListener("click", show);
-      term.addEventListener("pointerleave", (event) => {
-        if (activeTerm === term && event.relatedTarget !== tooltip && document.activeElement !== term) hideTooltip();
-      });
-      term.addEventListener("blur", () => {
-        if (activeTerm === term) hideTooltip();
-      });
+      bindTooltip(term, definition);
       row.append(term);
       position = match.index + match[0].length;
     }
@@ -364,6 +368,7 @@
     }
     window.SpellbookCards = {
       renderSpellGroups,
+      bindTooltip,
       setOakEnabled(enabled) {
         if (oakEnabled === enabled) return;
         oakEnabled = enabled;

@@ -135,15 +135,21 @@ focus the info icon next to the rest buttons for requirements and effects.
 **Exploration**, **Actions**, and **Reactions** filter the character's abilities
 and known spells. The **Spells** section appears only when the current tab has
 spells to show. Click a diamond to spend or restore an action; **End turn**
-refills the bar. Ancestry abilities are available in both combat tabs. On
-abilities with listed use limits, filled circles in the top-right corner
-show available uses, below the action cost when one is listed. Click a
-filled circle to spend one, or a dimmed circle to restore one. Uses save with
-the character. Rest and End Turn refresh the corresponding limits; restore
-round, encounter, and other situational uses manually when appropriate.
-Select a spell card to cast it, spend the applicable mana,
-and see a brief confirmation. Dotted rule terms still open their definitions
-without casting. Learn or unlearn optional spells under **Feature Choices → Manage
+refills the bar and refreshes turn-based uses. **Next round** refreshes
+round-based uses without refilling actions. Ancestry abilities are available
+in both combat tabs. Click an ability, its cost option, or an available use
+circle to pay its tracked costs together. Actions are spent only in Actions
+and Reactions. A dimmed circle manually restores a use; it does not refund
+actions or mana. Uses save with the character. Encounter and rest controls
+refresh their corresponding limits. Restore longer or situational cooldowns
+manually once their requirements are met.
+Select a spell card to cast it. The sheet checks its casting cooldown, actions,
+and applicable mana or HP before spending any of them. Use labeled spell-effect
+circles (such as Warding Bond's damage transfer) separately from casting. Track
+limits that apply to individual targets at the table. Hover, focus, or tap a
+dotted calculated value to see its original formula without using the ability
+or casting the spell. Dotted rule terms still open their definitions.
+Learn or unlearn optional spells under **Feature Choices → Manage
 spell choices**. Select **Upload image** in the portrait square to upload a PNG, JPEG, or WebP.
 Drag the image or use the arrow keys to position it, then use **Zoom** and
 **Rotation** to adjust the square crop. **Reset zoom and rotation** restores

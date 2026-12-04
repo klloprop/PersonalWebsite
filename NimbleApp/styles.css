@@ -560,7 +560,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .hero-sheet .play-tabs [role="tab"] { font-size: clamp(1.05rem, 3vw, 1.65rem); padding: 8px 12px; }
 .play-note { margin: 12px 0; padding: 6px 10px; border-inline-start: 3px solid var(--play-line); }
 .play-turn { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-block: 20px 24px; }
-.play-turn > button { justify-self: end; }
+.play-turn-buttons { display: flex; justify-self: end; gap: 8px; white-space: nowrap; }
 .play-encounter { margin: 0 0 12px; text-align: center; }
 .play-encounter summary { width: fit-content; margin-inline: auto; padding: 4px; cursor: pointer; font-size: .85rem; }
 .play-encounter-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-block: 4px 8px; }
@@ -725,6 +725,8 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   .play-skills { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
+  .play-turn { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .play-turn-buttons { grid-column: 1 / -1; }
   .play-dashboard {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "identity portrait" "ancestry portrait" "attributes attributes"
@@ -784,7 +786,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   #my-tab-inventory { grid-column: 1 / -1; }
   .hero-sheet .play-tabs [role="tab"] { min-height: 44px; padding-inline: 2px; font-size: .9rem; }
   .play-points { gap: 0 14px; padding: 4px 6px; }
-  .play-turn { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); gap: 3px; }
+  .play-turn { gap: 3px; }
   .play-point + .play-point::before { width: 9px; right: calc(100% + 2.5px); }
   .play-cards, .play-body .character-feature-list { grid-template-columns: 1fr; }
 }
@@ -906,6 +908,7 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   cursor: help;
 }
 .feature-description { white-space: pre-line; }
+.hero-sheet button.sheet-formula { color: inherit; }
 .glossary-tooltip {
   position: fixed;
   z-index: 10;

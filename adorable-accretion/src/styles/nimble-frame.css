@@ -52,7 +52,8 @@
 .tavern-reference :focus-visible,
 .tavern-reference .search-input:focus-within { outline-color: var(--focus); }
 
-.tavern-reference :is(select, .search-input, .spell-card, .character-options,
+.tavern-reference .spell-card,
+.tavern-reference :is(select, .search-input, .character-options,
 	.ability-category, .casting-summary > div, .condition-card, .character-options input:not([type="checkbox"]),
 	.character-options textarea, #my-mana-stat, .sheet-control input,
 	.sheet-control textarea, #my-create-dialog) {

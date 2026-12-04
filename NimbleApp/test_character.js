@@ -391,6 +391,7 @@ test("ability cost labels distinguish explicit costs, triggered effects, and mis
   assert.equal(sheetRules.abilityCost({ description: "Castable only while Defending." }, "reactions"), "When Defending");
   assert.equal(sheetRules.abilityCost({ activation: "Passive" }, "actions"), "Passive");
   assert.equal(sheetRules.abilityCost({ description: "An ally gains 1 action." }, "actions"), "");
+  assert.equal(sheetRules.abilityCost({ description: "Once per round, spend 1 action to move a creature." }, "actions"), "1 action");
 });
 
 test("usage limits recognize ancestry prose and stat-based class rules without treating durations as uses", () => {
@@ -399,10 +400,57 @@ test("usage limits recognize ancestry prose and stat-based class rules without t
   assert.deepEqual(limits("(2×WIL times/Safe Rest) Free Reaction."), [{ max: 4, reset: "safe rest" }]);
   assert.deepEqual(limits("(Reach 8, 2/encounter) After an attack."), [{ max: 2, reset: "encounter" }]);
   assert.deepEqual(limits("Once per encounter, plus INT + 2 extra uses per Safe Rest (at most once per round)."),
-    [{ max: 1, reset: "encounter" }, { max: 5, reset: "safe rest" }]);
+    [{ max: 1, reset: "encounter" }, { max: 1, reset: "round" }, { max: 5, reset: "safe rest", extra: true }]);
   assert.deepEqual(limits("Twice per rest. Pay +1 Strain/round while active for 1 round."),
     [{ max: 2, reset: "rest" }]);
   assert.deepEqual(limits("(STR/Field Rest)"), [{ max: 0, reset: "field rest" }]);
+});
+
+test("overlapping limits are paid together, with extra uses held in reserve", () => {
+  const limits = sheetRules.abilityUseLimits(
+    "Once per encounter, plus two extra uses per Safe Rest (at most once per round).", {});
+  const payment = (spent) => sheetRules.usePayment(limits.map((limit, index) => ({ ...limit, spent: spent[index] })));
+  assert.deepEqual(payment([0, 0, 0]).charged.map(({ reset }) => reset), ["encounter", "round"]);
+  assert.match(payment([1, 1, 0]).error, /round/);
+  assert.deepEqual(payment([1, 0, 0]).charged.map(({ reset }) => reset), ["round", "safe rest"]);
+  assert.match(payment([1, 0, 2]).error, /safe rest/);
+});
+
+test("spell cooldowns track casts, not later uses of the spell's effects", () => {
+  const limits = (text) => sheetRules.abilityUseLimits(sheetRules.spellUseRules(text), {});
+  assert.deepEqual(limits("Range: 4. (1/round) Give an ally 1 action. Cast as a Reaction for 1 mana."),
+    [{ max: 1, reset: "round" }]);
+  assert.deepEqual(limits("(1/turn) Teleport up to your Speed."), [{ max: 1, reset: "turn" }]);
+  assert.deepEqual(limits("Range: 8. Damage: 1d12+DEX (1/round)."), [{ max: 1, reset: "round" }]);
+  assert.deepEqual(limits("You may move for free once per round."), []);
+  assert.deepEqual(limits("Concentration: 1 min. Reach: 4. Make an ally your ward. (1/ round) When they are attacked, you may take the damage."), []);
+  assert.deepEqual(limits("(1/turn) Any friendly creature may use 1 of 3 charges."), []);
+  assert.deepEqual(limits("Once per week: After casting, this spell is unavailable until your next week of Safe Rest."),
+    [{ max: 1, reset: "week" }]);
+  assert.deepEqual(limits("After casting, complete one week of Safe Rest before casting again."),
+    [{ max: 1, reset: "week" }]);
+  assert.deepEqual(limits("You can fly and move for free 1/round. Once you cast this spell, you must Safe Rest for 1 week before using it again."),
+    [{ max: 1, reset: "week" }]);
+});
+
+test("spell-effect uses stay separate from casting limits and from alternate spell versions", () => {
+  const core = JSON.parse(offlineHtml.match(/<script id="offline-spells" type="application\/json">(.*?)<\/script>/s)[1]);
+  const find = (spells, name) => spells.find((spell) => spell.name === name);
+  const trackers = (spell) => sheetRules.spellUseTrackers(spell).flatMap(([label, text, actions], index) =>
+    sheetRules.abilityUseLimits(text, {}).map(({ reset }) => ({ index, label, reset, actions })));
+  const enchantWeapon = find(core, "Enchant Weapon");
+  const description = characterSpellDescription(enchantWeapon, "Mage", []);
+  assert.match(description, /Its wielder can apply \+KEY bonus damage once per turn\. Upcast:/);
+  assert.deepEqual(sheetRules.spellUseTrackers(enchantWeapon, description)
+    .flatMap(([, text]) => sheetRules.abilityUseLimits(text, {})), []);
+  assert.deepEqual(trackers(find(blueSpellbook.spells, "Enchant Weapon")), []);
+  assert.deepEqual(trackers(find(core, "Seething Storm")), [
+    { index: 0, label: "", reset: "week", actions: undefined },
+    { index: 1, label: "Free move", reset: "round", actions: undefined }
+  ]);
+  assert.deepEqual(trackers(find(blueSpellbook.spells, "Natures Herald"))[1],
+    { index: 1, label: "Wraithvine or Serene Grace", reset: "turn", actions: 2 });
+  assert.deepEqual(trackers(find(blueSpellbook.spells, "Hypnotic Pattern")), []);
 });
 
 test("KEY uses the highest current class KEY stat and ignores higher secondary stats", () => {
@@ -431,6 +479,21 @@ test("sheet rules show numeric levels and annotate only the character's max HP",
     "While living, add your max HP (13) to a melee attack.");
   assert.equal(sheetRules.resolveSheetText("+ max HP; half your maximum HP; their max HP; +5 max HP.", values),
     "+ max HP (13); half your maximum HP (13); their max HP; +5 max HP.");
+});
+
+test("calculated rule text preserves resolved values and exposes the original formulas", () => {
+  const values = { key: 3, level: 5, maxHP: 13 };
+  assert.deepEqual(sheetRules.sheetFormulaParts("10+KEY damage or heal 1d6 + LVL HP.", values), [
+    { text: "13", formula: "10+KEY" },
+    { text: " damage or heal " },
+    { text: "1d6 + 5", formula: "1d6 + LVL" },
+    { text: " HP." }
+  ]);
+  const rules = "Gain +KEY damage, add LVL × KEY temp HP, or heal to your max HP. Choose a KEY stat.";
+  const negative = { ...values, key: -2 };
+  const parts = sheetRules.sheetFormulaParts(rules, negative);
+  assert.equal(parts.map(({ text }) => text).join(""), sheetRules.resolveSheetText(rules, negative));
+  assert.deepEqual(parts.flatMap(({ formula }) => formula ? [formula] : []), ["+KEY", "LVL × KEY", "your max HP"]);
 });
 
 test("Construct increases the Hit Die without replacing recorded HP gains", () => {
