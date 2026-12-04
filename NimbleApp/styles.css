@@ -59,6 +59,14 @@ h1, h2, h3, p { margin-top: 0; }
 .character-options[open] > summary { margin-bottom: 10px; }
 .profile-fields { align-items: end; }
 .profile-fields button { min-height: 47px; }
+@media (hover: hover) {
+  [aria-labelledby="my-character-title"] :is(button:enabled:not(.form-choice), summary):hover:not(:focus-visible),
+  .reference-nav-row:has(a[href="#character"][aria-current="page"]) button:enabled:hover:not(:focus-visible) {
+    outline: 2px solid var(--focus, #aa5841);
+    outline-offset: 1px;
+  }
+  [aria-labelledby="my-character-title"] .ability-use-dot[aria-pressed="false"]:hover { opacity: .7; }
+}
 .character-options input:not([type="checkbox"]), .character-options textarea {
   width: 100%; padding: 8px; border: 1px solid var(--rule); background: #fffaf3; color: var(--ink); font: inherit;
 }
@@ -541,7 +549,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 :is(.play-ability, .play-spell-card):has(.ability-use-trackers:not(:empty)) { display: flow-root; }
 :is(.play-card-heading, .spell-heading):has(.ability-use-trackers:not(:empty)) { display: block; }
 .ability-use-controls:has(.ability-use-trackers:not(:empty)) {
-  float: inline-end; width: max-content; max-width: 48%;
+  position: relative; z-index: 1; float: inline-end; width: max-content; max-width: 48%;
   margin-inline-start: 10px; margin-block-end: 4px; overflow-wrap: anywhere;
 }
 .ability-use-tracker .ability-use-dot { --play-dot-active: var(--play-ready); width: 22px; height: 22px; }
