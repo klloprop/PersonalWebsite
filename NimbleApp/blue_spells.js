@@ -2,6 +2,11 @@
   "use strict";
 
   const recharge = "After casting, complete one week of Safe Rest before casting again.";
+  const heraldCommands = [
+    ["Wraithvine", "Arc 8, 4d4+16, hit Slows for 1 turn, crit lets you place targets up to Huge within Range 8; may spare individual targets damage"],
+    ["Serene Grace", "Burst 2, allies gain 4d4 temporary HP for 1 round; a would-be crit also heals half that amount"]
+  ];
+  const heraldIntro = "Concentration up to 1 minute. When moving, you may teleport from an adjacent plant to another in sight.";
   const high = (text) => `High levels: ${text} per five levels.`;
   const magick = (range, uses) => `${range}. Choose a Tiny or Small effect with GM approval or use a preset: ${uses}. See Spell Magick (p. 11) for duration, mana, and limits.`;
   const groups = [
@@ -190,7 +195,7 @@
       ["Vine Surge", 5, "2 Actions", "AoE", "Arc 6. Deal 4d4+4; damage Slows for 1 turn, crit Restrains. Allies take no damage, avoid the conditions, and instead clear 2 conditions other than Dead or Dying. Upcast: +4 damage or +2 Arc. At 9 mana, Concentration up to 1 minute; repeat for 2 actions."],
       ["Sublime Convervenge", 7, "2 Actions", "AoE", "Range 8; Wall 6. Concentration up to 1 minute. Enemy ranged attacks crossing the Ethereal wall heal their targets instead, equal to damage dealt, up to 50 total HP for the spell. Upcast: +10 maximum HP."],
       ["Doom Bloom", 8, "2 Actions", "AoE", "Burst 8. Deal 4d4+16 ignoring Armor. Crit knocks enemies Prone and Asleep. They take +20 damage if damaged while Asleep. Upcast: +10 secondary damage."],
-      ["Natures Herald", 9, "1 Action", "AoE", `Concentration up to 1 minute. When moving, you may teleport from an adjacent plant to another in sight. Once per turn, spend 2 actions for Wraithvine (Arc 8, 4d4+16, hit Slows for 1 turn, crit lets you place targets up to Huge within Range 8; may spare individual targets damage) or Serene Grace (Burst 2, allies gain 4d4 temporary HP for 1 round; a would-be crit also heals half that amount). ${recharge}`],
+      ["Natures Herald", 9, "1 Action", "AoE", `${heraldIntro} Once per turn, spend 2 actions for ${heraldCommands.map(([name, text]) => `${name} (${text})`).join(" or ")}. ${recharge}`],
       ["Nature Magick", 0, "1+ Actions", "Special", magick("Range 8", "instantly grow a plant or seed, make a plant or harmless insect, mend a damaged plant, send an animal a simple thought or image, or sense plants and animals by touching the ground")]
     ]],
     ["Shadow", 35, [
@@ -291,7 +296,8 @@
     source: "blue", sourceLabel: "Blue's Codex", source_file: "Blue's Codex - The Homebrewery.pdf"
   }));
   const schools = [...new Set(groups.map(([school]) => school))].filter((school) => school !== "Utility");
-  const api = { spells, secretSpells, schools, schoolNotes, selectableSchools: [...schools] };
+  const api = { spells, secretSpells, schools, schoolNotes, selectableSchools: [...schools],
+    herald: { description: `${heraldIntro} ${recharge}`, commands: heraldCommands } };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NimbleBlueSpells = api;
 })(globalThis);

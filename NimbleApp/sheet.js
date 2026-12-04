@@ -105,18 +105,25 @@
       });
   }
 
-  function resolveSheetText(text, { key, level, maxHP }) {
-    return resolveKey(text, key, level)
+  function resolveSheetText(text, { key, level, maxHP, spiritStats }) {
+    const resolved = resolveKey(text, key, level)
       .replace(/\bLVL\b/g, String(level))
       .replace(/(\byour\s+|\+\s*)max(?:imum)?\s+HP\b/gi, (term) => `${term} (${maxHP})`);
+    return spiritStats ? resolved.replace(/(\+\s*)?(?:(\d+)\s*×\s*)?\b(STR|WIL)\b/g, (_, plus, multiplier, stat) => {
+      const total = Number(multiplier ?? 1) * spiritStats[stat];
+      return plus && total >= 0 ? `+${total}` : String(total);
+    }) : resolved;
   }
 
-  const formulaVariable = String.raw`\b(?:LVL\b|KEY\b(?![-\s]+(?:[Ss]tats?|STATS?)\b))`;
-  const formulaTerm = String.raw`(?:${formulaVariable}|\b(?:\d*d\d+|\d+)\b)`;
-  const sheetFormulaPattern = new RegExp(
-    String.raw`(?:${formulaTerm}\s*[+×]\s*)*(?:\+\s*)?${formulaVariable}(?:\s*[+×]\s*${formulaTerm})*`, "g");
+  function formulaPattern(spirit = false) {
+    const variable = String.raw`\b(?:LVL\b|KEY\b(?![-\s]+(?:[Ss]tats?|STATS?)\b)${spirit ? "|STR\\b|WIL\\b" : ""})`;
+    const term = String.raw`(?:${variable}|\b(?:\d*d\d+|\d+)\b)`;
+    return new RegExp(String.raw`(?:${term}\s*[+×]\s*)*(?:\+\s*)?${variable}(?:\s*[+×]\s*${term})*`, "g");
+  }
+  const sheetFormulaPattern = formulaPattern();
+  const spiritFormulaPattern = formulaPattern(true);
   function sheetFormulaParts(text, values) {
-    const matches = [...text.matchAll(sheetFormulaPattern),
+    const matches = [...text.matchAll(values.spiritStats ? spiritFormulaPattern : sheetFormulaPattern),
       ...text.matchAll(/(?:\byour\s+|\+\s*)max(?:imum)?\s+HP\b/gi)].sort((a, b) => a.index - b.index);
     const parts = [];
     let offset = 0;
@@ -308,6 +315,7 @@
   }
 
   function dashboardForm({ className, subclass, level }) {
+    if (className === "Shepherd") return { key: "lifebindingSpirit", label: "Lifebinding Spirit", persistent: true };
     if (className === "Virtuoso" && level >= 2) {
       return { key: "stylish", label: "Stylish", atInitiative: true };
     }
@@ -544,6 +552,7 @@
   // These limits are on using an ongoing effect, not on casting or on each target.
   const spellEffectUses = {
     core: {
+      "Lifebinding Spirit": ["Mend", "WIL uses per Safe Rest", 1],
       "Warding Bond": ["Take the ward's damage", "Once per round"],
       "Celestial Legion": ["Call on the Legion", "Once per turn"],
       "Seething Storm": ["Free move", "Once per round"]

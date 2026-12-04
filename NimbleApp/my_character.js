@@ -922,15 +922,20 @@
 
   const sheetFormulas = new WeakMap();
   const useTrackers = new WeakMap();
+  const trackersByCard = new WeakMap();
   const useByCard = new WeakMap();
-  function addUseTrackers(item, identity, rulesText, sharedRoundKey) {
+  function addUseTrackers(item, identity, rulesText, sharedRoundKey, placement) {
     if (!rulesText.some(([, text]) => text && /\b(?:per|times|uses?)\b|\//i.test(text))) return;
     const cost = item.querySelector(":scope > :is(.play-card-heading, .spell-heading) > .play-cost");
     const controls = node("div", "ability-use-controls");
     const container = node("div", "ability-use-trackers");
     useTrackers.set(container, { identity, rulesText, sharedRoundKey });
-    cost.parentElement.prepend(controls);
-    controls.append(cost, container);
+    trackersByCard.set(item, container);
+    if (placement) placement.append(container);
+    else {
+      cost.parentElement.prepend(controls);
+      controls.append(cost, container);
+    }
   }
 
   function abilityLimits(container) {
@@ -946,7 +951,7 @@
       }));
   }
 
-  const cardTracker = (card) => card.querySelector(":scope > :is(.play-card-heading, .spell-heading) .ability-use-trackers");
+  const cardTracker = (card) => trackersByCard.get(card);
   const cardLimits = (card) => {
     const tracker = cardTracker(card);
     return tracker ? abilityLimits(tracker) : [];
@@ -1044,7 +1049,9 @@
     refreshUseTrackers(root);
     const values = { key: sheetTotals.key, level, maxHP: Math.max(0, sheetTotals.metrics["Max HP"].total) };
     for (const description of root.querySelectorAll(".feature-description, .spell-description")) {
-      const spellValues = subclass === blueRules.wraith && description.closest(".blue-spell-card")
+      const spellValues = description.closest(".lifebinding-spirit-card")
+        ? { ...values, spiritStats: { STR: sheetTotals.stats.STR.total, WIL: sheetTotals.stats.WIL.total } }
+        : subclass === blueRules.wraith && description.closest(".blue-spell-card")
         ? { ...values, key: sheetTotals.stats.INT.total } : values;
       const updateFormula = (term, text, formula) => {
         term.textContent = text;
@@ -1150,7 +1157,7 @@
         notice.textContent = `${name} is active.`;
       });
       heading.append(button);
-      box.append(heading, node("p", "form-box-meta", size ? `${size} · 1 action · 1 Direbeast use` : "1 action · No Direbeast use"));
+      box.append(nestedHeading(heading, "1 action"), node("p", "form-box-meta", size ? `${size} · 1 Direbeast use` : "No Direbeast use"));
       appendFormRules(box, rules);
       list.append(box);
     }
@@ -1269,8 +1276,22 @@
     return { max, remaining: tracked("toolbeltScraps", max) };
   }
 
+  const blessingRoundKey = "use:round:blessing";
+  function refreshSharedOptions() {
+    const pools = oakResources(character());
+    for (const output of editor.querySelectorAll("[data-option-pool]")) {
+      const key = output.dataset.optionPool;
+      const pool = pools.find(([, pool]) => pool === key);
+      if (!pool) continue;
+      const [label, , max] = pool;
+      const round = key === "blessingUses" ? ` · ${sheet[blessingRoundKey] ? "Used this round" : "Available this round"}` : "";
+      output.textContent = `${tracked(key, max)}/${max} ${label} remaining${round}`;
+    }
+  }
+
   function updateEncounter(current, start) {
     resetAbilityUses("encounter", "round", "turn");
+    delete sheet.summonedLegends;
     delete sheet.direbeastPrepaid;
     if (!start && sheet.direbeastTempHP === "yes") {
       delete sheet.tempHP;
@@ -1280,7 +1301,7 @@
       "trickshotUses", "spellthiefMana", "enGarde", "combatRush", "combatRushDefense"]) delete sheet[key];
     const form = sheetRules.dashboardForm(current);
     if (form) {
-      if (!start) delete sheet[form.key];
+      if (!start && !form.persistent) delete sheet[form.key];
       else if (form.atInitiative) sheet[form.key] = "yes";
     }
     if (current.subclass === oakOptions.martial) sheet.combatRush = String(start ? oakOptions.rushDie(current.level) : 0);
@@ -1368,14 +1389,18 @@
     const form = sheetRules.dashboardForm(current);
     const formButton = byId("my-play-form");
     formButton.hidden = !form;
+    formButton.classList.toggle("play-form-spirit", form?.key === "lifebindingSpirit");
     formButton.firstElementChild.textContent = direbeast?.name ?? form?.label ?? "";
     formButton.classList.toggle("play-form-extra-peek",
-      direbeast?.name === "Beast of Nightmares" || direbeast?.name === "Beast of the Pack");
+      form?.key === "lifebindingSpirit" || direbeast?.name === "Beast of Nightmares" || direbeast?.name === "Beast of the Pack");
     formButton.setAttribute("aria-pressed", String(Boolean(direbeast || (form && sheet[form.key] === "yes"))));
+    for (const card of editor.querySelectorAll(".lifebinding-spirit-card")) updateSpiritStatus(card);
+    for (const card of editor.querySelectorAll(".legends-tale-card")) updateActionControls.get(card)();
     for (const button of editor.querySelectorAll("[data-beastshift-form]")) {
       button.setAttribute("aria-pressed", String(button.dataset.beastshiftForm === direbeast?.name));
     }
     const resourceCards = [];
+    refreshSharedOptions();
     for (const [label, key, max, hint] of oakResources(current)) {
       const value = key === "combatRush" ? Math.min(max, sheetRules.number(sheet[key])) : tracked(key, max);
       resourceCards.push(resourceHelp(playField(label, key, value, { max }), label, hint));
@@ -1553,7 +1578,7 @@
       window.getSelection()?.isCollapsed;
   }
 
-  function addActionControl(card, badge, name, costLabelForMode, { forms = false, resource } = {}) {
+  function addActionControl(card, badge, name, costLabelForMode, { forms = false, explicit = false, resource } = {}) {
     const status = node("p", "play-cast-popup");
     status.setAttribute("role", "status");
     const shortcut = node("button", "play-cast-control");
@@ -1613,10 +1638,10 @@
         options.push(...costs.filter((cost) => !options.some((option) => option.cost === cost)).map((cost) => ({ cost })));
         if (!options.length && resource && !limited.size) options.push({ cost: 0 });
       }
-      const clickable = !forms && options.length === 1;
+      const clickable = !forms && !explicit && options.length === 1;
       shortcut.hidden = !clickable;
       if (clickable) shortcut.textContent = `Use ${name}${options[0].cost ? `: ${sheetRules.actionCostLabel(options[0].cost)}` : ""}`;
-      if (!forms && options.length > 1) badge.replaceChildren(...options.flatMap((option, index) => {
+      if (!forms && !explicit && options.length > 1) badge.replaceChildren(...options.flatMap((option, index) => {
         const cost = sheetRules.actionCostLabel(option.cost);
         const label = option.label ? `${option.label} · ${cost}` : cost;
         const control = node("button", "play-cost-option", label);
@@ -1625,12 +1650,12 @@
         control.addEventListener("click", () => use(option));
         return index ? [" / ", control] : [control];
       }));
-      if (options.length > 1 && !forms) badge.hidden = false;
+      if (options.length > 1 && !forms && !explicit) badge.hidden = false;
       card.classList.toggle("play-action-clickable", clickable);
       status.textContent = "";
     };
     card.addEventListener("click", (event) => {
-      if (!forms && options.length === 1 && cardClick(event)) use(options[0]);
+      if (!forms && !explicit && options.length === 1 && cardClick(event)) use(options[0]);
     });
     updateActionControls.set(card, update);
     update();
@@ -1774,7 +1799,8 @@
     function tagPlayAbility(item, rows, infoModes, ancestry = false, options) {
       const modesByRow = rows.map((row) => {
         const modes = infoModes || abilityModes(row);
-        return ancestry ? [...new Set([...modes, "actions", "reactions"])] : modes;
+        if (ancestry) return [...new Set([...modes, "actions", "reactions"])];
+        return options?.additionalMode ? [...new Set([...modes, options.additionalMode])] : modes;
       });
       item.dataset.playMode = [...new Set(modesByRow.flat())].join(" ");
       item.classList.add("play-ability");
@@ -1829,7 +1855,7 @@
       const combat = playMode === "actions" || playMode === "reactions";
       const { className, subclass } = character();
       const encounter = byId("my-encounter");
-      encounter.hidden = !combat || !subclassSource(className, subclass);
+      encounter.hidden = !combat || (!subclassSource(className, subclass) && subclass !== "Legends (story)");
       if (encounter.hidden) encounter.open = false;
       byId("my-inventory-panel").hidden = !inventory;
       byId("my-play-panel").hidden = inventory;
@@ -1952,6 +1978,7 @@
       resetAbilityUses("round");
       autosave();
       refreshUseTrackers();
+      refreshSharedOptions();
       byId("my-sheet-status").textContent = "Round-based uses refreshed.";
     });
     for (const [id, start] of [["my-encounter-start", true], ["my-encounter-end", false]]) {
@@ -1986,6 +2013,8 @@
     byId("my-field-rest").addEventListener("click", () => setFieldOptions(fieldOptions.hidden));
     byId("my-safe-rest").addEventListener("click", () => {
       resetAbilityUses("safe rest", "field rest", "rest");
+      delete sheet.summonedLegends;
+      if (blueRules.usesBlue(character())) delete sheet.lifebindingSpirit;
       delete sheet.currentHP;
       delete sheet.currentHitDice;
       delete sheet.menuPotions;
@@ -2570,15 +2599,115 @@
     byId("my-sheet-status").textContent = `Level ${level} applied.`;
     byId(level === 20 ? "my-sheet-title" : "my-level-up").focus();
   });
-  function spellList(entries, decorateCard, describeSpell) {
+  function spellList(entries, decorateCard, describeSpell, priority) {
     const list = node("div", "character-spell-list");
     window.SpellbookCards.renderSpellGroups(list, entries.map(({ spell, state }) => ({
       spell, availability: state, description: describeSpell?.(spell)
-    })), decorateCard);
+    })), decorateCard, priority);
     return list;
   }
 
-  function decoratePlaySpell(card, spell, description) {
+  function nestedHeading(title, cost) {
+    const heading = node("div", "play-card-heading nested-option-heading");
+    heading.append(title, node("span", "play-cost", cost));
+    return heading;
+  }
+
+  function nestedChoice(name, cost, meta, description, use, locked = false) {
+    const box = node("li", "form-box feature-description");
+    const heading = node("h4");
+    const button = node("button", "form-choice", name);
+    button.type = "button";
+    button.disabled = locked;
+    if (locked) button.dataset.locked = "";
+    button.addEventListener("click", use);
+    box.addEventListener("click", (event) => { if (!locked && cardClick(event)) use(event); });
+    heading.append(button);
+    box.append(nestedHeading(heading, cost));
+    if (meta) box.append(node("p", "form-box-meta", meta));
+    if (description) box.append(node("span", "form-rule", description));
+    return box;
+  }
+
+  const heraldFor = (spell) => spell.source === "blue" && spell.name === "Natures Herald" ? window.NimbleBlueSpells.herald : undefined;
+
+  function updateSpiritStatus(card) {
+    const active = sheet.lifebindingSpirit === "yes";
+    const status = card.querySelector(".spirit-summon-status");
+    status.textContent = active ? "Summoned" : "Not summoned";
+    status.classList.toggle("summoned", active);
+    for (const button of card.querySelectorAll(".spirit-commands .form-choice:not([data-locked])")) button.disabled = !active;
+  }
+
+  function decorateLegends(card, casting) {
+    const { level } = character();
+    const capacity = level >= 7 ? 2 : 1;
+    card.dataset.playMode = "exploration actions reactions";
+    casting.dataset.reactions = "1 action · Exert";
+    card.classList.add("legends-tale-card");
+    const status = node("p", "spell-text");
+    status.setAttribute("role", "status");
+    const boxes = node("div", "form-boxes nested-spell-options");
+    const details = card.querySelector(".spell-description");
+    const activeNames = () => (sheet.summonedLegends || "").split("|").filter(Boolean);
+    const legends = [...details.querySelectorAll(".legend-entry")].flatMap((box, index) => {
+      if (level < (index < 2 ? 3 : index < 4 ? 7 : 11)) {
+        box.remove();
+        return [];
+      }
+      const title = box.querySelector(".legend-name");
+      const name = title.textContent.replace(/\.$/, "");
+      box.classList.replace("legend-entry", "form-box");
+      const heading = nestedHeading(title, "1 action");
+      box.prepend(heading);
+      const costBadge = heading.lastElementChild;
+      const controls = node("div", "legend-controls");
+      const summon = node("button", "school-button", "Summon");
+      const exert = node("button", "school-button", "Exert");
+      const dismiss = node("button", "school-button", "Dismiss");
+      const use = (mode) => {
+        const active = activeNames();
+        const cost = mode !== "dismiss" && inCombatTab() ? 1 : 0;
+        const error = actionShortfall(cost);
+        if (error) {
+          status.textContent = error;
+          return;
+        }
+        spendActions(cost);
+        writeSheet("summonedLegends", (mode === "summon" ? [...active, name] : active.filter((entry) => entry !== name)).join("|"));
+        renderActionPoints();
+        update(` ${name} ${mode === "summon" ? "summoned" : mode === "exert" ? "exerted and dismissed" : "dismissed"}.`);
+        (mode === "summon" ? dismiss : playMode === "reactions" ? card.querySelector("[role=status]") : summon).focus();
+      };
+      for (const [button, mode] of [[summon, "summon"], [exert, "exert"], [dismiss, "dismiss"]]) {
+        button.type = "button";
+        button.setAttribute("aria-label", `${button.textContent} ${name}`);
+        button.addEventListener("click", () => use(mode));
+      }
+      controls.append(summon, exert, dismiss);
+      box.append(controls);
+      boxes.append(box);
+      return [{ name, box, costBadge, summon, exert, dismiss }];
+    });
+    status.tabIndex = -1;
+    details.append(status, boxes);
+    const update = (message = "") => {
+      const active = activeNames();
+      status.textContent = `${active.length}/${capacity} Legends summoned.${message}`;
+      for (const { name, box, costBadge, summon, exert, dismiss } of legends) {
+        const selected = active.includes(name);
+        box.classList.toggle("legend-summoned", selected);
+        costBadge.hidden = !inCombatTab();
+        summon.disabled = selected || active.length >= capacity || playMode === "reactions";
+        exert.disabled = !selected;
+        dismiss.hidden = !selected;
+      }
+    };
+    updateActionControls.set(card, update);
+    update();
+  }
+
+  function decoratePlaySpell(card, spell, description, spirit) {
     const timing = sheetRules.spellTiming(spell);
     const useRules = sheetRules.spellUseTrackers(spell, description);
     card.dataset.playMode = timing.modes.join(" ");
@@ -2594,6 +2723,17 @@
     }
     if (!casting.parentElement) card.querySelector(".spell-heading").append(casting);
     card.classList.add("play-spell-card");
+    const spiritSpell = character().className === "Shepherd" && spell.name === "Lifebinding Spirit";
+    card.classList.toggle("lifebinding-spirit-card", spiritSpell);
+    if (spell.school === "Songweaver" && spell.name === "Legend’s Tale") {
+      decorateLegends(card, casting);
+      return;
+    }
+    if (spiritSpell) {
+      const state = node("span", "spirit-summon-status");
+      state.setAttribute("aria-live", "polite");
+      card.querySelector(".spell-description").prepend(state);
+    }
     const focus = equippedFocus();
     if (focus && weaponUpgrades(focus).length) {
       const propertyNotes = focusUpgrades(focus).filter((property) => property !== "Knowledgeful" && (property !== "Enhancer" || !spell.tier));
@@ -2660,6 +2800,10 @@
       popupTimer = setTimeout(() => { status.textContent = ""; }, cast ? 1800 : 3500);
     };
     const castSpell = (event) => {
+      if (spirit && sheet.lifebindingSpirit === "yes") {
+        feedback("Lifebinding Spirit is already summoned.", event);
+        return;
+      }
       const variable = playMode === "actions" && variableActions;
       if (variable && !variable.reportValidity()) return;
       const actionCost = variable ? variable.valueAsNumber :
@@ -2672,13 +2816,15 @@
       }
       const commitCast = (key, value) => {
         applyUsePayment(actionCost, payment.charged);
+        if (spiritSpell) sheet.lifebindingSpirit = "yes";
         if (key) {
           writeSheet(key, String(value));
           refreshPlay();
-        } else if (actionCost || payment.charged.length) {
+        } else if (actionCost || payment.charged.length || spiritSpell) {
           autosave();
           renderActionPoints();
           refreshUseTrackers();
+          if (spiritSpell) refreshPlay();
         }
       };
       const current = character();
@@ -2729,12 +2875,65 @@
       else commitCast();
       feedback(`Cast Spell: ${spell.name}${castTier > spell.tier ? ` (tier ${castTier})` : ""}`, event, true);
     };
-    useByCard.set(card, (index, event) => {
+    let mendBox;
+    const herald = heraldFor(spell);
+    if (herald) {
+      const boxes = node("ul", "form-boxes nested-spell-options");
+      for (const [name, text] of herald.commands) {
+        boxes.append(nestedChoice(name, "2 actions", "Shared once per turn", text,
+          (event) => useByCard.get(card)(1, event, name)));
+      }
+      card.querySelector(".spell-description").append(boxes);
+    }
+    if (spirit) {
+      const boxes = node("ul", "form-boxes nested-spell-options spirit-commands");
+      for (const { name, actions, locked = false, description } of spirit.commands) {
+        const use = (event) => {
+          if (locked) return;
+          if (sheet.lifebindingSpirit !== "yes") {
+            feedback("Summon Lifebinding Spirit first.", event);
+            return;
+          }
+          if (name === "Mend") {
+            useByCard.get(card)(1, event);
+            return;
+          }
+          const cost = inCombatTab() ? actions : 0;
+          const shortfall = actionShortfall(cost);
+          if (shortfall) {
+            feedback(shortfall, event);
+            return;
+          }
+          if (cost) {
+            spendActions(cost);
+            autosave();
+            renderActionPoints();
+          }
+          feedback(actions ? "Harm: spirit attack." : `${name} Add Harm damage to your melee attack.`, event, true);
+        };
+        const meta = locked ? "Unlocks at level 5" : !actions ? "Part of a melee attack" : name === "Mend" ? "1 Mend use" : "";
+        const box = nestedChoice(name, actions ? sheetRules.actionCostLabel(actions) : "No extra action", meta, description, use, locked);
+        if (name === "Mend") mendBox = box;
+        boxes.append(box);
+      }
+      const details = card.querySelector(".spell-description");
+      details.append(boxes, ...spirit.options.map((text) => node("p", "spell-text", text)));
+      for (const [label, text] of [["Flavor is Free", spirit.flavor], ["Rushed Attacks and My Companion?", spirit.rushed]]) {
+        const note = node("p", "spell-text spirit-note");
+        note.append(node("strong", "", label), text.slice(label.length));
+        details.append(note);
+      }
+    }
+    useByCard.set(card, (index, event, optionName) => {
       if (index === 0) {
         castSpell(event);
         return;
       }
       const [effect, , actions = 0] = useRules[index];
+      if (spirit && sheet.lifebindingSpirit !== "yes") {
+        feedback("Summon Lifebinding Spirit first.", event);
+        return;
+      }
       const cost = inCombatTab() ? actions : 0;
       const payment = sheetRules.usePayment(cardLimits(card).filter((limit) => limit.index === index));
       const shortfall = actionShortfall(cost) || payment.error;
@@ -2746,14 +2945,15 @@
       autosave();
       renderActionPoints();
       refreshUseTrackers();
-      feedback(`${effect}: marked one use.`, event, true);
+      feedback(`${optionName ?? effect}: marked one use.`, event, true);
     });
     card.addEventListener("click", (event) => {
-      if (event.target === button || cardClick(event)) castSpell(event);
+      if (event.target === button || (!event.target.closest(".nested-spell-options") && cardClick(event))) castSpell(event);
     });
     card.prepend(button);
     card.append(status);
-    addUseTrackers(card, ["spell", spell.school, spell.name], useRules);
+    addUseTrackers(card, ["spell", spell.school, spell.name], useRules, undefined, mendBox);
+    if (spiritSpell) updateSpiritStatus(card);
   }
 
   function render() {
@@ -2883,11 +3083,18 @@
           rules.hasOngoingChoiceRules(f)), ...uniquePicks, ...granted]
           .sort((a, b) => a.level - b.level), className);
         const featureTerms = rules.direbeastForms(current);
-        for (const category of ["Attacks & combat actions", "Reactions", "Utility & support", "Passives & upgrades", "Progression"]) {
-          const items = groups.filter(({ rows }) => featureCategory(rows[0]) === category);
+        const sharedOptions = { "Menu Potions": "menuPotions", Blessings: "blessingUses" };
+        const sharedCategory = ({ rows }) => {
+          const source = rows[0].source?.replace(/ \(\d+\)$/, "");
+          if (className === "Homebrewer" && source === "Menu Potions") return "Menu Potions";
+          if (className === "Shaman" && source === "Bless") return "Blessings";
+        };
+        for (const category of ["Attacks & combat actions", "Menu Potions", "Blessings", "Reactions", "Utility & support", "Passives & upgrades", "Progression"]) {
+          const items = groups.filter((group) => (sharedCategory(group) ?? featureCategory(group.rows[0])) === category);
           if (!items.length) continue;
           const section = node("section", "ability-category");
-          const list = node("ul", "character-feature-list");
+          const grouped = Object.hasOwn(sharedOptions, category);
+          const list = node("ul", grouped ? "form-boxes nested-spell-options shared-ability-options" : "character-feature-list");
           for (const { name, rows } of items) {
             const source = rows.find((row) => row.source)?.source;
             const item = node("li", source ? "arsenal-feature" : "");
@@ -2905,14 +3112,18 @@
             const sharedPool = {
               "Menu Potions": "menuPotions", Bless: "blessingUses", Trickshot: "trickshotUses", Arsenal: "arsenalUses"
             }[source?.replace(/ \(\d+\)$/, "")];
+            const blessing = sharedPool === "blessingUses";
             const toolbeltCosts = rows.find((row) => row.toolbeltCost > 0);
             const showFormBoxes = className === "Stormshifter" && name === "Beastshift" && !rows[0].subclass;
             const spendsScraps = className === "Engineer" && toolbeltCosts && !["Gadget Rules", "Turret Rules"].includes(name);
+            const gadget = spendsScraps && toolbeltCosts.enhancedToolbeltCost;
+            const gadgetText = gadget ? toolbeltCosts.description.match(/^(.*?)\s+Enhanced:\s+(.*?)\s+Passive:\s+(.*)$/s) : null;
             const resource = sharedPool ? () => {
               const [label, key, max] = oakResources(character()).find(([, key]) => key === sharedPool);
               const remaining = tracked(key, max);
               if (!remaining) return { error: `No ${label.toLowerCase()} remaining.` };
-              return { changes: { [key]: String(remaining - 1) } };
+              if (blessing && sheet[blessingRoundKey]) return { error: "A Blessing has already been used this round." };
+              return { changes: { [key]: String(remaining - 1), ...(blessing ? { [blessingRoundKey]: "1" } : {}) } };
             } : spendsScraps ? (enhanced) => {
               const cost = enhanced ? toolbeltCosts.enhancedToolbeltCost : toolbeltCosts.toolbeltCost;
               const { remaining } = engineerScraps();
@@ -2937,7 +3148,7 @@
               if (row.activation) detail.append(node("span", "keyword-badge", row.activation));
               if (consolidated || row.name !== name) detail.append(node("strong", "", ` ${row.name}`));
               detail.append(node("small", "", ` · ${row.sourceLabel || row.source || row.subclass || className} · PDF page ${row.page}`));
-              if (row.description) {
+              if (row.description && (!gadgetText || row !== toolbeltCosts)) {
                 const line = node("p", "feature-description");
                 appendFeatureText(line, row.description, featureTerms);
                 detail.append(line);
@@ -2950,13 +3161,18 @@
               progression.append(detail);
             }
             if (sharedPool) {
-              const button = node("button", "school-button", "Spend 1 use");
+              const button = node("button", grouped ? "form-choice" : "school-button", blessing ? "Apply · 1 Blessing use"
+                : sharedPool === "menuPotions" ? "Throw · 1 Potion" : "Spend 1 use");
               button.type = "button";
               button.setAttribute("aria-label", `Spend 1 use of ${name}`);
-              button.addEventListener("click", (event) => useByCard.get(item)(undefined, event));
+              const use = (event) => useByCard.get(item)(undefined, event);
+              button.addEventListener("click", use);
+              if (grouped) item.addEventListener("click", (event) => {
+                if (!event.target.closest("details") && cardClick(event)) use(event);
+              });
               item.append(button);
             }
-            if (spendsScraps) {
+            if (spendsScraps && !gadget) {
               const { toolbeltCost, enhancedToolbeltCost } = toolbeltCosts;
               for (const [cost, enhanced] of [[toolbeltCost, false], [enhancedToolbeltCost, true]]) {
                 if (!cost) continue;
@@ -2968,21 +3184,45 @@
             }
             const key = `ability:class:${JSON.stringify([className, rows[0].subclass, name])}`;
             addAbilityEdit(item, key);
-            tagPlayAbility(item, rows, undefined, false, { forms: showFormBoxes, resource });
+            if (gadget) {
+              const boxes = node("ul", "form-boxes nested-spell-options");
+              for (const [index, cost] of [[1, toolbeltCosts.toolbeltCost], [2, toolbeltCosts.enhancedToolbeltCost]]) {
+                const label = index === 1 ? "Standard" : "Enhanced";
+                const box = nestedChoice(label, toolbeltCosts.activation,
+                  `${cost} ${cost === 1 ? "scrap" : "scraps"}`, gadgetText?.[index],
+                  (event) => useByCard.get(item)(undefined, event, index === 2));
+                box.querySelector("button").setAttribute("aria-label", `${label} ${name}`);
+                boxes.append(box);
+              }
+              item.append(boxes);
+              if (gadgetText) {
+                const passive = node("p", "feature-description");
+                passive.append(node("strong", "", "Passive: "), gadgetText[3]);
+                item.append(passive);
+              }
+            }
+            if (grouped) item.classList.add("form-box");
+            tagPlayAbility(item, rows, undefined, false, {
+              forms: showFormBoxes, explicit: Boolean(gadget || grouped), resource, additionalMode: blessing ? "actions" : undefined
+            });
             const useRules = sheet[key] !== undefined ? [["", sheet[key]]]
               : consolidated ?? rows.map(({ name: rowName, description, activation }) =>
                 [rowName === name ? "" : rowName, [activation, description].filter(Boolean).join(". ")]);
-            const blessing = sharedPool === "blessingUses";
-            addUseTrackers(item, ["class", className, rows[0].subclass, name],
-              blessing ? useRules.map(([label, text]) => [label, `${text} Once per round.`]) : useRules,
-              blessing ? "use:round:blessing" : undefined);
+            addUseTrackers(item, ["class", className, rows[0].subclass, name], useRules);
             list.append(item);
           }
-          section.append(node("h3", "", category), list);
+          section.append(node("h3", "", category));
+          if (grouped) {
+            const pool = node("p", "form-box-meta shared-pool-status");
+            pool.dataset.optionPool = sharedOptions[category];
+            section.append(pool);
+          }
+          section.append(list);
           unlocked.append(section);
         }
         unlockedSection.hidden = !unlocked.childElementCount;
         applyPlayFilter();
+        refreshSharedOptions();
         refreshSheetText();
       }
       function rerenderPick(key) {
@@ -3322,13 +3562,16 @@
           card.append(label);
           if (checkbox.disabled) card.append(node("p", "character-note", "All matching feature picks are in use."));
         };
-        const describeSpell = (spell) => rules.characterSpellDescription(spell, className, features);
+        const describeSpell = (spell) => rules.characterSpellDescription(spell, className, features, level);
+        const spirit = (spell) => rules.lifebindingSpirit(spell, className, features, level);
+        const classSpell = (spell) => rules.spellClass(spell) === className;
         if (characterSpells.length) spellOutput.append(spellList(characterSpells,
-          (card, spell) => decoratePlaySpell(card, spell, describeSpell(spell)), describeSpell));
+          (card, spell) => decoratePlaySpell(card, spell, describeSpell(spell), spirit(spell)),
+          (spell) => spirit(spell)?.intro ?? heraldFor(spell)?.description ?? describeSpell(spell), classSpell));
         const learnable = cards.filter(({ spell }) => !arcaneSpells.has(spell) &&
           (states.get(spell) === "option" || spellChoices.has(spell)));
         if (learnable.length) {
-          const panel = optional("spells", `Manage spell choices (${selectable.length} available)`, spellList(learnable, decorateCard, describeSpell));
+          const panel = optional("spells", `Manage spell choices (${selectable.length} available)`, spellList(learnable, decorateCard, describeSpell, classSpell));
           panel.id = "my-selectable-spells";
           spellChoicesOutput.append(panel);
         }

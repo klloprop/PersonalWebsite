@@ -12,13 +12,23 @@ const blueClasses = require("./blue_classes.js");
 const blueSubclasses = require("./blue_subclasses.js");
 const blueSpellbook = require("./blue_spells.js");
 const virtuoso = require("./oak_virtuoso.js");
-const { availability, castingResource, featureCategory, maxTier, featureSummary, rageSummary,
+const { availability, spellClass, castingResource, featureCategory, maxTier, featureSummary, rageSummary,
   unlockedFeatures, resolveFeaturePicks, companionOptions, epicBoons,
   artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource, hasOngoingChoiceRules,
   abilityUpgradeSummary, characterSpellDescription, arcaneCommandOptions } = require("./character.js");
 
 const offlineHtml = readFileSync(join(__dirname, "Nimble-Spellbook-Offline.html"), "utf8");
 const classSheets = JSON.parse(offlineHtml.match(/<script id="offline-features" type="application\/json">(.*?)<\/script>/s)[1]);
+
+test("class spell priority distinguishes exclusive spells from shared schools", () => {
+  const core = JSON.parse(offlineHtml.match(/<script id="offline-spells" type="application\/json">(.*?)<\/script>/s)[1]);
+  assert.equal(spellClass(core.find(({ name }) => name === "Lifebinding Spirit")), "Shepherd");
+  assert.equal(spellClass(core.find(({ school }) => school === "Muscle Mage")), "Berserker");
+  assert.equal(spellClass(blueSpellbook.spells.find(({ name }) => name === "Lifebinding Spirit")), "Shepherd");
+  assert.equal(spellClass(blueSpellbook.spells.find(({ name }) => name === "Summon Shadow")), "Shadowmancer");
+  assert.equal(spellClass(oakClasses.Shaman.catalogs.Desummon[0]), "Shaman");
+  assert.equal(spellClass(core.find(({ name }) => name === "Enchant Weapon")), undefined);
+});
 
 test("Blue ancestry variants contribute only the bonuses for the selected lineage", () => {
   const core = { className: "Commander", level: 1 };
@@ -494,6 +504,29 @@ test("calculated rule text preserves resolved values and exposes the original fo
   const parts = sheetRules.sheetFormulaParts(rules, negative);
   assert.equal(parts.map(({ text }) => text).join(""), sheetRules.resolveSheetText(rules, negative));
   assert.deepEqual(parts.flatMap(({ formula }) => formula ? [formula] : []), ["+KEY", "LVL × KEY", "your max HP"]);
+});
+
+test("the Core Shepherd spirit scales its dice and commands without changing the Blue spell", () => {
+  const core = JSON.parse(offlineHtml.match(/<script id="offline-spells" type="application\/json">(.*?)<\/script>/s)[1]);
+  const spirit = core.find(({ name }) => name === "Lifebinding Spirit");
+  const { lifebindingSpirit } = require("./character.js");
+  const commands = (level) => lifebindingSpirit(spirit, "Shepherd",
+    unlockedFeatures(classSheets.Shepherd.features, { level, subclass: "" }), level).commands;
+  assert.deepEqual(commands(4).map(({ name, actions, locked }) => [name, actions, Boolean(locked)]),
+    [["Harm", 1, false], ["Mend", 1, false], ["Assist me my friend!", 0, true]]);
+  assert.equal(commands(5).find(({ name }) => name === "Assist me my friend!").locked, false);
+  const current = (level, subclass) => characterSpellDescription(spirit, "Shepherd",
+    unlockedFeatures(classSheets.Shepherd.features, { level, subclass }), level);
+  const resolve = (text) => sheetRules.resolveSheetText(text, { key: 3, level: 20, maxHP: 30, spiritStats: { STR: 2, WIL: 3 } });
+  assert.match(resolve(current(4, "")), /Harm: 1 action\. Deal 1d8\+2 .*Mend: 1 action\. Restore 3 d20 HP to a Dying creature/);
+  assert.match(resolve(current(5, "Mercy")), /1d8\+4 .*3 d20 HP to a creature, even if it is not Dying.*Assist me my friend!/);
+  assert.match(resolve(current(20, "Malice")), /2d8\+10 radiant or necrotic.*crits on a 1.*6 d20 HP/);
+  const [, mend] = sheetRules.spellUseTrackers(spirit);
+  assert.equal(mend[2], 1);
+  assert.deepEqual(sheetRules.abilityUseLimits(mend[1], { WIL: 3 }), [{ max: 3, reset: "safe rest" }]);
+  const blue = blueSpellbook.spells.find(({ name }) => name === spirit.name);
+  assert.equal(characterSpellDescription(blue, "Shepherd", [], 20), blue.description);
+  assert.equal(sheetRules.spellUseTrackers(blue).length, 1);
 });
 
 test("Construct increases the Hit Die without replacing recorded HP gains", () => {

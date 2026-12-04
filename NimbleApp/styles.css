@@ -439,6 +439,9 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   background: transparent;
 }
 .play-form > span { font: 700 .85rem/1.2 Georgia, serif; letter-spacing: .08em; }
+.hero-sheet button.play-form-spirit { pointer-events: none; }
+.play-form-spirit > span { pointer-events: auto; }
+.play-form-spirit > span::after { content: ""; position: absolute; inset: auto 0 0; height: 38px; }
 .play-resource:hover > .sheet-breakdown, .play-resource:focus-within > .sheet-breakdown { visibility: visible; }
 .play-dice { border-top: 2px solid var(--play-line); }
 .play-dice-hint {
@@ -679,21 +682,42 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 }
 .play-mana-pool > .play-cell > :is(input, output) { grid-row: 1; font-variant-numeric: tabular-nums; }
 .play-ability small { color: var(--play-caption); }
-.character-feature-list > .play-ability:has(.form-boxes) { grid-column: 1 / -1; }
-.character-feature-list .form-boxes {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+.character-feature-list > .play-ability:has(.form-boxes),
+.spell-grid > .play-spell-card:has(.form-boxes) { grid-column: 1 / -1; }
+.hero-sheet .form-boxes {
+  display: grid; grid-template-columns: minmax(0, 1fr);
   gap: 8px; list-style: none; padding: 0; margin: 10px 0 0;
   clear: both;
+}
+.hero-sheet .shared-ability-options { margin: 0 8px 8px; }
+.hero-sheet .shared-pool-status { margin: 8px; }
+.nested-spell-options .form-choice::after { content: none; }
+.nested-spell-options .form-box:has(.form-choice:enabled) { cursor: pointer; }
+@media (min-width: 601px) {
+  .hero-sheet .nested-spell-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .form-boxes > .form-box {
   position: relative; min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--play-line); border-radius: 6px;
   background: var(--sheet-inset); font: .875rem/1.45 Arial, sans-serif;
 }
 .form-box h4, .form-tip-title { display: block; margin: 0; font: 700 1rem/1.2 Georgia, serif; }
+.nested-option-heading { margin-block-end: 4px; }
+.nested-option-heading > .play-cost { margin-inline-start: auto; }
 .hero-sheet .form-box button.form-choice {
   padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
 }
 .form-choice::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.spirit-commands .ability-use-trackers { margin-top: 6px; }
+.hero-sheet .spirit-commands { margin-block-end: 14px; }
+.spirit-note + .spirit-note { margin-block-start: 10px; }
+.spirit-summon-status {
+  display: inline-block; margin-block: 4px 8px; padding: 3px 8px; border: 1px solid currentColor;
+  border-radius: 999px; background: var(--sheet-inset); color: var(--play-caption); font: 700 .75rem/1.3 Arial, sans-serif;
+}
+.spirit-summon-status.summoned { color: var(--play-ready); }
+.play-spell-card.legends-tale-card { cursor: auto; }
+.legend-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.form-box.legend-summoned { background-color: color-mix(in srgb, var(--interaction-surface) 85%, var(--interaction-accent)); }
 .form-box:has(.form-choice:focus-visible) { outline: 2px solid var(--play-ready); outline-offset: 2px; }
 .form-box-meta { display: block; margin: 3px 0 8px; font-size: .75rem; font-weight: 700; }
 .form-box .form-box-meta { color: var(--play-caption); }
@@ -983,8 +1007,8 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   :root .page-frame :is(
     button:enabled:not(.form-choice, .play-point, .play-cast-control),
     select:enabled, input:enabled:not([type="checkbox"], [type="radio"], [type="range"]),
-    summary, a[href], .play-action-clickable, .play-spell-card,
-    .form-box:has(.form-choice:hover), .create-card, .play-condition-option,
+    summary, a[href], .play-action-clickable, .play-spell-card:not(.legends-tale-card),
+    .form-box:has(.form-choice:hover), .nested-spell-options .form-box:has(.form-choice:enabled), .create-card, .play-condition-option,
     .character-pick, .secret-toggle
   ):hover {
     background-color: color-mix(in srgb, var(--interaction-surface) 77%, var(--interaction-accent));

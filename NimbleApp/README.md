@@ -149,6 +149,22 @@ circles (such as Warding Bond's damage transfer) separately from casting. Track
 limits that apply to individual targets at the table. Hover, focus, or tap a
 dotted calculated value to see its original formula without using the ability
 or casting the spell. Dotted rule terms still open their definitions.
+Class-specific spells appear before shared spells on the character sheet.
+For Shepherds, this puts **Lifebinding Spirit** first. The Core spirit's **Mend**
+uses are based on WIL and refresh on a Safe Rest. Its card has separate
+**Harm**, **Mend**, and **Assist me my friend!** controls, with action costs in
+the top-right badges. Harm and Mend cost one action in combat; Mend also
+spends one use. Assist unlocks at level 5 and adds no action
+cost to the melee attack. Summoning the spirit does not use a command.
+The spell card and center-column marker show whether the spirit is summoned.
+Use the marker to correct the state manually.
+**Legend’s Tale** groups unlocked Legends into summon and Exert controls.
+Exert an active Legend from any play tab that shows the spell. Exert dismisses
+the Legend and spends an action in combat, but not in Exploration.
+Blue's **Nature’s Herald** presents Wraithvine and Serene Grace separately;
+they share one use per turn and do not recast the spell. Engineer gadgets
+separate standard and enhanced activations. Shaman Blessings and Homebrewer
+Menu Potions show their shared pool above the individual options.
 Learn or unlearn optional spells under **Feature Choices → Manage
 spell choices**. Select **Upload image** in the portrait square to upload a PNG, JPEG, or WebP.
 Drag the image or use the arrow keys to position it, then use **Zoom** and

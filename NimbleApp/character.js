@@ -314,6 +314,14 @@
     return { die, closeDice: punches && level >= 15 ? 4 : 2, melee: punches && level >= 11 };
   }
 
+  function spellClass(spell) {
+    if (spell.className) return spell.className;
+    if (spell.source === "blue") return blueRules.classSpells[spell.name];
+    if (spell.source && spell.source !== "core") return undefined;
+    if (["Hexbinder", "Shadowmancer", "Shepherd", "Songweaver"].includes(spell.school)) return spell.school;
+    if (spell.school === "Muscle Mage") return "Berserker";
+  }
+
   function availability(spell, character) {
     if (!character.className) return "available";
     const { className, subclass, level } = character;
@@ -555,7 +563,40 @@
     return null;
   }
 
-  function characterSpellDescription(spell, className, features) {
+  function lifebindingSpirit(spell, className, features, level) {
+    if (className === "Shepherd" && !spell.source && spell.school === "Shepherd" && spell.name === "Lifebinding Spirit") {
+      const has = (name) => features.some((feature) => feature.name === name);
+      const dice = has("Twilight Sage") ? 2 : 1;
+      const strength = 1 + Math.floor(level / 5);
+      const options = [];
+      if (has("Merciful Healing")) options.push("While you are Dying, the spirit can act once per round for free.");
+      if (has("Guardian Spirit")) options.push("Guardian Spirit: When you Interpose, you can spend a Mend use to have the spirit Interpose instead.");
+      if (has("Veilwalker’s Blessing")) options.push("Veilwalker’s Blessing: Once per Safe Rest, when you would drop to 0 HP, react to drop to 1 HP instead and have the spirit crit the attacker.");
+      const types = has("Harbinger of Decay") ? "radiant or necrotic" : "radiant";
+      const critical = [has("Deathbringer’s Touch") ? "The spirit also crits on a 1." : "",
+        has("Flameworker") ? "On crit: Smoldering." : "",
+        has("Living Ember") ? "Deal double damage to a Smoldering target, then clear Smoldering." : ""].filter(Boolean).join(" ");
+      const harm = `${dice}d8+${strength > 1 ? `${strength}×` : ""}STR ${types} damage (ignores Defense).`;
+      const mend = `${dice > 1 ? `${dice}×` : ""}WIL d20 HP to a ${has("Merciful Healing") ? "creature, even if it is not Dying" : "Dying creature"}.`;
+      const { groups } = /^(?<intro>.*?) It can:.*?(?<flavor>Flavor is Free\..*?) (?<rushed>Rushed Attacks and My Companion\?.*)$/s.exec(spell.description);
+      return {
+        ...groups,
+        options,
+        commands: [
+          { name: "Harm", actions: 1, description: [`Deal ${harm}`, critical].filter(Boolean).join(" ") },
+          { name: "Mend", actions: 1, description: `Restore ${mend}` },
+          { name: "Assist me my friend!", actions: 0, locked: !has("Assist Me, My Friend!"),
+            description: "Instead of having the spirit attack this round, add its Harm damage to one of your melee weapon attacks." }
+        ]
+      };
+    }
+  }
+
+  function characterSpellDescription(spell, className, features, level = 1) {
+    const spirit = lifebindingSpirit(spell, className, features, level);
+    if (spirit) return [spirit.intro, ...spirit.commands.filter(({ locked }) => !locked)
+      .map(({ name, actions, description }) => `${name}: ${actions ? `${actions} action. ` : ""}${description}`),
+      ...spirit.options, spirit.flavor, spirit.rushed].join(" ");
     if (!spell.source && spell.school === "Fire" && spell.name === "Enchant Weapon") {
       return spell.description.replace("on crit and gains (1/turn) +KEY damage.",
         "on a crit. Its wielder can apply +KEY bonus damage once per turn.");
@@ -682,10 +723,10 @@
     }
   }
 
-  const api = { classes, availability, explanation, castingResource, conduitCastingCost, hitDieMinimum, homebrewerPotionDice, deadeye, featureCategory, classTier, maxTier, featureChains,
+  const api = { classes, availability, spellClass, explanation, castingResource, conduitCastingCost, hitDieMinimum, homebrewerPotionDice, deadeye, featureCategory, classTier, maxTier, featureChains,
     featureSummary, direbeastForms, rageSummary, unlockedFeatures, resolveFeaturePicks, companionOptions, epicBoons,
     artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource, hasOngoingChoiceRules,
-    abilityUpgradeSummary, characterSpellDescription, arcaneCommandOptions };
+    abilityUpgradeSummary, characterSpellDescription, lifebindingSpirit, arcaneCommandOptions };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

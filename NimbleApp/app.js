@@ -43,7 +43,7 @@
   const glossary = new Map();
   const legendName = /(?:The Aegis|The Stiletto|The Mender|The Tactician|The Warlord|Old Oakum)\./;
   const spellLabels = new RegExp([
-    /\b(?:Range|Reach|Line|Damage|Concentration|High(?:er)? Levels|Upcast|On crit|On hit|On miss|On damage|Reaction|Exert(?: \(Reach \d+\))?):/,
+    /\b(?:Range|Reach|Line|Damage|Concentration|High(?:er)? Levels|Upcast|On crit|On hit|On miss|On damage|Reaction|Harm|Mend|Assist|Exert(?: \(Reach \d+\))?):/,
     /(?:^|(?<=[.!?]\s))(?:Castable only|Castable(?=\s+when\b)|Costs(?=\s+\d+\b))/,
     /(?:^|(?<=[.!?]\s))(?:Note\.|Example\.|Replacing a die\.|Flavor is Free\.|Minions\.|Shadow Limit\.|Smoldering\.|Hampered\.|Clobbered\.|D(?:44|66|88)(?: with advantage)?\.|Remember!|Dead\?|Rushed Attacks and My Companion\?|3\/FD\?)/,
     new RegExp(`(?:^|(?<=[.!?:]\\s))(?:(?:Legends you know|You also learn the following Legends|Learn the following Legends):|${legendName.source}|Banner Bearer\\.|LEVEL \\d+\\b)`),
@@ -290,17 +290,21 @@
     renderSpellGroups(results, matches);
   }
 
-  function renderSpellGroups(target, entries, decorateCard) {
-    for (const school of schools) {
-      const group = entries
-        .filter(({ spell }) => spell.school === school)
-        .sort((a, b) => Number(b.spell.tier === 0) - Number(a.spell.tier === 0));
+  function renderSpellGroups(target, entries, decorateCard, priority) {
+    const regular = priority ? entries.filter(({ spell }) => !priority(spell)) : entries;
+    const featured = priority ? entries.filter(({ spell }) => priority(spell)) : [];
+    const groups = [featured, regular].flatMap((batch) => schools.map((school) => ({
+      school, group: batch.filter(({ spell }) => spell.school === school),
+      split: batch === featured && regular.some(({ spell }) => spell.school === school)
+    })));
+    for (const { school, group, split } of groups) {
       if (!group.length) continue;
+      group.sort((a, b) => Number(b.spell.tier === 0) - Number(a.spell.tier === 0));
       const section = element("section", `school-section school-${school.toLowerCase().replace(/\s+/g, "-")}`);
       const heading = element("div", "school-heading");
       const icon = element("span", "school-icon", symbols[school] || "✦");
       icon.setAttribute("aria-hidden", "true");
-      const title = element("h2", "", `${school} Spells`);
+      const title = element("h2", "", split ? `${school} Class Spells` : `${school} Spells`);
       heading.append(icon, title, element("span", "school-count", `${group.length} ${group.length === 1 ? "SPELL" : "SPELLS"}`));
       section.append(heading);
       if (Object.hasOwn(oakSpells.schoolNotes, school) && group.some(({ spell }) => spell.source === "oak")) {
