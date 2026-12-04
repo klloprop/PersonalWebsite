@@ -16,8 +16,9 @@ const guestReference = hostedReference
 
 export const GET: APIRoute = ({ locals }) => {
 	const profileScope = locals.user && encodeURIComponent(locals.user.username);
-	const html = profileScope ? accountReference.replace('</head>', () =>
-		`<script data-profile-scope="${profileScope}">${accountScript}</script>\n</head>`) : guestReference;
+	const base = profileScope ? accountReference : guestReference;
+	const profileAttribute = profileScope ? ` data-profile-scope="${profileScope}"` : '';
+	const html = base.replace('</head>', () => `<script${profileAttribute}>${accountScript}</script>\n</head>`);
 	return new Response(html, {
 		headers: {
 			'Content-Type': 'text/html; charset=utf-8',

@@ -18,8 +18,9 @@
 		return data;
 	}
 
-	window.NimbleProfileStore = {
-		scope: document.currentScript.dataset.profileScope,
+	const { profileScope } = document.currentScript.dataset;
+	if (profileScope) window.NimbleProfileStore = {
+		scope: profileScope,
 		async load() {
 			const { profiles } = await request({}, 'Could not load your Tavern characters. Reload the Library to try again.');
 			return profiles;
@@ -48,6 +49,11 @@
 		const matchTheme = () => document.documentElement.classList.toggle('dark', host.classList.contains('dark'));
 		matchTheme();
 		new MutationObserver(matchTheme).observe(host, { attributes: true, attributeFilter: ['class'] });
+	} else {
+		const theme = window.matchMedia('(prefers-color-scheme: dark)');
+		const matchTheme = () => document.documentElement.classList.toggle('dark', theme.matches);
+		matchTheme();
+		theme.addEventListener('change', matchTheme);
 	}
 
 	const frame = window.frameElement;
@@ -57,10 +63,36 @@
 			if (!content) return;
 			document.documentElement.classList.add('tavern-autosize');
 
+			const host = window.parent;
+			const viewport = host.visualViewport;
+			const mobile = window.matchMedia('(max-width: 720px)');
+			let pendingDockUpdate;
+			const updateDock = () => {
+				if (pendingDockUpdate !== undefined) return;
+				pendingDockUpdate = window.requestAnimationFrame(() => {
+					pendingDockUpdate = undefined;
+					if (!mobile.matches) return;
+					// The iframe scrolls with the Library; pin its dock to the host's visible bottom.
+					const top = viewport?.offsetTop ?? 0;
+					const bottom = top + (viewport?.height ?? host.innerHeight);
+					const rect = frame.getBoundingClientRect();
+					const style = document.documentElement.style;
+					style.setProperty('--play-dock-bottom', `${Math.max(0, rect.bottom - bottom)}px`);
+					style.setProperty('--nimble-viewport-top', `${Math.max(0, top - rect.top)}px`);
+					style.setProperty('--nimble-viewport-height', `${Math.max(0, bottom - Math.max(top, rect.top))}px`);
+				});
+			};
+			host.addEventListener('scroll', updateDock, { passive: true });
+			host.addEventListener('resize', updateDock);
+			viewport?.addEventListener('resize', updateDock);
+			viewport?.addEventListener('scroll', updateDock);
+			mobile.addEventListener('change', updateDock);
+
 			// Measure the content, not the document viewport, so the iframe can shrink too.
 			new ResizeObserver(() => {
 				const height = Math.ceil(content.getBoundingClientRect().height);
 				if (height > 0) frame.style.setProperty('--nimble-content-height', `${height}px`);
+				updateDock();
 			}).observe(content, { box: 'border-box' });
 		});
 	}

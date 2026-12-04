@@ -185,7 +185,10 @@ creation or under **Advanced setup → Origin & abilities**. Fixed ancestry modi
 and Wound, are included in the displayed totals. Use **Override** for manual
 adjustments, including reallocating progression skill points and changing the
 maximum inventory slots. Edit the ancestry name on the dashboard for flavor; hover for
-the original name. **Inventory & languages** contains equipment, editable coins
+the original name. On mobile, Exploration, Actions, and Reactions share a bottom
+navigation row, with Inventory & languages beneath. In combat, action points and
+turn controls occupy two rows above the navigation. The character creator keeps
+its navigation visible while its choices scroll. **Inventory & languages** contains equipment, editable coins
 and used slots, plus known languages. Use **+** to add a catalog or custom item.
 Equip and unequip items without losing them, and edit names, supported stats,
 and notes in the item editor. Notes are not used in calculations. Use the

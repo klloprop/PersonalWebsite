@@ -191,13 +191,13 @@
         </div>
       </div>
       <div class="play-body">
-        <div class="play-tabs" role="tablist" aria-label="Play mode">
-          <button type="button" id="my-tab-exploration" role="tab" data-mode="exploration" aria-selected="true" aria-controls="my-play-panel">Exploration</button>
-          <button type="button" id="my-tab-actions" role="tab" data-mode="actions" aria-selected="false" aria-controls="my-play-panel" tabindex="-1">Actions</button>
-          <button type="button" id="my-tab-reactions" role="tab" data-mode="reactions" aria-selected="false" aria-controls="my-play-panel" tabindex="-1">Reactions</button>
-          <button type="button" id="my-tab-inventory" role="tab" data-mode="inventory" aria-selected="false" aria-controls="my-inventory-panel" tabindex="-1">Inventory &amp; languages</button>
-        </div>
-        <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
+        <div class="play-dock">
+          <div class="play-tabs" role="tablist" aria-label="Play mode">
+            <button type="button" id="my-tab-exploration" role="tab" data-mode="exploration" aria-selected="true" aria-controls="my-play-panel">Exploration</button>
+            <button type="button" id="my-tab-actions" role="tab" data-mode="actions" aria-selected="false" aria-controls="my-play-panel" tabindex="-1">Actions</button>
+            <button type="button" id="my-tab-reactions" role="tab" data-mode="reactions" aria-selected="false" aria-controls="my-play-panel" tabindex="-1">Reactions</button>
+            <button type="button" id="my-tab-inventory" role="tab" data-mode="inventory" aria-selected="false" aria-controls="my-inventory-panel" tabindex="-1">Inventory &amp; languages</button>
+          </div>
           <div id="my-turn" class="play-turn" hidden>
             <output id="my-actions-remaining" class="play-actions-remaining"></output>
             <div id="my-action-points" class="play-points" aria-label="Action points"></div>
@@ -206,6 +206,8 @@
               <button id="my-next-round" type="button">Next round</button>
             </div>
           </div>
+        </div>
+        <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
           <details id="my-encounter" class="play-encounter" hidden>
             <summary>Encounter controls</summary>
             <div class="play-encounter-buttons">

@@ -71,6 +71,20 @@
   const createButton = byId("my-create");
   const deleteButton = byId("my-delete");
   const editor = byId("my-character-title").closest(".library");
+  const mobileLayout = window.matchMedia("(max-width: 720px)");
+  const touchInput = window.matchMedia("(pointer: coarse)");
+  let inputSource = "";
+  editor.addEventListener("pointerdown", (event) => { inputSource = event.pointerType; }, true);
+  editor.addEventListener("keydown", () => { inputSource = "keyboard"; }, true);
+  function restoreSelectFocus(select) {
+    // Refocusing a replacement select while iOS closes its native picker can reopen it.
+    if (inputSource === "touch" || (touchInput.matches && inputSource !== "keyboard")) return;
+    select?.focus({ preventScroll: true });
+  }
+  const playDock = editor.querySelector(".play-dock");
+  new ResizeObserver(([entry]) => {
+    playDock.parentElement.style.setProperty("--play-dock-height", `${entry.borderBoxSize[0].blockSize}px`);
+  }).observe(playDock, { box: "border-box" });
   let profiles = {};
   let activeName = "";
   let savedSnapshot = "";
@@ -1458,8 +1472,10 @@
       resourceCards.push(playResourceHint("Resource", "Pilfered Power", "Pilfered Power", rules.castingResource(current).text));
     }
     if (pool?.separateDice !== undefined) {
-      resourceCards.push(playField("Current mana dice", "currentArtificerDice",
-        tracked("currentArtificerDice", pool.separateDice), { max: pool.separateDice }));
+      const dice = playField("Current mana dice", "currentArtificerDice",
+        tracked("currentArtificerDice", pool.separateDice), { max: pool.separateDice });
+      dice.classList.add("play-mana-dice");
+      resourceCards.push(dice);
     }
     resources.replaceChildren(...resourceCards);
     manaTracker.replaceChildren(...(pool?.currentKey ? [
@@ -1759,8 +1775,8 @@
       `${slots.filter(([key]) => Object.hasOwn(sheetRules.skills, sheet[key])).length} of ${slots.length} points assigned. Change any selection to reassign that point.`),
       field("Optional starting skill points (GM approval)", "extraSkillPoints", starterPointOptions, String(Math.min(4, Math.max(0, sheetRules.number(sheet.extraSkillPoints))))),
       sheetGrid(...slots.map(([key, label]) => field(label, key, skillOptions))));
-    if (focused) [...ancestryFields.querySelectorAll("select"), ...skillFields.querySelectorAll("select")]
-      .find((input) => input.dataset.sheetField === focused)?.focus({ preventScroll: true });
+    if (focused) restoreSelectFocus([...ancestryFields.querySelectorAll("select"), ...skillFields.querySelectorAll("select")]
+      .find((input) => input.dataset.sheetField === focused));
   }
 
     const heroic = {
@@ -1844,8 +1860,15 @@
       }
     }
     function placeManaTracker() {
-      const inSpells = playMode !== "inventory" && !byId("my-play-spells").hidden;
-      const mount = byId(inSpells ? "my-spell-limits" : "my-play-resources");
+      const inventory = playMode === "inventory";
+      const resources = byId("my-play-resources");
+      resources.querySelector(".play-mana-dice")?.toggleAttribute("hidden", inventory);
+      if (inventory) {
+        manaTracker.remove();
+        return;
+      }
+      const inSpells = !byId("my-play-spells").hidden;
+      const mount = inSpells ? byId("my-spell-limits") : resources;
       if (inSpells || manaTracker.childElementCount) {
         if (manaTracker.parentElement !== mount) mount.prepend(manaTracker);
       } else manaTracker.remove();
@@ -2213,7 +2236,7 @@
           renderCrafting(index);
         });
         crafting.append(field(`Upgrade ${index + 1} (+1 damage)`, select), node("p", "character-note", oakOptions.craftCosts[index]));
-        if (focusIndex === index) queueMicrotask(() => select.focus({ preventScroll: true }));
+        if (focusIndex === index) queueMicrotask(() => restoreSelectFocus(select));
       }
       if (focus && upgrades.includes("Knowledgeful")) {
         const select = node("select");
@@ -2506,7 +2529,7 @@
     const final = sheetRules.capstone(fresh);
     if (final) container.append(capstoneChoices(final, levelDraft, updateLevelChoiceStatus));
     updateLevelChoiceStatus();
-    if (focusKey) [...container.querySelectorAll("select")].find((item) => item.dataset.featurePick === focusKey)?.focus();
+    if (focusKey) restoreSelectFocus([...container.querySelectorAll("select")].find((item) => item.dataset.featurePick === focusKey));
   }
 
   function updateLevelChoiceStatus() {
@@ -3231,7 +3254,7 @@
           return;
         }
         render();
-        [...featureChoices.querySelectorAll("select")].find((item) => item.dataset.featurePick === key)?.focus();
+        restoreSelectFocus([...featureChoices.querySelectorAll("select")].find((item) => item.dataset.featurePick === key));
       }
       const shown = new Set();
       const makeFeatureList = (items) => {
@@ -3849,6 +3872,7 @@
     const field = node("label", "sheet-control", label);
     const input = node(choices ? "select" : "input");
     if (choices) {
+      input.dataset.createChoice = key;
       for (const [value, caption] of choices) input.add(new Option(caption, value));
     } else if (type === "number") {
       input.type = type;
@@ -3865,7 +3889,8 @@
     return field;
   }
 
-  function renderCreateStep() {
+  function renderCreateStep(focusedChoice) {
+    const scrollTop = focusedChoice ? createFields.scrollTop : 0;
     createError.textContent = "";
     byId("my-create-progress").textContent = `Step ${createStep + 1} of ${createSteps.length}`;
     createTitle.textContent = createSteps[createStep];
@@ -3934,19 +3959,15 @@
       const hasUtility = sheetRules.activeBackgrounds(draft).some((name) => backgrounds.get(name)?.utilitySpell);
       if (!hasUtility) draft.backgroundSpell = "";
       const secondField = hasSecond ? createField("Second background (GM approval)", "secondBackground", {
-        choices: [["", "None"], ...secondOptions], change: () => {
-          renderCreateStep();
-          createFields.querySelector('[name="create-secondBackground"]').focus();
-        }
+        choices: [["", "None"], ...secondOptions], change: () => renderCreateStep("secondBackground")
       }) : null;
-      if (secondField) secondField.querySelector("select").name = "create-secondBackground";
       const languages = languageChoices(int, draft, draft);
       const ancestryOptions = sheetRules.ancestryChoices(draft, ancestry?.size);
       const selection = ([key, label, values]) => {
         if (!values.includes(draft[key])) delete draft[key];
         return createField(label, key, { choices: [["", "Choose"], ...values.map((value) =>
           [value, key === "shiftingSkill" ? `${value} (${sheetRules.skills[value]})` : value])],
-          required: true, change: key.startsWith("language:") ? () => renderCreateStep() : undefined });
+          required: true, change: key.startsWith("language:") ? () => renderCreateStep(key) : undefined });
       };
       createFields.replaceChildren(
         ...[secondField, hasUtility ? createField("Background Utility Spell", "backgroundSpell", {
@@ -3954,7 +3975,9 @@
         }) : null].filter(Boolean),
         hint(`Automatic languages: ${sheetRules.knownLanguages("", draft.ancestry, int, {}, [], draft)}.`),
         sheetGrid(...ancestryOptions.map(selection), ...languages.map(selection)),
-        createField("Optional starting skill points (GM approval)", "extraSkillPoints", { choices: starterPointOptions, change: () => renderCreateStep() }),
+        createField("Optional starting skill points (GM approval)", "extraSkillPoints", {
+          choices: starterPointOptions, change: () => renderCreateStep("extraSkillPoints")
+        }),
         sheetGrid(...sheetRules.skillSlots(1, draft).map(([key, label]) => createField(label, key, {
           choices: skillOptions.map(([value, name]) => [value, value ? `${name} (${sheetRules.skills[value]})` : name]), required: true
         }))));
@@ -3982,7 +4005,12 @@
       ]) review.append(node("li", "", text));
       createFields.replaceChildren(createField("Character name", "name", { required: true }), review);
     }
-    createTitle.focus();
+    createFields.scrollTop = scrollTop;
+    if (focusedChoice) {
+      restoreSelectFocus([...createFields.querySelectorAll("select")].find((select) => select.dataset.createChoice === focusedChoice));
+    } else {
+      createTitle.focus({ preventScroll: mobileLayout.matches });
+    }
   }
 
   function sizeCreateDialog() {
@@ -4002,7 +4030,10 @@
     createDialog.showModal();
     renderCreateStep();
     sizeCreateDialog();
-    createTitle.scrollIntoView({ block: "start", behavior: "instant" });
+    if (!mobileLayout.matches) createTitle.scrollIntoView({ block: "start", behavior: "instant" });
+    else if (window.frameElement?.getBoundingClientRect().top > 0) {
+      window.frameElement.scrollIntoView({ block: "start", behavior: "instant" });
+    }
     createSizeObserver.observe(createDialog, { box: "border-box" });
     window.addEventListener("resize", sizeCreateDialog);
   });
