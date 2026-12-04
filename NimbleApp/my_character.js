@@ -1496,10 +1496,68 @@
       input.parentElement.title = input.disabled ? `Immune to ${input.value}` : catalog.find(([name]) => name === input.value)[1];
     }
   }
+  const inCombatTab = () => playMode === "actions" || playMode === "reactions";
+  const remainingActions = () => tracked("currentActions", Math.max(0, sheetTotals.metrics.Actions.total));
+  const actionShortfall = (cost) => cost > remainingActions()
+    ? `Not enough actions: ${cost} needed, ${remainingActions()} remaining.` : "";
+  function spendActions(cost) {
+    if (cost) sheet.currentActions = String(remainingActions() - cost);
+  }
+
+  function cardClick(event) {
+    return !event.defaultPrevented && !event.target.closest("button, a, summary, label, input, select, textarea, .feature-term") &&
+      window.getSelection()?.isCollapsed;
+  }
+
+  function addActionControl(card, badge, name, costLabelForMode) {
+    const status = node("p", "play-cast-popup");
+    status.setAttribute("role", "status");
+    const shortcut = node("button", "play-cast-control");
+    shortcut.type = "button";
+    card.append(shortcut, status);
+    let costs = [];
+    let feedbackTimer;
+    const use = (cost) => {
+      const error = actionShortfall(cost);
+      clearTimeout(feedbackTimer);
+      status.textContent = error;
+      if (error) feedbackTimer = setTimeout(() => { status.textContent = ""; }, 3500);
+      if (error || !cost) return;
+      spendActions(cost);
+      autosave();
+      renderActionPoints();
+    };
+    shortcut.addEventListener("click", () => { if (costs.length === 1) use(costs[0]); });
+    const update = () => {
+      const labels = costLabelForMode(playMode).split(" / ");
+      costs = inCombatTab() ? [...new Set(labels.map(sheetRules.actionCount).filter((cost) => cost !== undefined))] : [];
+      shortcut.hidden = costs.length !== 1;
+      if (costs.length === 1) shortcut.textContent = `Use ${name}: ${sheetRules.actionCostLabel(costs[0])}`;
+      if (costs.length > 1) badge.replaceChildren(...labels.flatMap((label, index) => {
+        const cost = sheetRules.actionCount(label);
+        const control = cost === undefined ? label : node("button", "play-cost-option", label);
+        if (typeof control !== "string") {
+          control.type = "button";
+          control.setAttribute("aria-label", `Use ${name}: ${label}`);
+          control.addEventListener("click", () => use(cost));
+        }
+        return index ? [" / ", control] : [control];
+      }));
+      card.classList.toggle("play-action-clickable", costs.length === 1);
+      status.textContent = "";
+    };
+    card.addEventListener("click", (event) => {
+      if (costs.length === 1 && cardClick(event)) use(costs[0]);
+    });
+    updateActionControls.set(card, update);
+    update();
+  }
+  const updateActionControls = new WeakMap();
+
   function renderActionPoints() {
     const metric = sheetTotals.metrics.Actions;
     const max = Math.max(0, metric.total);
-    const current = tracked("currentActions", max);
+    const current = remainingActions();
     byId("my-actions-remaining").textContent = `${current} ${current === 1 ? "action" : "actions"} remaining`;
     const bar = byId("my-action-points");
     bar.replaceChildren();
@@ -1650,6 +1708,10 @@
       const header = node("div", "play-card-heading");
       title.replaceWith(header);
       header.append(title, badge);
+      const costLabel = (mode) => badge.dataset[mode] || "";
+      if (["actions", "reactions"].some((mode) => costLabel(mode).split(" / ").some((label) => sheetRules.actionCount(label) !== undefined))) {
+        addActionControl(item, badge, title.textContent, costLabel);
+      }
     }
     function applyPlayFilter() {
       const matches = (item) => item.dataset.playMode.split(" ").includes(playMode);
@@ -1660,6 +1722,7 @@
           cost.textContent = cost.dataset[playMode] || "";
           cost.hidden = !cost.textContent;
         }
+        updateActionControls.get(card)?.();
       }
       byId("my-play-spells").hidden = !spellOutput.querySelector("[data-play-mode]:not([hidden])");
       for (const section of editor.querySelectorAll("#my-unlocks .ability-category, #my-origin-abilities > section, #my-spells .school-section")) {
@@ -1696,14 +1759,18 @@
         tab.tabIndex = selected ? 0 : -1;
         tab.setAttribute("aria-selected", String(selected));
       }
-      byId("my-heroic-actions").replaceChildren(...(heroic[playMode] || []).map(([name, text, image]) => {
+      const canCast = Boolean(spellOutput.querySelector(".play-spell-card"));
+      byId("my-heroic-actions").replaceChildren(...(heroic[playMode] || [])
+        .filter(([name]) => name !== "Cast a Spell" || canCast).map(([name, text, image]) => {
         const card = node("article", "play-action-card");
         const content = node("div", "play-action-content");
         const header = node("div", "play-card-heading");
-        header.append(node("h4", "", name), node("span", "play-cost", name === "Cast a Spell" ? "Varies by spell" : "1 action"));
+        const cost = node("span", "play-cost", name === "Cast a Spell" ? "Varies by spell" : "1 action");
+        header.append(node("h4", "", name), cost);
         content.append(header, node("p", "", text));
         if (image) card.append(icon(image));
         card.append(content);
+        if (name !== "Cast a Spell") addActionControl(card, cost, name, () => cost.textContent);
         return card;
       }));
       renderWeaponActions();
@@ -1720,7 +1787,8 @@
         const attack = weaponAttack(weapon);
         const stats = attack?.damage.map(({ stat }) => stat).join("/");
         const header = node("header", "play-card-heading");
-        header.append(node("h4", "", stats ? `${weapon.name} (${stats})` : weapon.name), node("span", "play-cost", "1 action"));
+        const cost = node("span", "play-cost", "1 action");
+        header.append(node("h4", "", stats ? `${weapon.name} (${stats})` : weapon.name), cost);
         card.append(header);
         if (attack) {
           const damage = node("div", "play-attack-row play-damage-line");
@@ -1748,6 +1816,7 @@
         appendExpansionEquipmentDetails(card, weapon);
         if (weapon.notes) card.append(node("p", "inventory-notes", weapon.notes));
         else if (!attack) card.append(node("p", "", "Use this weapon’s recorded attack rules."));
+        addActionControl(card, cost, weapon.name, () => cost.textContent);
         cards.append(card);
       }
     }
@@ -2430,9 +2499,8 @@
     casting.dataset.exploration = casting.dataset.actions = actions
       ? sheetRules.actionCostLabel(actions[1]) : spell.casting_time || "";
     if (timing.modes.includes("reactions")) {
-      const cost = sheetRules.abilityCost(spell, "reactions");
-      casting.dataset.reactions = spell.reactionMana !== undefined ? `Reaction (+${spell.reactionMana} mana)`
-        : cost === "Passive" ? "1 action" : cost;
+      const cost = sheetRules.actionCostLabel(sheetRules.spellActionCost(spell, "reactions"), "reaction");
+      casting.dataset.reactions = spell.reactionMana !== undefined ? `${cost} (+${spell.reactionMana} mana)` : cost;
       if (!timing.modes.includes("actions")) casting.dataset.exploration = casting.dataset.reactions;
     }
     if (!casting.parentElement) card.querySelector(".spell-heading").append(casting);
@@ -2450,6 +2518,17 @@
     const status = node("p", "play-cast-popup");
     status.setAttribute("role", "status");
     button.type = "button";
+    let target;
+    if (timing.modes.includes("reactions") &&
+        sheetRules.spellActionCost(spell, "reactions", true) !== sheetRules.spellActionCost(spell, "reactions")) {
+      const control = node("label", "blue-upcast", "Reaction target ");
+      control.dataset.playMode = "reactions exploration";
+      target = node("select");
+      target.add(new Option("Another creature", "other"));
+      target.add(new Option("Yourself (free reaction)", "self"));
+      control.append(target);
+      card.append(control);
+    }
     let upcast;
     if (spell.source === "blue" && (spell.tier > 0 || spell.is_utility)) {
       const max = rules.maxTier(character());
@@ -2477,9 +2556,23 @@
       popupTimer = setTimeout(() => { status.textContent = ""; }, cast ? 1800 : 3500);
     };
     card.addEventListener("click", (event) => {
-      if (event.target !== button &&
-          (event.defaultPrevented || event.target.closest("button, a, summary, label, input, select, textarea") ||
-           !window.getSelection()?.isCollapsed)) return;
+      if (event.target !== button && !cardClick(event)) return;
+      const actionCost = inCombatTab() ? (sheetRules.spellActionCost(spell, playMode, target?.value === "self") ?? 0) : 0;
+      const shortfall = actionShortfall(actionCost);
+      if (shortfall) {
+        feedback(`${spell.name}: ${shortfall}`, event);
+        return;
+      }
+      const commitCast = (key, value) => {
+        spendActions(actionCost);
+        if (key) {
+          writeSheet(key, String(value));
+          refreshPlay();
+        } else if (actionCost) {
+          autosave();
+          renderActionPoints();
+        }
+      };
       const current = character();
       const mystic = mysticSelection(current);
       const isMysticSpell = Boolean(mystic.stat && spell.school === mystic.school && spell.tier <= oakOptions.tier(current.subclass, current.level));
@@ -2503,20 +2596,20 @@
           feedback(`Not enough ${unit} to cast ${spell.name} (${hpCost} needed).`, event);
           return;
         }
-        if (hpCost) {
-          writeSheet(key, String(remaining - hpCost));
-          refreshPlay();
-        }
+        if (hpCost) commitCast(key, remaining - hpCost);
+        else commitCast();
         feedback(`Cast ${spell.name}${hpCost ? `: spent ${hpCost} ${unit}` : " without sacrificing HP"}.`, event, true);
         return;
       }
       const pool = manaPool(current);
       if (current.className === "Shadowmancer" && !isMysticSpell && cost) {
-        feedback(`${spell.name} uses Pilfered Power; no mana was spent.`, event);
+        commitCast();
+        feedback(`${spell.name}: track Pilfered Power separately. No mana was spent.`, event, true);
         return;
       }
       if ((pool?.label !== "Mana" || (pool.separateDice !== undefined && !isMysticSpell)) && cost) {
-        feedback(`${spell.name} uses class-specific casting rules; no mana was spent.`, event);
+        commitCast();
+        feedback(`${spell.name}: track the class-specific casting cost separately. No mana was spent.`, event, true);
         return;
       }
       const remaining = pool?.currentKey ? pool.total : pool ? tracked("currentMana", pool.total) : 0;
@@ -2524,10 +2617,8 @@
         feedback(`Not enough mana to cast ${spell.name} (${cost} needed).`, event);
         return;
       }
-      if (cost) {
-        writeSheet(pool.currentKey || "currentMana", String(remaining - cost));
-        refreshPlay();
-      }
+      if (cost) commitCast(pool.currentKey || "currentMana", remaining - cost);
+      else commitCast();
       feedback(`Cast Spell: ${spell.name}${castTier > spell.tier ? ` (tier ${castTier})` : ""}`, event, true);
     });
     card.prepend(button);
@@ -3522,43 +3613,35 @@
       ]) review.append(node("li", "", text));
       createFields.replaceChildren(createField("Character name", "name", { required: true }), review);
     }
-    createFields.scrollTop = 0;
     createTitle.focus();
   }
 
-  const createFrame = window.frameElement?.matches(".nimble-reference") ? window.frameElement : null;
-  const createViewport = createFrame ? window.parent : null;
-
-  function positionCreateDialog() {
-    if (!createFrame || !createDialog.open) return;
-    const height = createViewport.innerHeight;
-    createFrame.style.setProperty("--nimble-dialog-height", `${height}px`);
-    const rect = createFrame.getBoundingClientRect();
-    const top = Math.max(0, -rect.top);
-    const bottom = Math.min(rect.height, height - rect.top);
-    if (bottom - top <= 16) return;
+  function sizeCreateDialog() {
+    if (!createDialog.open) return;
+    const top = editor.getBoundingClientRect().top + window.scrollY;
     createDialog.style.setProperty("--create-top", `${top + 8}px`);
-    createDialog.style.setProperty("--create-height", `${bottom - top - 16}px`);
+    // A top-layer dialog is out of flow; reserve its height for page and iframe resizing.
+    const height = Math.ceil(createDialog.getBoundingClientRect().height) + 16;
+    editor.style.setProperty("--create-page-height", `${height}px`);
   }
+  const createSizeObserver = new ResizeObserver(sizeCreateDialog);
 
   createButton.addEventListener("click", () => {
     draft = { className: "", ancestry: "", background: "", equipment: "class", name: "", extraSkillPoints: "0" };
     createStep = 0;
+    createDialog.style.setProperty("--create-top", `${editor.getBoundingClientRect().top + window.scrollY + 8}px`);
     createDialog.showModal();
-    positionCreateDialog();
-    if (createFrame && createFrame.getBoundingClientRect().top > createViewport.innerHeight / 4) {
-      createFrame.scrollIntoView({ block: "start", behavior: "instant" });
-      positionCreateDialog();
-    }
-    createViewport?.addEventListener("scroll", positionCreateDialog, { passive: true });
-    createViewport?.addEventListener("resize", positionCreateDialog);
     renderCreateStep();
+    sizeCreateDialog();
+    createTitle.scrollIntoView({ block: "start", behavior: "instant" });
+    createSizeObserver.observe(createDialog, { box: "border-box" });
+    window.addEventListener("resize", sizeCreateDialog);
   });
   createDialog.addEventListener("close", () => {
     if (createDialog.open) return;
-    createViewport?.removeEventListener("scroll", positionCreateDialog);
-    createViewport?.removeEventListener("resize", positionCreateDialog);
-    createFrame?.style.removeProperty("--nimble-dialog-height");
+    createSizeObserver.disconnect();
+    window.removeEventListener("resize", sizeCreateDialog);
+    editor.style.removeProperty("--create-page-height");
     draft = null;
   });
   createDialog.addEventListener("cancel", (event) => {

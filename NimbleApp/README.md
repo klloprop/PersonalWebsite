@@ -91,13 +91,20 @@ or **Oak** in pickers and use matching blue or green accents in the reference.
 On the combat tabs, open **Encounter controls** to start or end an encounter
 and apply class-specific tracker resets. Resolve dice rolls and effects on
 other creatures at the table.
+On **Actions** and **Reactions**, click an action, attack, ability, or spell
+to spend its listed actions. If an ability lists different costs, click
+the cost you want to use. A spell won't spend mana or HP if you lack the
+actions to cast it. The **Exploration** tab doesn't spend action points.
+Clickable cards and controls use a lighter fill on hover and a tint when
+selected; keyboard focus still has an outline.
 Turning off a source does not remove choices from
 saved characters. The buttons remember their settings in the current browser
 (separately for each Tavern account). A solid blue or green button is on;
 a neutral button with a dashed outline is off.
 
 Select **Create Character** to choose a class, ancestry and background, base
-stats, and starting equipment in order. Review and name the character to save
+stats, and starting equipment in order. Each step expands to fit its content;
+scroll the page to reach the wizard controls. Review and name the character to save
 it and open its level 1 sheet. Back preserves your choices; Cancel leaves the
 current sheet unchanged. For imported or higher-level characters, use the
 manual sheet controls and **Save manual sheet** instead.

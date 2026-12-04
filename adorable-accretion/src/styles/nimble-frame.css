@@ -44,9 +44,6 @@
 	border: 1px solid var(--rule);
 	border-radius: 6px;
 }
-.tavern-reference .page-nav a[aria-current="page"],
-.tavern-reference .school-button.active,
-.tavern-reference .tier-button.active,
 .tavern-reference #my-save:not(:disabled) {
 	color: #fffaf1;
 	background: var(--active);

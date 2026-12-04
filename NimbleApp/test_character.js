@@ -360,6 +360,19 @@ test("play spell timing separates defense reactions, dual-mode casting and ritua
   assert.deepEqual(timing("Spend one hour preparing.", "1 hour", 2).modes, ["exploration"]);
 });
 
+test("spell action costs are independent of mana and include free self reactions", () => {
+  const defense = { tier: 3, casting_time: "0 Actions", description: "Castable only while Defending." };
+  assert.equal(sheetRules.spellActionCost(defense, "reactions"), 0);
+  const dual = { tier: 0, casting_time: "2 Actions", description: "Cast as a Reaction for 3 mana." };
+  assert.equal(sheetRules.spellActionCost(dual, "actions"), 2);
+  assert.equal(sheetRules.spellActionCost(dual, "reactions"), 1);
+  const shield = { tier: 1, casting_time: "2 Actions", description: "Reaction when the target Defends (0 actions on yourself)." };
+  assert.deepEqual(sheetRules.spellTiming(shield).modes, ["exploration", "reactions"]);
+  assert.equal(sheetRules.spellActionCost(shield, "reactions"), 2);
+  assert.equal(sheetRules.spellActionCost(shield, "reactions", true), 0);
+  assert.equal(sheetRules.spellActionCost({ casting_time: "1 hour" }, "actions"), undefined);
+});
+
 test("combat passives can appear in both combat tabs without promoting exploration or active abilities", () => {
   const exploration = new Set(["exploration"]);
   assert.equal(sheetRules.isCombatPassive("", "Gain advantage on ranged attacks.", exploration), true);
@@ -373,6 +386,7 @@ test("ability cost labels distinguish explicit costs, triggered effects, and mis
   assert.equal(sheetRules.abilityCost({ activation: "0 Actions" }, "actions"), "Free action");
   assert.equal(sheetRules.abilityCost({ description: "Free Reaction. Help an ally." }, "reactions"), "Free reaction");
   assert.equal(sheetRules.abilityCost({ description: "Reaction. Push your ally." }, "reactions"), "1 action");
+  assert.equal(sheetRules.abilityCost({ description: "Reaction when an ally is hit." }, "reactions"), "1 action");
   assert.equal(sheetRules.abilityCost({ description: "2 actions: Reaction." }, "reactions"), "2 actions");
   assert.equal(sheetRules.abilityCost({ description: "Castable only while Defending." }, "reactions"), "When Defending");
   assert.equal(sheetRules.abilityCost({ activation: "Passive" }, "actions"), "Passive");

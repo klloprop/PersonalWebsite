@@ -435,7 +435,7 @@
 
   function spellTiming(spell) {
     const text = spell.description || "";
-    const reactionOnly = /\bReaction:|^Castable only while Defending\b/i.test(text);
+    const reactionOnly = /\bReaction(?=:|\s+(?:when|to|on)\b)|^Castable only while Defending\b/i.test(text);
     const reactionAlso = spell.reactionMana !== undefined || /\bcast (?:as a Reaction|while Defending)\b/i.test(text);
     const modes = ["exploration"];
     if (!reactionOnly && /\bactions?\b/i.test(spell.casting_time || "")) modes.push("actions");
@@ -452,7 +452,8 @@
       const paid = text.match(/\b(\d+) actions?\s*[:,–—-]?\s*reaction\b/i);
       if (paid) return actionCostLabel(paid[1], "reaction");
       if (/\b(?:when(?:ever)? you defend|while defending)\b/i.test(text) && !/\bReaction\b/i.test(activation)) return "When Defending";
-      if (/\breaction\b/i.test(activation) || /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?reaction[.:]|\bas a reaction\b/i.test(text)) return "1 action";
+      if (/\breaction\b/i.test(activation) ||
+          /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?reaction(?:[.:]|\s+(?:when|to|on)\b)|\bas a reaction\b/i.test(text)) return "1 action";
     }
     if (/\bfree action\b/i.test(activation) || /\bas a free action\b|(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?free action:/i.test(description)) return "Free action";
     const paid = activation.match(/^\s*(\d+)\s+actions?\b/i) ||
@@ -466,6 +467,20 @@
   function actionCostLabel(count, free = "action") {
     const n = Number(count);
     return n === 0 ? `Free ${free}` : `${n} ${n === 1 ? "action" : "actions"}`;
+  }
+
+  function actionCount(label) {
+    const paid = label.match(/^(\d+) actions?$/i);
+    return paid ? Number(paid[1]) : /^free (?:action|reaction)$/i.test(label) ? 0 : undefined;
+  }
+
+  function spellActionCost(spell, mode, self = false) {
+    const listed = (spell.casting_time || "").match(/^(\d+) actions?$/i);
+    const base = listed ? Number(listed[1]) : undefined;
+    if (mode !== "reactions") return base;
+    if (self && /\b0 actions on yourself\b/i.test(spell.description)) return 0;
+    if (spellTiming(spell).modes.includes("actions")) return actionCount(abilityCost(spell, mode)) ?? 1;
+    return base ?? actionCount(abilityCost(spell, mode)) ?? 1;
   }
 
   function abilityUseLimits(text, values) {
@@ -501,7 +516,7 @@
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, abilityCost, actionCostLabel, abilityUseLimits, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
