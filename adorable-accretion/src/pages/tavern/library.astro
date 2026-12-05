@@ -181,6 +181,17 @@ function fileIcon(ext: string): string {
 				padding: 0 !important;
 			}
 			#library-nimble.has-nimble-dock { padding-bottom: var(--nimble-dock-height, 0px) !important; }
+			#library-nimble.has-dice-rail {
+				--dice-rail-width: 68px;
+				width: min(100% - 12px, 1240px);
+			}
+			#library-nimble.has-dice-rail .nimble-reference {
+				margin-inline-start: var(--dice-rail-width);
+				width: calc(100% - var(--dice-rail-width));
+			}
+			@media (max-width: 480px) {
+				#library-nimble.has-dice-rail { --dice-rail-width: 60px; }
+			}
 			#library-nimble .library-header { margin-bottom: 0.5rem; }
 			#library-nimble > :is(.library-header, p) { padding-inline: 6px; }
 			.nimble-reference {

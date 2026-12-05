@@ -64,6 +64,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			const blocked = creator.hasAttribute('open') || keyboard;
 			dock.hidden = !active || !mobile.matches || blocked;
 			if (diceRoller) {
+				panel.classList.toggle('has-dice-rail', active);
 				diceRoller.hidden = !active || blocked;
 				if (!active) diceRoller.open = false;
 			}
@@ -137,6 +138,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			dock.removeEventListener('click', click);
 			doc.documentElement.classList.remove('tavern-host-dock');
 			panel.classList.remove('has-nimble-dock');
+			panel.classList.remove('has-dice-rail');
 		};
 	}
 
