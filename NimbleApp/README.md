@@ -134,9 +134,10 @@ Ability scores stay aligned with or without a KEY badge.
 Skill tiles use thicker inward outlines without changing the grid. In light mode,
 setup, dashboard tiles, and character cards use warm off-white surfaces, with colored
 attribute labels and amber tones for hover and selection. Dark-mode ability
-and spell cards use warm off-white text.
-To change both together, edit `--warm-white` at the top of `styles.css`
-(currently `#fffaf2`), then run `python -B -m NimbleApp.build_offline` from
+and spell cards use warm off-white text. In dark-mode Character Setup, editable
+values use warm off-white and labels use the same color as ability headings.
+To change both together, edit `--warm-white` at the top of `styles.css`,
+then run `python -B -m NimbleApp.build_offline` from
 the repository root to update the bundle used by the Tavern.
 On phones, health and Hit Dice each get their own row, and
 skills are listed in two columns. **Override** unlocks calculated totals without

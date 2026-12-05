@@ -53,6 +53,19 @@
 	color: #fffaf1;
 	background: var(--active);
 }
+.tavern-reference.dark :is(.character-setup, #my-create-dialog) {
+	--muted: var(--ink);
+	color: var(--ink);
+}
+.tavern-reference.dark :is(.character-setup, #my-create-dialog) :is(
+	input:not([readonly], [disabled], [type="checkbox"], [type="radio"]),
+	textarea:not([readonly], [disabled]), select:enabled
+) {
+	color: var(--warm-white);
+}
+.tavern-reference.dark :is(#my-create, #my-save:not(:disabled)) {
+	color: var(--ink);
+}
 .tavern-reference button:disabled { opacity: .65; cursor: not-allowed; }
 .tavern-reference :focus-visible,
 .tavern-reference .search-input:focus-within { outline-color: var(--focus); }
