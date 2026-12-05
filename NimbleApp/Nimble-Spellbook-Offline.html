@@ -515,10 +515,12 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 [data-stat="INT"] { --stat-color: #474f5c; }
 [data-stat="WIL"] { --stat-color: #98661c; }
 :root:not(.dark) .play-dashboard .play-cell[data-stat] {
-  --stat-border: color-mix(in srgb, var(--stat-color) 85%, var(--warm-white));
-  --stat-fill: color-mix(in srgb, var(--stat-color) 40%, white);
   --stat-label-ink: var(--play-text);
 }
+:root:not(.dark) .play-dashboard [data-stat="STR"] { --stat-fill: #c77d80; --stat-border: #975054; }
+:root:not(.dark) .play-dashboard [data-stat="DEX"] { --stat-fill: #879f82; --stat-border: #526d50; }
+:root:not(.dark) .play-dashboard [data-stat="INT"] { --stat-fill: #8594ad; --stat-border: #576984; }
+:root:not(.dark) .play-dashboard [data-stat="WIL"] { --stat-fill: #c69957; --stat-border: #96651f; }
 .play-attributes, .play-skills { display: grid; gap: 7px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .play-skills { position: relative; grid-template-columns: repeat(10, minmax(0, 1fr)); }
 .play-dashboard .play-attributes .play-cell {
