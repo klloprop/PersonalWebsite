@@ -132,9 +132,12 @@ Hover or focus the dotted-underlined names for a quick rules reference.
 classes' Safe Rest rules for swapping choices are also visible in **Exploration**.
 Ability scores stay aligned with or without a KEY badge.
 Skill tiles use thicker inward outlines without changing the grid. In light mode,
-setup, dashboard tiles, and character cards use white surfaces, with colored
+setup, dashboard tiles, and character cards use warm off-white surfaces, with colored
 attribute labels and amber tones for hover and selection. Dark-mode ability
-and spell cards use white text.
+and spell cards use warm off-white text.
+To change both together, edit `--warm-white` at the top of `styles.css`
+(currently `#fffaf2`), then run `python -B -m NimbleApp.build_offline` from
+the repository root to update the bundle used by the Tavern.
 On phones, health and Hit Dice each get their own row, and
 skills are listed in two columns. **Override** unlocks calculated totals without
 altering the underlying class rules. Use **Safe Rest** in GM-approved lodging, or spend

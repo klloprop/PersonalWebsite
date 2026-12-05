@@ -7,6 +7,7 @@
   <title>Nimble Spellbook | Offline</title>
   <style>:root {
   color-scheme: light;
+  --warm-white: #fff4e2;
   --ink: #29231f;
   --muted: #796a60;
   --rule: #cbb8a4;
@@ -269,7 +270,7 @@ h1, h2, h3, p { margin-top: 0; }
 }
 .sheet-ability-edit { font-size: .9em; margin-top: 4px; }
 .hero-sheet {
-  --play-fill: #fff;
+  --play-fill: var(--warm-white);
   --play-line: #88612c;
   --play-text: #352305;
   --play-caption: #68491f;
@@ -287,10 +288,10 @@ h1, h2, h3, p { margin-top: 0; }
 .tavern-reference.dark .hero-sheet {
   --play-fill: #3a2818;
   --play-line: #f6c07a;
-  --play-text: #fff;
-  --play-caption: rgb(255 255 255 / 80%);
+  --play-text: var(--warm-white);
+  --play-caption: color-mix(in srgb, var(--play-text) 80%, transparent);
   --play-hint-fill: #21160e;
-  --play-hint-text: #fff;
+  --play-hint-text: var(--play-text);
   --play-ready: #f6c07a;
   --play-formula-ink: #ffd08a;
   --play-form-active-fill: #965423;
@@ -1056,8 +1057,8 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
 .source-link { display: inline-block; margin-top: 13px; color: #977365; font: 700 9px/1.4 Arial, sans-serif; letter-spacing: .08em; text-decoration: none; }
 
 :root:not(.dark) [aria-labelledby="my-character-title"] {
-  --card: #fff;
-  --inset: #fff;
+  --card: var(--warm-white);
+  --inset: var(--warm-white);
 }
 :root:not(.dark) [aria-labelledby="my-character-title"] :is(
   .character-options, #my-create-dialog, .class-sheet-note, .school-notes, .ability-progression,
