@@ -372,7 +372,7 @@ h1, h2, h3, p { margin-top: 0; }
 .play-cell, .play-action-card, .hero-sheet button:not(.play-point, .play-wound-dot, .school-button, .glossary-term),
 #my-condition-picker > summary, #my-play-wounds, .hero-sheet .sheet-panel,
 .hero-sheet .sheet-item, .hero-sheet .sheet-panel .sheet-value {
-  background: var(--play-fill); color: var(--play-text); border: 2px solid var(--stat-border, var(--stat-color, var(--play-line))); border-radius: 6px;
+  background: var(--play-fill); color: var(--play-text); border: 2px solid var(--stat-color, var(--play-line)); border-radius: 6px;
 }
 .hero-sheet :is(.sheet-panel .sheet-label, .sheet-panel .sheet-caption) { color: var(--play-caption); }
 .hero-sheet .sheet-panel .sheet-value output { color: inherit; }
@@ -514,20 +514,16 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 [data-stat="DEX"] { --stat-color: #425842; }
 [data-stat="INT"] { --stat-color: #474f5c; }
 [data-stat="WIL"] { --stat-color: #98661c; }
-:root:not(.dark) .play-dashboard .play-cell[data-stat] {
-  --stat-label-ink: var(--play-text);
-}
-:root:not(.dark) .play-dashboard [data-stat="STR"] { --stat-fill: #c77d80; --stat-border: #975054; }
-:root:not(.dark) .play-dashboard [data-stat="DEX"] { --stat-fill: #879f82; --stat-border: #526d50; }
-:root:not(.dark) .play-dashboard [data-stat="INT"] { --stat-fill: #8594ad; --stat-border: #576984; }
-:root:not(.dark) .play-dashboard [data-stat="WIL"] { --stat-fill: #c69957; --stat-border: #96651f; }
+:root:not(.dark) .play-dashboard [data-stat="STR"] { --stat-color: #a1171c; }
+:root:not(.dark) .play-dashboard [data-stat="DEX"] { --stat-color: #136303; }
+:root:not(.dark) .play-dashboard [data-stat="INT"] { --stat-color: #1651b1; }
 .play-attributes, .play-skills { display: grid; gap: 7px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .play-skills { position: relative; grid-template-columns: repeat(10, minmax(0, 1fr)); }
 .play-dashboard .play-attributes .play-cell {
   min-height: 67px; padding: 0; border-width: 3px; grid-template-rows: 1fr auto;
 }
 .play-attributes .play-cell > :is(.sheet-label, span:not([class])) {
-  grid-column: 1; align-self: stretch; padding: 3px; background: var(--stat-fill, var(--stat-color)); color: var(--stat-label-ink, #fff); font-size: 1rem;
+  grid-column: 1; align-self: stretch; padding: 3px; background: var(--stat-color); color: #fff; font-size: 1rem;
   display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 2.65rem;
 }
 .play-attributes .play-cell > :is(input, output) { grid-column: 1; }
@@ -543,7 +539,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-attributes [data-save="Disadvantage"]::after { top: 100%; border-top: 10px solid #ff6565; }
 .play-skills .play-cell {
   position: static; min-height: 64px; padding-inline: 2px;
-  box-shadow: inset 0 0 0 1px var(--stat-border, var(--stat-color, var(--play-line)));
+  box-shadow: inset 0 0 0 1px var(--stat-color, var(--play-line));
 }
 .play-skills .play-cell > .sheet-breakdown { max-width: min(230px, 100%); }
 .play-conditions, #my-condition-badges, .play-rest-buttons, .play-turn, .play-tabs, .play-spell-heading {

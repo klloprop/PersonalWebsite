@@ -133,7 +133,7 @@ classes' Safe Rest rules for swapping choices are also visible in **Exploration*
 Ability scores stay aligned with or without a KEY badge.
 Skill tiles use thicker inward outlines without changing the grid. In light mode,
 setup, dashboard tiles, and character cards use warm off-white surfaces, with colored
-attribute labels based on their dark-mode colors, matching outlines on associated
+attribute labels, matching outlines on the attribute tiles and associated
 skills, and amber tones for hover and selection. Dark-mode ability
 and spell cards use warm off-white text. In dark-mode Character Setup, editable
 values use warm off-white and labels use the same color as ability headings.
