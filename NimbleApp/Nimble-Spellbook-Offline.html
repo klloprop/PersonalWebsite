@@ -276,7 +276,7 @@ h1, h2, h3, p { margin-top: 0; }
   --play-hint-fill: #fffaf1;
   --play-hint-text: #352305;
   --play-ready: #efb369;
-  --play-formula-ink: #82500d;
+  --play-formula-ink: #a24622;
   --play-form-active-fill: #e8b45e;
   --play-icon-filter: brightness(.22);
   --attack-cost: #edd9ac;
@@ -768,6 +768,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
 }
 .form-choice::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.form-box .glossary-term { position: relative; z-index: 1; }
 .spirit-commands .ability-use-trackers { margin-top: 6px; }
 .hero-sheet .spirit-commands { margin-block-end: 14px; }
 .spirit-note + .spirit-note { margin-block-start: 10px; }
@@ -975,7 +976,7 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   min-width: 0;
   padding: 17px 15px 14px;
   border: 1px solid #bdab9b;
-  background: #fbf8f1;
+  background: var(--card, #fbf8f1);
   box-shadow: 2px 2px 0 #e7ddd0;
 }
 .blue-spell-card { --school-color: #315f85; border-color: #809cb5; }
@@ -1059,14 +1060,10 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   --inset: #fff;
 }
 :root:not(.dark) [aria-labelledby="my-character-title"] :is(
-  .character-options, #my-create-dialog, .spell-card, .class-sheet-note, .school-notes, .ability-progression,
+  .character-options, #my-create-dialog, .class-sheet-note, .school-notes, .ability-progression,
   .legend-entry, .spell-alternative, .gm-notes
 ) { background-color: var(--card); }
 :root:not(.dark) .hero-sheet button.play-form { background-color: var(--play-fill); }
-:root:not(.dark) .play-attributes .play-cell > :is(.sheet-label, span:not([class])) {
-  background-color: var(--play-fill);
-  color: var(--stat-color);
-}
 
 .page-frame {
   --interaction-accent: var(--play-ready, #efb369);

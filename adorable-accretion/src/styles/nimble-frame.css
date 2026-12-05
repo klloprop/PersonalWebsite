@@ -68,7 +68,7 @@
 	color: var(--ink);
 	box-shadow: none;
 }
-.tavern-reference :is(.character-filter, .ability-category h3, .ability-progression,
+.tavern-reference :is(.character-filter, .ability-category h3:where(:not(.play-body *)), .ability-progression,
 	.arsenal-feature, .class-sheet-note, .school-notes, .legend-entry, .glossary-tooltip) {
 	background: var(--inset);
 	color: var(--ink);

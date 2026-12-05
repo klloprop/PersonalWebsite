@@ -132,8 +132,9 @@ Hover or focus the dotted-underlined names for a quick rules reference.
 classes' Safe Rest rules for swapping choices are also visible in **Exploration**.
 Ability scores stay aligned with or without a KEY badge.
 Skill tiles use thicker inward outlines without changing the grid. In light mode,
-setup, dashboard tiles, and character cards use white surfaces, with amber tones
-for hover and selection. Dark-mode ability and spell cards use white text.
+setup, dashboard tiles, and character cards use white surfaces, with colored
+attribute labels and amber tones for hover and selection. Dark-mode ability
+and spell cards use white text.
 On phones, health and Hit Dice each get their own row, and
 skills are listed in two columns. **Override** unlocks calculated totals without
 altering the underlying class rules. Use **Safe Rest** in GM-approved lodging, or spend
@@ -154,7 +155,7 @@ Select a spell card to cast it. The sheet checks its casting cooldown, actions,
 and applicable mana or HP before spending any of them. Use labeled spell-effect
 circles (such as Warding Bond's damage transfer) separately from casting. Track
 limits that apply to individual targets at the table. Hover, focus, or tap a
-dotted amber calculated value to see its original formula without using the ability
+dotted calculated value (copper in light mode, amber in dark mode) to see its original formula without using the ability
 or casting the spell. Dotted rule terms still open their definitions.
 Class-specific spells appear before shared spells on the character sheet.
 For Shepherds, this puts **Lifebinding Spirit** first. The Core spirit's **Mend**
