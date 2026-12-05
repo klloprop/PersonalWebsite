@@ -64,6 +64,8 @@ the app does not enforce every choice limit or prerequisite.
 
 Opening **My Character** restores the last saved character used in this browser,
 if it still exists. In the Tavern, that preference is separate for each account.
+The Library opens **My Character** on reload when it remembers a character.
+If the account request fails, use **Retry loading characters** without reloading.
 
 The source buttons beside **My Character** control which expansion options are
 offered. **Core** stays on. **Blue's Codex 1.3** adds Engineer and Specter,

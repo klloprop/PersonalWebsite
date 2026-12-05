@@ -19,10 +19,21 @@
 	}
 
 	const { profileScope } = document.currentScript.dataset;
+	if (profileScope && !location.hash && window.frameElement?.matches('.nimble-reference')) {
+		try {
+			if (localStorage.getItem(`nimble-last-character:account:${profileScope}`)) {
+				history.replaceState(history.state, '', '#character');
+			}
+		} catch (error) {
+			console.warn('Could not read the last Nimble character.', error);
+		}
+	}
 	if (profileScope) window.NimbleProfileStore = {
 		scope: profileScope,
 		async load() {
-			const { profiles } = await request({}, 'Could not load your Tavern characters. Reload the Library to try again.');
+			const failure = 'Could not load your Tavern characters.';
+			const { profiles } = await request({}, failure);
+			if (!profiles || typeof profiles !== 'object' || Array.isArray(profiles)) throw new Error(failure);
 			return profiles;
 		},
 		async save(name, profile, previousName) {

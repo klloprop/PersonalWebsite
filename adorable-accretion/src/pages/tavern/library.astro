@@ -21,7 +21,7 @@ const user = Astro.locals.user;
 const libraryPath = '/tavern/library';
 const nimblePath = `${libraryPath}?view=nimble`;
 const showNimble = Astro.url.searchParams.get('view') !== 'files';
-const referenceSrc = `${libraryPath}/reference.html?embed=1#spells`;
+const referenceSrc = `${libraryPath}/reference.html?embed=1${user ? '' : '#spells'}`;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 // Import all files from Ressources — PDFs, PNGs, etc.

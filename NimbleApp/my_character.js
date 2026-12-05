@@ -3719,6 +3719,8 @@
 
   async function loadAccountProfiles() {
     setProfileBusy(true);
+    const retry = byId("my-retry-profiles");
+    retry.disabled = true;
     status.textContent = "Loading your Tavern characters…";
     try {
       profiles = await accountStore.load();
@@ -3726,9 +3728,14 @@
         refreshProfiles(activeName);
         status.textContent = "Create or select a character to save changes to your Tavern account.";
       }
+      retry.hidden = true;
+      return true;
     } catch (error) {
       status.textContent = error.message;
+      retry.hidden = false;
+      return false;
     } finally {
+      retry.disabled = false;
       setProfileBusy(false);
     }
   }
@@ -4193,11 +4200,16 @@
     render();
   }
   if (accountStore) {
-    function loadWhenOpened() {
-      if (location.hash !== "#character") return;
-      window.removeEventListener("hashchange", loadWhenOpened);
-      loadAccountProfiles();
+    let loading = false;
+    async function loadWhenOpened() {
+      if (loading || location.hash !== "#character") return;
+      loading = true;
+      if (await loadAccountProfiles()) {
+        window.removeEventListener("hashchange", loadWhenOpened);
+      }
+      loading = false;
     }
+    byId("my-retry-profiles").addEventListener("click", loadWhenOpened);
     window.addEventListener("hashchange", loadWhenOpened);
     loadWhenOpened();
   }

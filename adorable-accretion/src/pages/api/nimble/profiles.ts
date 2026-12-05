@@ -60,7 +60,7 @@ export const GET: APIRoute = async ({ locals }) => {
 		) });
 	} catch (error) {
 		console.error('Failed to load Nimble profiles:', error instanceof Error ? error.name : 'Unknown error');
-		return json({ error: 'Could not load your Tavern characters. Reload the Library to try again.' }, 503);
+		return json({ error: 'Could not load your Tavern characters. Please try again.' }, 503);
 	}
 };
 
