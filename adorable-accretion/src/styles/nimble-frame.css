@@ -59,7 +59,7 @@
 
 .tavern-reference .spell-card,
 .tavern-reference :is(select, .search-input, .character-options,
-	.ability-category, .casting-summary > div, .condition-card, .character-options input:not([type="checkbox"]),
+	.casting-summary > div, .condition-card, .character-options input:not([type="checkbox"]),
 	.character-options textarea, #my-mana-stat, .sheet-control input,
 	.sheet-control textarea, #my-create-dialog) {
 	border-color: var(--rule);
@@ -68,7 +68,7 @@
 	color: var(--ink);
 	box-shadow: none;
 }
-.tavern-reference :is(.character-filter, .ability-category h3:where(:not(.play-body *)), .ability-progression,
+.tavern-reference :is(.character-filter, .ability-progression,
 	.arsenal-feature, .class-sheet-note, .school-notes, .legend-entry, .glossary-tooltip) {
 	background: var(--inset);
 	color: var(--ink);
