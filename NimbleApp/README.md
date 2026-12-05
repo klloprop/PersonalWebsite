@@ -88,9 +88,9 @@ With GM approval, use **Advanced setup → Oak's optional rules**, select an
 Oak martial or spellcaster archetype as your subclass, or apply crafting
 upgrades in the inventory item editor. Expansion options are marked **Blue**
 or **Oak** in pickers and use matching blue or green accents in the reference.
-On the combat tabs, open **Encounter controls** to start or end an encounter
-and apply class-specific tracker resets. Resolve dice rolls and effects on
-other creatures at the table.
+On the combat tabs, **Start encounter** and **End encounter** appear when the
+sheet tracks an encounter-specific resource or effect. The buttons apply
+the relevant resets. Resolve effects on other creatures at the table.
 On **Actions** and **Reactions**, click an action, attack, ability, or spell
 to spend its listed actions. If an ability lists different costs, click
 the cost you want to use. A spell won't spend mana or HP if you lack the
@@ -117,7 +117,8 @@ when **Stylish** (Virtuoso), **Beast Form** (Alchemical Abomination),
 encounter activates the first three; ending it clears the form. Click the
 panel to update it as the form changes at the table. The panel doesn't spend
 uses or count turns. Spending a Direbeast use activates Beastshift; restoring a
-use doesn't change the form. Select a box on the Beastshift card to apply
+use doesn't change the form. The Beastshift card lists two forms per row.
+Select a form to apply
 that form's size, Speed, Defense, and save changes where applicable. A
 Direbeast selection spends one use (or uses the one you just spent with
 the tracker); Harmless Beast is free of charges. Click the named dashboard

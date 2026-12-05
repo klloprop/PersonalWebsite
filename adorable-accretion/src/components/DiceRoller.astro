@@ -1,0 +1,186 @@
+---
+import d20Icon from '../assets/D20_Icon.png';
+
+const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
+---
+
+<details id="nimble-dice-roller" class="dice-roller" hidden>
+	<summary aria-label="Dice roller" title="Dice roller">
+		<img src={d20Icon.src} alt="" width="28" height="28" />
+	</summary>
+	<section class="dice-panel" aria-label="Roll dice">
+		<div class="dice-picker" role="group" aria-label="Dice types">
+			{dice.map((die) => (
+				<button type="button" data-die={die} aria-label={`Roll d${die}`}>d{die}</button>
+			))}
+		</div>
+		<div class="dice-results" role="group" aria-label="Rolled dice"></div>
+		<output class="dice-total">Total: 0</output>
+	</section>
+	<template>
+		<button type="button" class="rolled-die"><small></small><strong></strong></button>
+	</template>
+</details>
+
+<script>
+	const roller = document.querySelector<HTMLDetailsElement>('.dice-roller');
+	const picker = roller?.querySelector('.dice-picker');
+	const results = roller?.querySelector<HTMLElement>('.dice-results');
+	const total = roller?.querySelector('output');
+	const toggle = roller?.querySelector('summary');
+	const prototype = roller?.querySelector('template')?.content.querySelector('button');
+	const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+	if (roller && picker && results && total && toggle && prototype) {
+		const settled = new Map<HTMLButtonElement, number>();
+		const updateTotal = () => {
+			const sum = [...settled.values()].reduce((sum, face) => sum + face, 0);
+			total.textContent = `Total: ${sum}${results.childElementCount > settled.size ? ' (rolling...)' : ''}`;
+		};
+		const roll = (sides: number) => 1 + Math.floor(Math.random() * sides);
+
+		for (const option of picker.querySelectorAll<HTMLButtonElement>('button[data-die]')) {
+			option.addEventListener('click', () => {
+				const die = Number(option.dataset.die);
+				// Nimble's paired dice use two independent faces as decimal digits, not a sum.
+				const paired = die === 44 || die === 66 || die === 88;
+				const face = paired ? 10 * roll(die / 11) + roll(die / 11) : roll(die);
+				const result = document.importNode(prototype, true);
+				const label = result.querySelector('small')!;
+				const value = result.querySelector('strong')!;
+				label.textContent = `d${die}`;
+				value.textContent = '?';
+				result.setAttribute('aria-label', `Remove rolling d${die}`);
+				results.append(result);
+				results.scrollTop = results.scrollHeight;
+
+				const reveal = () => {
+					value.textContent = String(face);
+					result.setAttribute('aria-label', `Remove d${die} rolled ${face}`);
+					settled.set(result, face);
+					updateTotal();
+				};
+				const animation = reducedMotion.matches ? null : result.animate([
+					{ transform: 'scale(.65) rotate(-65deg)', opacity: .55 },
+					{ transform: 'scale(1.08) rotate(20deg)' },
+					{ transform: 'scale(1) rotate(0)', opacity: 1 },
+				], { duration: 420, easing: 'ease-out' });
+				if (animation) {
+					animation.onfinish = reveal;
+					updateTotal();
+				} else {
+					reveal();
+				}
+				result.addEventListener('click', () => {
+					if (animation) {
+						animation.onfinish = null;
+						animation.cancel();
+					}
+					const next = result.nextElementSibling ?? result.previousElementSibling;
+					if (document.activeElement === result) {
+						(next instanceof HTMLButtonElement ? next : option).focus({ preventScroll: true });
+					}
+					settled.delete(result);
+					result.remove();
+					updateTotal();
+				});
+			});
+		}
+		roller.addEventListener('keydown', (event) => {
+			if (event.key !== 'Escape' || !roller.open) return;
+			event.stopPropagation();
+			roller.open = false;
+			toggle.focus();
+		});
+	}
+</script>
+
+<style>
+	.dice-roller {
+		--tray: #fff7e9;
+		--ink: #352305;
+		--line: #88612c;
+		--die: #f4dfbb;
+		position: fixed;
+		top: 50%;
+		/* Align just outside the centered Nimble play columns (max-width 850px). */
+		inset-inline-start: max(4px, env(safe-area-inset-left), calc(50% - 425px - 48px));
+		transform: translateY(-50%);
+		z-index: 21;
+		color: var(--ink);
+		font: 700 .875rem/1.2 Georgia, serif;
+	}
+	.dice-roller[hidden] { display: none; }
+	:global(html.dark) .dice-roller {
+		--tray: #3a2818;
+		--ink: #fff7e9;
+		--line: #d9a76a;
+		--die: #62452d;
+	}
+	summary {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: var(--tray);
+		list-style: none;
+		cursor: pointer;
+	}
+	summary::-webkit-details-marker { display: none; }
+	summary img { display: block; object-fit: contain; }
+	.dice-panel {
+		position: absolute;
+		inset-inline-start: calc(100% + 4px);
+		top: 50%;
+		transform: translateY(-50%);
+		box-sizing: border-box;
+		display: grid;
+		grid-template-rows: auto minmax(0, 1fr) auto;
+		gap: 6px;
+		width: min(14rem, calc(100vw - 58px));
+		max-height: min(54dvh, 22rem);
+		padding: 8px;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: var(--tray);
+		box-shadow: 0 4px 18px rgb(0 0 0 / 25%);
+	}
+	.dice-picker, .dice-results {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 4px;
+	}
+	.dice-results {
+		overflow: auto;
+		overscroll-behavior: contain;
+	}
+	button {
+		min-width: 0;
+		min-height: 36px;
+		border: 1px solid var(--line);
+		border-radius: 7px;
+		background: var(--die);
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.rolled-die {
+		display: grid;
+		justify-items: center;
+		align-content: center;
+		min-height: 44px;
+		border-radius: 14px 6px;
+	}
+	.rolled-die strong { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+	.dice-total { border-top: 1px solid var(--line); padding-top: 5px; text-align: center; }
+	:is(summary, button):focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+	@media (max-height: 500px) {
+		.dice-panel { max-height: 72dvh; }
+	}
+	@media (max-height: 350px) {
+		.dice-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+		.dice-picker button { min-height: 32px; padding-inline: 0; }
+	}
+</style>

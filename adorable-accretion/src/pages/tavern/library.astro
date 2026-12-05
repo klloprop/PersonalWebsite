@@ -10,6 +10,7 @@ export const prerender = false;
  * - Protected by middleware (login required).
  */
 import BaseHead from '../../components/BaseHead.astro';
+import DiceRoller from '../../components/DiceRoller.astro';
 import Footer from '../../components/Footer.astro';
 import Header from '../../components/Header.astro';
 import SearchBar from '../../components/SearchBar.astro';
@@ -990,6 +991,7 @@ function fileIcon(ext: string): string {
 		</div>}
 
 		<Footer />
+		{user && <DiceRoller />}
 		<div id="nimble-mobile-dock" hidden></div>
 
 		<script>
@@ -1001,7 +1003,8 @@ function fileIcon(ext: string): string {
 			const nimblePanel = document.getElementById('library-nimble');
 			const nimbleFrame = nimblePanel?.querySelector('iframe');
 			const nimbleDock = document.getElementById('nimble-mobile-dock');
-			if (nimbleFrame && nimblePanel && nimbleDock) mountNimbleDock(nimbleFrame, nimblePanel, nimbleDock);
+			const diceRoller = document.querySelector<HTMLDetailsElement>('#nimble-dice-roller');
+			if (nimbleFrame && nimblePanel && nimbleDock) mountNimbleDock(nimbleFrame, nimblePanel, nimbleDock, diceRoller);
 
 			function showLibraryView() {
 				if (!filesPanel || !nimblePanel || !nimbleFrame) return;

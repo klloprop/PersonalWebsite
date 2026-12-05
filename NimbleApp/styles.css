@@ -582,9 +582,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-note { margin: 12px 0; padding: 6px 10px; border-inline-start: 3px solid var(--play-line); }
 .play-turn { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-block: 20px 24px; }
 .play-turn-buttons { display: flex; justify-self: end; gap: 8px; white-space: nowrap; }
-.play-encounter { margin: 0 0 12px; text-align: center; }
-.play-encounter summary { width: fit-content; margin-inline: auto; padding: 4px; cursor: pointer; font-size: .85rem; }
-.play-encounter-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-block: 4px 8px; }
+.play-encounter-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-block: 4px 12px; }
 .play-actions-remaining { font-weight: bold; font-size: .9rem; }
 .play-points { flex: 1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 38px; padding: 12px; }
 .play-point {
@@ -708,6 +706,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   clear: both;
 }
 .hero-sheet .shared-ability-options { margin: 0 8px 8px; }
+.hero-sheet .beastshift-options { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
 .hero-sheet .shared-pool-status { margin: 8px; }
 .nested-spell-options .form-choice::after { content: none; }
 .nested-spell-options .form-box:has(.form-choice:enabled) { cursor: pointer; }

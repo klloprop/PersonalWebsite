@@ -1,4 +1,4 @@
-export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, dock: HTMLElement) {
+export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, dock: HTMLElement, diceRoller: HTMLDetailsElement | null) {
 	const touch = matchMedia('(any-pointer: coarse)');
 	const viewport = window.visualViewport;
 	const editing = 'textarea, input:not([type]), input:is([type="text"], [type="number"], [type="search"], [type="email"], [type="url"], [type="tel"], [type="password"]), [contenteditable]:not([contenteditable="false"])';
@@ -8,6 +8,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		disconnect();
 		dock.hidden = true;
 		dock.replaceChildren();
+		if (diceRoller) diceRoller.hidden = true;
 		const doc = frame.contentDocument;
 		const source = doc?.querySelector<HTMLElement>('.play-dock');
 		const sheet = doc?.getElementById('my-sheet');
@@ -59,9 +60,14 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 					update();
 				}, 250);
 			}
-			const active = loaded && mobile.matches && !panel.hidden && !view.hidden && !sheet.hidden;
-			dock.hidden = !active || creator.hasAttribute('open') || keyboard;
-			panel.classList.toggle('has-nimble-dock', active);
+			const active = loaded && !panel.hidden && !view.hidden && !sheet.hidden;
+			const blocked = creator.hasAttribute('open') || keyboard;
+			dock.hidden = !active || !mobile.matches || blocked;
+			if (diceRoller) {
+				diceRoller.hidden = !active || blocked;
+				if (!active) diceRoller.open = false;
+			}
+			panel.classList.toggle('has-nimble-dock', active && mobile.matches);
 		};
 		const sync = () => {
 			for (const tab of tabs.querySelectorAll<HTMLButtonElement>('button[data-command]')) {

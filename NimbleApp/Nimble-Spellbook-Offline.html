@@ -589,9 +589,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-note { margin: 12px 0; padding: 6px 10px; border-inline-start: 3px solid var(--play-line); }
 .play-turn { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; margin-block: 20px 24px; }
 .play-turn-buttons { display: flex; justify-self: end; gap: 8px; white-space: nowrap; }
-.play-encounter { margin: 0 0 12px; text-align: center; }
-.play-encounter summary { width: fit-content; margin-inline: auto; padding: 4px; cursor: pointer; font-size: .85rem; }
-.play-encounter-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-block: 4px 8px; }
+.play-encounter-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-block: 4px 12px; }
 .play-actions-remaining { font-weight: bold; font-size: .9rem; }
 .play-points { flex: 1; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 38px; padding: 12px; }
 .play-point {
@@ -715,6 +713,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   clear: both;
 }
 .hero-sheet .shared-ability-options { margin: 0 8px 8px; }
+.hero-sheet .beastshift-options { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
 .hero-sheet .shared-pool-status { margin: 8px; }
 .nested-spell-options .form-choice::after { content: none; }
 .nested-spell-options .form-box:has(.form-choice:enabled) { cursor: pointer; }
@@ -1413,13 +1412,10 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
           </div>
         </div>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
-          <details id="my-encounter" class="play-encounter" hidden>
-            <summary>Encounter controls</summary>
-            <div class="play-encounter-buttons">
-              <button id="my-encounter-start" type="button">Start encounter</button>
-              <button id="my-encounter-end" type="button">End encounter</button>
-            </div>
-          </details>
+          <div id="my-encounter" class="play-encounter-buttons" role="group" aria-label="Encounter" hidden>
+            <button id="my-encounter-start" type="button">Start encounter</button>
+            <button id="my-encounter-end" type="button">End encounter</button>
+          </div>
           <div id="my-heroic-actions" class="play-cards"></div>
           <p id="my-free-action-note" class="play-note" hidden><strong>Free action:</strong> Once on your turn, do one simple task without spending an action, such as opening an unlocked door, dropping an item, or ending Concentration.</p>
           <div id="my-unlocks"></div>
@@ -7172,7 +7168,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   }
 
   function formBoxes(base, forms, item) {
-    const list = node("ul", "form-boxes");
+    const list = node("ul", "form-boxes beastshift-options");
     const options = [["Harmless Beast", { rules: [["", base]] }], ...Object.entries(forms)];
     for (const [name, { size, rules, defenseScale }] of options) {
       const box = node("li", "form-box feature-description");
@@ -7346,6 +7342,17 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       const round = key === "blessingUses" ? ` · ${sheet[blessingRoundKey] ? "Used this round" : "Available this round"}` : "";
       output.textContent = `${tracked(key, max)}/${max} ${label} remaining${round}`;
     }
+  }
+
+  function usesEncounterControls(current) {
+    const { className, subclass, level } = current;
+    const form = sheetRules.dashboardForm(current);
+    return (form && !form.persistent) || manaPool(current)?.encounter ||
+      subclass === "Legends (story)" || subclass === oakOptions.martial ||
+      (className === "Engineer" && level >= 13) || (className === "Sharpshooter" && level >= 2) ||
+      (className === "Conduit" && level >= 5) || (className === "Shaman" && level >= 4) ||
+      [...editor.querySelectorAll(".ability-use-trackers")].some((tracker) =>
+        abilityLimits(tracker).some(({ reset }) => reset === "encounter"));
   }
 
   function updateEncounter(current, start) {
@@ -7922,10 +7929,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     function renderPlayMode() {
       const inventory = playMode === "inventory";
       const combat = playMode === "actions" || playMode === "reactions";
-      const { className, subclass } = character();
-      const encounter = byId("my-encounter");
-      encounter.hidden = !combat || (!subclassSource(className, subclass) && subclass !== "Legends (story)");
-      if (encounter.hidden) encounter.open = false;
+      byId("my-encounter").hidden = !combat || !sheetTotals || !usesEncounterControls(character());
       byId("my-inventory-panel").hidden = !inventory;
       byId("my-play-panel").hidden = inventory;
       byId("my-turn").hidden = !combat;
@@ -8051,12 +8055,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       byId("my-sheet-status").textContent = "Round-based uses refreshed.";
     });
     for (const [id, start] of [["my-encounter-start", true], ["my-encounter-end", false]]) {
-      byId(id).addEventListener("click", () => {
-        updateEncounter(character(), start);
-        const encounter = byId("my-encounter");
-        encounter.open = false;
-        encounter.querySelector("summary").focus();
-      });
+      byId(id).addEventListener("click", () => updateEncounter(character(), start));
     }
     const fieldOptions = byId("my-field-options");
     const restWater = byId("my-rest-water");

@@ -208,13 +208,10 @@
           </div>
         </div>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
-          <details id="my-encounter" class="play-encounter" hidden>
-            <summary>Encounter controls</summary>
-            <div class="play-encounter-buttons">
-              <button id="my-encounter-start" type="button">Start encounter</button>
-              <button id="my-encounter-end" type="button">End encounter</button>
-            </div>
-          </details>
+          <div id="my-encounter" class="play-encounter-buttons" role="group" aria-label="Encounter" hidden>
+            <button id="my-encounter-start" type="button">Start encounter</button>
+            <button id="my-encounter-end" type="button">End encounter</button>
+          </div>
           <div id="my-heroic-actions" class="play-cards"></div>
           <p id="my-free-action-note" class="play-note" hidden><strong>Free action:</strong> Once on your turn, do one simple task without spending an action, such as opening an unlocked door, dropping an item, or ending Concentration.</p>
           <div id="my-unlocks"></div>

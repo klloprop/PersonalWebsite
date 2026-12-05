@@ -1127,7 +1127,7 @@
   }
 
   function formBoxes(base, forms, item) {
-    const list = node("ul", "form-boxes");
+    const list = node("ul", "form-boxes beastshift-options");
     const options = [["Harmless Beast", { rules: [["", base]] }], ...Object.entries(forms)];
     for (const [name, { size, rules, defenseScale }] of options) {
       const box = node("li", "form-box feature-description");
@@ -1301,6 +1301,17 @@
       const round = key === "blessingUses" ? ` · ${sheet[blessingRoundKey] ? "Used this round" : "Available this round"}` : "";
       output.textContent = `${tracked(key, max)}/${max} ${label} remaining${round}`;
     }
+  }
+
+  function usesEncounterControls(current) {
+    const { className, subclass, level } = current;
+    const form = sheetRules.dashboardForm(current);
+    return (form && !form.persistent) || manaPool(current)?.encounter ||
+      subclass === "Legends (story)" || subclass === oakOptions.martial ||
+      (className === "Engineer" && level >= 13) || (className === "Sharpshooter" && level >= 2) ||
+      (className === "Conduit" && level >= 5) || (className === "Shaman" && level >= 4) ||
+      [...editor.querySelectorAll(".ability-use-trackers")].some((tracker) =>
+        abilityLimits(tracker).some(({ reset }) => reset === "encounter"));
   }
 
   function updateEncounter(current, start) {
@@ -1877,10 +1888,7 @@
     function renderPlayMode() {
       const inventory = playMode === "inventory";
       const combat = playMode === "actions" || playMode === "reactions";
-      const { className, subclass } = character();
-      const encounter = byId("my-encounter");
-      encounter.hidden = !combat || (!subclassSource(className, subclass) && subclass !== "Legends (story)");
-      if (encounter.hidden) encounter.open = false;
+      byId("my-encounter").hidden = !combat || !sheetTotals || !usesEncounterControls(character());
       byId("my-inventory-panel").hidden = !inventory;
       byId("my-play-panel").hidden = inventory;
       byId("my-turn").hidden = !combat;
@@ -2006,12 +2014,7 @@
       byId("my-sheet-status").textContent = "Round-based uses refreshed.";
     });
     for (const [id, start] of [["my-encounter-start", true], ["my-encounter-end", false]]) {
-      byId(id).addEventListener("click", () => {
-        updateEncounter(character(), start);
-        const encounter = byId("my-encounter");
-        encounter.open = false;
-        encounter.querySelector("summary").focus();
-      });
+      byId(id).addEventListener("click", () => updateEncounter(character(), start));
     }
     const fieldOptions = byId("my-field-options");
     const restWater = byId("my-rest-water");
