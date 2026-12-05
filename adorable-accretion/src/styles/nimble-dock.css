@@ -48,7 +48,7 @@
 #nimble-mobile-dock .play-dock-bottom {
 	grid-column: 1 / -1;
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 	border-block-start: 1px solid var(--dock-line);
 }
 #nimble-mobile-dock .play-tabs [data-mode="inventory"] {

@@ -34,24 +34,32 @@ const dice = [4, 6, 8, 10, 12, 20, 100];
 	const prototype = roller?.querySelector<HTMLTemplateElement>('.dice-result-template')?.content.querySelector('button');
 	const tray = roller?.querySelector<HTMLElement>('.dice-tray');
 	const handle = tray?.querySelector('button');
+	const navbar = document.querySelector('body > header');
 	const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 	if (roller && picker && results && total && toggle && prototype && tray && handle) {
+		const margin = 4;
+		let minTop = margin;
 		let drag: { id: number; x: number; y: number } | undefined;
 		const moveTray = (left: number, top: number) => {
-			const margin = 4;
 			tray.style.setProperty('--tray-left', `${Math.max(margin, Math.min(left, document.documentElement.clientWidth - tray.offsetWidth - margin))}px`);
-			tray.style.setProperty('--tray-top', `${Math.max(margin, Math.min(top, window.innerHeight - tray.offsetHeight - margin))}px`);
+			tray.style.setProperty('--tray-top', `${Math.max(minTop, Math.min(top, window.innerHeight - tray.offsetHeight - margin))}px`);
 			tray.style.setProperty('--tray-bottom', 'auto');
 		};
 		const clampTray = () => {
+			minTop = Math.max(0, navbar?.getBoundingClientRect().bottom ?? 0) + margin;
+			tray.style.setProperty('--tray-min-top', `${minTop}px`);
 			if (tray.style.getPropertyValue('--tray-left') && roller.open && !roller.hidden && !roller.closest('.play-dock-bottom')) {
 				const { left, top } = tray.getBoundingClientRect();
 				moveTray(left, top);
 			}
 		};
-		new ResizeObserver(clampTray).observe(tray);
+		const observer = new ResizeObserver(clampTray);
+		observer.observe(tray);
+		if (navbar) observer.observe(navbar);
+		roller.addEventListener('toggle', clampTray);
 		window.addEventListener('resize', clampTray);
+		clampTray();
 		handle.addEventListener('pointerdown', (event) => {
 			if (!event.isPrimary || event.button !== 0) return;
 			const { left, top } = tray.getBoundingClientRect();
@@ -82,7 +90,16 @@ const dice = [4, 6, 8, 10, 12, 20, 100];
 			const sum = [...settled.values()].reduce((sum, face) => sum + face, 0);
 			total.textContent = `Total: ${sum}${results.childElementCount > settled.size ? ' (rolling...)' : ''}`;
 		};
-		const roll = (sides: number) => 1 + Math.floor(Math.random() * sides);
+		const randomWord = new Uint32Array(1);
+		const roll = (sides: number) => {
+			const range = 2 ** 32;
+			// Discard the tail so each face has the same number of possible inputs.
+			const limit = range - range % sides;
+			do {
+				crypto.getRandomValues(randomWord);
+			} while (randomWord[0] >= limit);
+			return 1 + randomWord[0] % sides;
+		};
 
 		for (const option of picker.querySelectorAll<HTMLButtonElement>('button[data-sides]')) {
 			option.addEventListener('click', () => {
@@ -169,6 +186,8 @@ const dice = [4, 6, 8, 10, 12, 20, 100];
 	}
 	summary {
 		box-sizing: border-box;
+		position: relative;
+		z-index: 1;
 		display: grid;
 		place-items: center;
 		width: var(--dice-launcher-size);
@@ -194,8 +213,7 @@ const dice = [4, 6, 8, 10, 12, 20, 100];
 		top: var(--tray-top, auto);
 		bottom: var(--tray-bottom, var(--dice-bottom));
 		width: var(--dice-tray-width);
-		min-height: 5rem;
-		max-height: min(26rem, calc(100dvh - var(--dice-bottom) - 8px));
+		max-height: min(26rem, calc(100dvh - var(--dice-bottom) - var(--tray-min-top, 4px)));
 		display: grid;
 		grid-template-rows: auto auto minmax(0, 1fr) auto;
 		gap: 6px;
@@ -223,8 +241,10 @@ const dice = [4, 6, 8, 10, 12, 20, 100];
 	.dice-picker button:hover { background: var(--die); }
 	.dice-picker .die-face { width: 28px; height: 26px; padding: 0; }
 	.dice-results {
+		--result-row-height: 5.5rem;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		grid-auto-rows: max-content;
+		grid-template-rows: repeat(2, var(--result-row-height));
+		grid-auto-rows: var(--result-row-height);
 		overflow: auto;
 		overscroll-behavior: contain;
 	}
@@ -240,6 +260,7 @@ const dice = [4, 6, 8, 10, 12, 20, 100];
 	}
 	.rolled-die {
 		display: grid;
+		align-content: center;
 		justify-items: center;
 		gap: 2px;
 		padding: 3px 1px;
@@ -289,18 +310,20 @@ const dice = [4, 6, 8, 10, 12, 20, 100];
 	:global(.play-dock-bottom) .dice-roller { position: static; }
 	:global(.play-dock-bottom) summary {
 		box-sizing: border-box;
-		width: 48px;
+		position: static;
+		width: 100%;
 		height: 100%;
-		min-height: 34px;
+		min-height: 44px;
 		border: 0;
 		border-inline-start: 1px solid var(--dock-line);
 		border-radius: 0 0 6px 0;
 	}
-	:global(.play-dock-bottom) summary img { width: 24px; height: 24px; }
+	:global(.play-dock-bottom) summary img { width: 30px; height: 30px; }
 	:global(.play-dock-bottom) .dice-tray {
 		position: absolute;
 		inset: auto max(6px, env(safe-area-inset-right)) calc(100% + 9px) max(6px, env(safe-area-inset-left));
 		width: auto;
+		min-height: 5rem;
 		grid-template-rows: auto minmax(0, 1fr) auto;
 		max-height: calc(100dvh - var(--nimble-dock-height, 0px) - 12px);
 		overscroll-behavior: contain;
