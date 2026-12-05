@@ -112,7 +112,7 @@ current sheet unchanged. For imported or higher-level characters, use the
 manual sheet controls and **Save manual sheet** instead.
 
 Use the sheet dashboard to track health, wounds, Hit Dice, conditions, and
-class resources. The outlined panel under Defense and Temp HP lights up
+class resources. The outlined panel under Defense and Temp HP fills with amber
 when **Stylish** (Virtuoso), **Beast Form** (Alchemical Abomination),
 **Spectral** (Secrets of the Specter), **Beastshift** (Stormshifter), or
 **Beast Form** (Path of the Lycan's animal shape) is active. Starting an

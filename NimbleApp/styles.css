@@ -259,6 +259,8 @@ h1, h2, h3, p { margin-top: 0; }
   --play-hint-fill: #fffaf1;
   --play-hint-text: #352305;
   --play-ready: #efb369;
+  --play-form-active-fill: #e8b45e;
+  --play-form-active-line: #79460e;
   --play-icon-filter: brightness(.22);
   --attack-cost: #edd9ac;
   --attack-damage: #f8ded7;
@@ -273,6 +275,8 @@ h1, h2, h3, p { margin-top: 0; }
   --play-hint-fill: #21160e;
   --play-hint-text: #fff;
   --play-ready: #f6c07a;
+  --play-form-active-fill: #965423;
+  --play-form-active-line: #ffd08a;
   --play-icon-filter: none;
   --attack-cost: #624520;
   --attack-damage: #663535;
@@ -455,6 +459,12 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   position: absolute; z-index: 0; inset: -42px 0 0; width: min(82%, 10rem); margin-inline: auto;
   display: grid; align-content: end; justify-items: center; padding: 5px 6px;
   background: transparent;
+}
+:root .page-frame .hero-sheet button.play-form[aria-pressed="true"] {
+  background-color: var(--play-form-active-fill);
+  border-color: var(--play-form-active-line);
+  color: var(--play-text);
+  box-shadow: inset 0 -3px var(--play-form-active-line);
 }
 .play-form > span { font: 700 .85rem/1.2 Georgia, serif; letter-spacing: .08em; }
 .hero-sheet button.play-form-spirit { pointer-events: none; }
