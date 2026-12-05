@@ -89,7 +89,8 @@ to the GM. Blue's bestiary is not included.
 With GM approval, use **Advanced setup → Oak's optional rules**, select an
 Oak martial or spellcaster archetype as your subclass, or apply crafting
 upgrades in the inventory item editor. Expansion options are marked **Blue**
-or **Oak** in pickers and use matching blue or green accents in the reference.
+or **Oak** in pickers and beside the tier label at the top of spell cards, with
+matching blue or green badges.
 On the combat tabs, **Start encounter** and **End encounter** appear when the
 sheet tracks an encounter-specific resource or effect. The buttons apply
 the relevant resets. Resolve effects on other creatures at the table.
@@ -131,8 +132,8 @@ Hover or focus the dotted-underlined names for a quick rules reference.
 classes' Safe Rest rules for swapping choices are also visible in **Exploration**.
 Ability scores stay aligned with or without a KEY badge.
 Skill tiles use thicker inward outlines without changing the grid. In light mode,
-setup and sheet controls distinguish hover and selection with separate amber tones;
-dark-mode ability and spell cards use white text.
+setup, dashboard tiles, and character cards use white surfaces, with amber tones
+for hover and selection. Dark-mode ability and spell cards use white text.
 On phones, health and Hit Dice each get their own row, and
 skills are listed in two columns. **Override** unlocks calculated totals without
 altering the underlying class rules. Use **Safe Rest** in GM-approved lodging, or spend
@@ -153,7 +154,7 @@ Select a spell card to cast it. The sheet checks its casting cooldown, actions,
 and applicable mana or HP before spending any of them. Use labeled spell-effect
 circles (such as Warding Bond's damage transfer) separately from casting. Track
 limits that apply to individual targets at the table. Hover, focus, or tap a
-dotted calculated value to see its original formula without using the ability
+dotted amber calculated value to see its original formula without using the ability
 or casting the spell. Dotted rule terms still open their definitions.
 Class-specific spells appear before shared spells on the character sheet.
 For Shepherds, this puts **Lifebinding Spirit** first. The Core spirit's **Mend**

@@ -77,7 +77,7 @@
 .tavern-reference :is(.character-note, .character-fields label > span, .filters label > span:first-child,
 	.filter-label, .filter-hint, .school-count, .results-bar p, footer) { color: var(--muted); }
 .tavern-reference :is(.character-choice-panel > summary, .availability-badge, .ability-progression summary,
-	.legend-name, .glossary-term, .search-input > span) { color: var(--red); }
+	.legend-name, .glossary-term:where(:not(.sheet-formula)), .search-input > span) { color: var(--red); }
 .tavern-reference.dark .school-section { --school-color: #f0a08d; }
 .tavern-reference.dark .school-ice { --school-color: #9bd5ed; }
 .tavern-reference.dark .school-lightning { --school-color: #f0d477; }

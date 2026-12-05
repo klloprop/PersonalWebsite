@@ -216,7 +216,10 @@
     if (expansion) card.dataset.expansion = expansion.toLowerCase();
     const label = spell.school === "Muscle Mage" ? "MUSCLE SPELL" : spell.is_utility ? "UTILITY CANTRIP" : spell.tier === 0 ? "CANTRIP" : `TIER ${spell.tier}`;
     const tags = [label, spell.tags, spell.is_secret ? "SECRET · GM APPROVAL" : null].filter(Boolean).join(" · ");
-    card.append(element("span", "spell-label", tags));
+    const labels = element("div", "spell-card-labels");
+    labels.append(element("span", "spell-label", tags));
+    if (expansion) labels.append(element("span", "expansion-badge spell-source-badge", expansion));
+    card.append(labels);
 
     const heading = element("div", "spell-heading");
     heading.append(element("h3", "", spell.name));
