@@ -1,27 +1,27 @@
 ---
 import d20Icon from '../assets/D20_Icon.png';
 
-const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
+const dice = [4, 6, 8, 10, 12, 20, 100];
 ---
 
 <details id="nimble-dice-roller" class="dice-roller" hidden>
 	<summary aria-label="Dice roller" title="Dice roller">
 		<img src={d20Icon.src} alt="" width="28" height="28" />
 	</summary>
-	<section class="dice-panel" aria-label="Roll dice">
-		<div class="dice-picker" role="group" aria-label="Dice types">
+	<section class="dice-tray" aria-label="Dice tray">
+		<button class="tray-handle" type="button" aria-label="Move roll tray" title="Drag to move. Use arrow keys to move or Home to reset."></button>
+		<div class="dice-picker" role="group" aria-label="Dice to roll">
 			{dice.map((die) => (
-				<button type="button" data-die={die} aria-label={`Roll d${die}`}>d{die}</button>
+				<button type="button" data-sides={die} aria-label={`Roll d${die}`}>
+					<span>d{die}</span><span class="die-face" aria-hidden="true"></span>
+				</button>
 			))}
 		</div>
-	</section>
-	<section class="dice-tray" aria-label="Dice results">
-		<button class="tray-handle" type="button" title="Drag to move. Use arrow keys to move or Home to reset.">Move roll tray</button>
 		<div class="dice-results" role="group" aria-label="Rolled dice"></div>
 		<output class="dice-total">Total: 0</output>
 	</section>
 	<template class="dice-result-template">
-		<button type="button" class="rolled-die"><span class="die-face"><strong></strong></span><small></small></button>
+		<button type="button" class="rolled-die"><span class="die-remove" aria-hidden="true">&times;</span><span class="die-face"><strong></strong></span><small></small></button>
 	</template>
 </details>
 
@@ -40,11 +40,12 @@ const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
 		let drag: { id: number; x: number; y: number } | undefined;
 		const moveTray = (left: number, top: number) => {
 			const margin = 4;
-			tray.style.left = `${Math.max(margin, Math.min(left, document.documentElement.clientWidth - tray.offsetWidth - margin))}px`;
-			tray.style.top = `${Math.max(margin, Math.min(top, window.innerHeight - tray.offsetHeight - margin))}px`;
+			tray.style.setProperty('--tray-left', `${Math.max(margin, Math.min(left, document.documentElement.clientWidth - tray.offsetWidth - margin))}px`);
+			tray.style.setProperty('--tray-top', `${Math.max(margin, Math.min(top, window.innerHeight - tray.offsetHeight - margin))}px`);
+			tray.style.setProperty('--tray-bottom', 'auto');
 		};
 		const clampTray = () => {
-			if (tray.style.left && roller.open && !roller.hidden) {
+			if (tray.style.getPropertyValue('--tray-left') && roller.open && !roller.hidden && !roller.closest('.play-dock-bottom')) {
 				const { left, top } = tray.getBoundingClientRect();
 				moveTray(left, top);
 			}
@@ -68,7 +69,9 @@ const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
 				case 'ArrowRight': moveTray(left + 16, top); break;
 				case 'ArrowUp': moveTray(left, top - 16); break;
 				case 'ArrowDown': moveTray(left, top + 16); break;
-				case 'Home': tray.style.removeProperty('left'); tray.style.removeProperty('top'); break;
+				case 'Home':
+					for (const property of ['--tray-left', '--tray-top', '--tray-bottom']) tray.style.removeProperty(property);
+					break;
 				default: return;
 			}
 			event.preventDefault();
@@ -81,19 +84,14 @@ const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
 		};
 		const roll = (sides: number) => 1 + Math.floor(Math.random() * sides);
 
-		for (const option of picker.querySelectorAll<HTMLButtonElement>('button[data-die]')) {
+		for (const option of picker.querySelectorAll<HTMLButtonElement>('button[data-sides]')) {
 			option.addEventListener('click', () => {
-				const die = Number(option.dataset.die);
-				// Nimble's paired dice use two independent faces as decimal digits, not a sum.
-				const paired = die === 44 || die === 66 || die === 88;
-				const sides = paired ? die / 11 : die;
-				const first = roll(sides);
-				const second = paired ? roll(sides) : 0;
-				const face = paired ? 10 * first + second : first;
+				const die = Number(option.dataset.sides);
+				const face = roll(die);
 				const result = document.importNode(prototype, true);
 				const label = result.querySelector('small')!;
 				const value = result.querySelector('strong')!;
-				result.dataset.sides = String(sides);
+				result.dataset.sides = String(die);
 				label.textContent = `d${die}`;
 				value.textContent = '?';
 				result.setAttribute('aria-label', `Remove rolling d${die}`);
@@ -149,11 +147,13 @@ const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
 		--line: #88612c;
 		--die: #f4dfbb;
 		--face: #ead2a4;
-		--rail-left: max(8px, env(safe-area-inset-left), calc(50% - 612px));
+		--dice-launcher-size: 54px;
+		--dice-right: max(16px, env(safe-area-inset-right));
+		--dice-bottom: max(16px, env(safe-area-inset-bottom));
+		--dice-tray-width: 19rem;
 		position: fixed;
-		top: calc(50% - 21px);
-		/* The Library reserves the first 68px of its 1240px-wide sheet layout for this rail. */
-		inset-inline-start: var(--rail-left);
+		right: var(--dice-right);
+		bottom: var(--dice-bottom);
 		z-index: 21;
 		color: var(--ink);
 		font: 700 .875rem/1.2 Georgia, serif;
@@ -168,10 +168,11 @@ const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
 		--face: #312217;
 	}
 	summary {
+		box-sizing: border-box;
 		display: grid;
 		place-items: center;
-		width: 40px;
-		height: 40px;
+		width: var(--dice-launcher-size);
+		height: var(--dice-launcher-size);
 		border: 1px solid var(--line);
 		border-radius: 8px;
 		background: var(--tray);
@@ -179,39 +180,50 @@ const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
 		cursor: pointer;
 	}
 	summary::-webkit-details-marker { display: none; }
-	summary img { display: block; object-fit: contain; }
+	summary img { display: block; width: 34px; height: 34px; object-fit: contain; }
 	.dice-roller[open] > summary { background: var(--open-tray); }
-	.dice-panel, .dice-tray {
+	.dice-tray {
 		box-sizing: border-box;
 		padding: 8px;
 		border: 1px solid var(--line);
 		border-radius: 8px;
 		background: var(--open-tray);
 		box-shadow: 0 4px 18px rgb(0 0 0 / 25%);
-	}
-	.dice-panel {
-		position: absolute;
-		inset-inline-start: calc(100% + 4px);
-		top: 21px;
-		transform: translateY(-50%);
-		width: min(12rem, calc(100vw - 72px - env(safe-area-inset-left)));
-	}
-	.dice-tray {
 		position: fixed;
-		left: calc(var(--rail-left) + 46px);
-		top: max(4px, calc(50% - 17rem));
-		width: min(15rem, calc(100vw - 64px - env(safe-area-inset-left)));
-		max-height: min(11.5rem, calc(100dvh - 12px));
+		left: var(--tray-left, calc(100% - var(--dice-right) - var(--dice-launcher-size) - var(--dice-tray-width) - 10px));
+		top: var(--tray-top, auto);
+		bottom: var(--tray-bottom, var(--dice-bottom));
+		width: var(--dice-tray-width);
+		min-height: 5rem;
+		max-height: min(26rem, calc(100dvh - var(--dice-bottom) - 8px));
 		display: grid;
-		grid-template-rows: auto minmax(0, 1fr) auto;
+		grid-template-rows: auto auto minmax(0, 1fr) auto;
 		gap: 6px;
+		overflow: auto;
 	}
+	.dice-roller:not([open]) .dice-tray { display: none; }
 	.dice-picker, .dice-results {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 4px;
 	}
+	.dice-picker {
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		padding-bottom: 8px;
+		border-bottom: 1px solid var(--line);
+	}
+	.dice-picker button {
+		display: grid;
+		justify-items: center;
+		gap: 3px;
+		padding: 4px 0;
+		border: 0;
+		background: transparent;
+		font-size: .75rem;
+	}
+	.dice-picker button:hover { background: var(--die); }
+	.dice-picker .die-face { width: 28px; height: 26px; padding: 0; }
 	.dice-results {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		grid-auto-rows: max-content;
 		overflow: auto;
 		overscroll-behavior: contain;
@@ -235,6 +247,8 @@ const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
 		background: transparent;
 	}
 	.rolled-die:hover { background: var(--die); }
+	.die-remove { visibility: hidden; line-height: .875rem; font-size: 1.05rem; }
+	.rolled-die:is(:hover, :focus-visible) .die-remove { visibility: visible; }
 	.die-face {
 		--shape: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
 		position: relative;
@@ -259,35 +273,38 @@ const dice = [4, 6, 8, 10, 12, 20, 44, 66, 88, 100];
 	[data-sides="12"] .die-face { --shape: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%); }
 	[data-sides="100"] .die-face { --shape: circle(46%); }
 	.rolled-die strong { font-size: 1.35rem; line-height: 1; font-variant-numeric: tabular-nums; }
-	.tray-handle { min-height: 30px; touch-action: none; cursor: grab; }
+	.tray-handle {
+		display: grid;
+		place-items: center;
+		min-height: 22px;
+		border: 0;
+		background: transparent;
+		touch-action: none;
+		cursor: grab;
+	}
+	.tray-handle::before { content: ''; width: 28px; height: 4px; border-radius: 999px; background: var(--line); }
 	.tray-handle:active { cursor: grabbing; }
 	.dice-total { border-top: 1px solid var(--line); padding-top: 5px; text-align: center; }
 	:is(summary, button):focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
-	@media (min-height: 800px) {
-		.dice-roller {
-			--dice-rail-top: max(10.5rem, calc(50dvh - 240px));
-			top: var(--dice-rail-top);
-		}
-		.dice-panel {
-			inset-inline-start: 0;
-			top: calc(100% + 4px);
-			transform: none;
-			width: 54px;
-			padding: 4px;
-		}
-		.dice-tray { left: calc(var(--rail-left) + 60px); top: var(--dice-rail-top); }
-		.dice-picker { grid-template-columns: minmax(0, 1fr); }
-		.dice-picker button { min-height: 28px; padding-inline: 0; }
+	:global(.play-dock-bottom) .dice-roller { position: static; }
+	:global(.play-dock-bottom) summary {
+		box-sizing: border-box;
+		width: 48px;
+		height: 100%;
+		min-height: 34px;
+		border: 0;
+		border-inline-start: 1px solid var(--dock-line);
+		border-radius: 0 0 6px 0;
 	}
-	@media (max-height: 520px) {
-		.dice-tray { left: calc(var(--rail-left) + min(12rem, 55vw) + 54px); top: max(4px, calc(50% - 6rem)); }
+	:global(.play-dock-bottom) summary img { width: 24px; height: 24px; }
+	:global(.play-dock-bottom) .dice-tray {
+		position: absolute;
+		inset: auto max(6px, env(safe-area-inset-right)) calc(100% + 9px) max(6px, env(safe-area-inset-left));
+		width: auto;
+		grid-template-rows: auto minmax(0, 1fr) auto;
+		max-height: calc(100dvh - var(--nimble-dock-height, 0px) - 12px);
+		overscroll-behavior: contain;
+		box-shadow: none;
 	}
-	@media (max-height: 520px) and (max-width: 520px) {
-		.dice-panel { top: calc(21px + min(58px, 12dvh)); }
-		.dice-tray { left: calc(var(--rail-left) + 46px); top: 4px; max-height: calc(50dvh - 30px); }
-	}
-	@media (max-height: 550px) {
-		.dice-picker { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-		.dice-picker button { min-height: 32px; padding-inline: 0; }
-	}
+	:global(.play-dock-bottom) .tray-handle { display: none; }
 </style>

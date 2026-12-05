@@ -7,6 +7,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 	function connect() {
 		disconnect();
 		dock.hidden = true;
+		if (diceRoller && dock.contains(diceRoller)) dock.before(diceRoller);
 		dock.replaceChildren();
 		if (diceRoller) diceRoller.hidden = true;
 		const doc = frame.contentDocument;
@@ -30,6 +31,13 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		}
 		const mobile = frameWindow.matchMedia('(max-width: 720px)');
 		dock.append(...clone.children);
+		const inventory = tabs.querySelector('[data-mode="inventory"]');
+		const bottomRow = document.createElement('div');
+		bottomRow.className = 'play-dock-bottom';
+		if (diceRoller && inventory) {
+			inventory.replaceWith(bottomRow);
+			bottomRow.append(inventory);
+		}
 		tabs.setAttribute('role', 'group');
 		for (const control of dock.querySelectorAll<HTMLButtonElement>('button[id]')) {
 			control.dataset.command = control.id;
@@ -64,7 +72,11 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			const blocked = creator.hasAttribute('open') || keyboard;
 			dock.hidden = !active || !mobile.matches || blocked;
 			if (diceRoller) {
-				panel.classList.toggle('has-dice-rail', active);
+				if (mobile.matches && bottomRow.isConnected && diceRoller.parentElement !== bottomRow) {
+					bottomRow.append(diceRoller);
+				} else if (!mobile.matches && dock.contains(diceRoller)) {
+					dock.before(diceRoller);
+				}
 				diceRoller.hidden = !active || blocked;
 				if (!active) diceRoller.open = false;
 			}
@@ -106,7 +118,11 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		state.observe(source, { attributes: true, attributeFilter: ['aria-selected', 'aria-pressed', 'aria-label', 'disabled', 'hidden'], characterData: true, childList: true, subtree: true });
 		for (const element of [sheet, view, creator, panel]) state.observe(element, { attributes: true, attributeFilter: ['hidden', 'open'] });
 		const resize = new ResizeObserver(() => {
-			if (!dock.hidden) panel.style.setProperty('--nimble-dock-height', `${dock.offsetHeight}px`);
+			if (!dock.hidden) {
+				const height = `${dock.offsetHeight}px`;
+				panel.style.setProperty('--nimble-dock-height', height);
+				dock.style.setProperty('--nimble-dock-height', height);
+			}
 		});
 		resize.observe(dock, { box: 'border-box' });
 		const focus = () => queueMicrotask(update);
@@ -138,7 +154,6 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			dock.removeEventListener('click', click);
 			doc.documentElement.classList.remove('tavern-host-dock');
 			panel.classList.remove('has-nimble-dock');
-			panel.classList.remove('has-dice-rail');
 		};
 	}
 

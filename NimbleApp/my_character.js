@@ -623,7 +623,7 @@
     byId("my-extra-cancel").hidden = true;
   }
 
-  function renderOrigins() {
+  function renderOrigins(deferPlay = false) {
     const ancestry = ancestries.get(ancestrySelect.value);
     const background = backgrounds.get(backgroundSelect.value);
     const hasSecond = background?.name === "Made a BAD Choice";
@@ -665,8 +665,10 @@
       }
       output.append(heading(abilityGroups[kind], list));
     }
-    applyPlayFilter();
-    refreshSheetText(output);
+    if (!deferPlay) {
+      applyPlayFilter();
+      refreshSheetText(output);
+    }
   }
 
   function renderExtraChoices() {
@@ -968,7 +970,7 @@
   const cardTracker = (card) => trackersByCard.get(card);
   const cardLimits = (card) => {
     const tracker = cardTracker(card);
-    return tracker ? abilityLimits(tracker) : [];
+    return tracker && sheetTotals ? abilityLimits(tracker) : [];
   };
   const isDirebeastUse = (identity, { reset }) => reset === "encounter" &&
     identity?.[0] === "class" && identity[1] === "Stormshifter" && identity[3] === "Beastshift";
@@ -3680,7 +3682,6 @@
     renderPortrait();
     setFieldOptions(false);
     byId("my-condition-picker").open = false;
-    renderOrigins();
     picks = { ...saved?.picks };
     featurePicks = { ...saved?.featurePicks };
     restoreCatalogNames(classSelect.value);
@@ -3696,6 +3697,7 @@
       : [{ title: "General", text: saved?.notes ?? legacyNotes.join("\n\n") }];
     activeNotePage = 0;
     renderNotePages();
+    renderOrigins(true);
     render();
     savedSnapshot = saved ? JSON.stringify(currentProfile()) : "";
     status.textContent = saved ? `Loaded ${name}. Changes save automatically.`
