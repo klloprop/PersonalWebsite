@@ -509,7 +509,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 [data-stat="WIL"] { --stat-color: #98661c; }
 :root:not(.dark) .play-dashboard [data-stat="STR"] { --stat-color: #a1171c; }
 :root:not(.dark) .play-dashboard [data-stat="DEX"] { --stat-color: #136303; }
-:root:not(.dark) .play-dashboard [data-stat="INT"] { --stat-color: #1651b1; }
+:root:not(.dark) .play-dashboard [data-stat="INT"] { --stat-color: #0b3984; }
 .play-attributes, .play-skills { display: grid; gap: 7px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .play-skills { position: relative; grid-template-columns: repeat(10, minmax(0, 1fr)); }
 .play-dashboard .play-attributes .play-cell {
