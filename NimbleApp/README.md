@@ -130,6 +130,9 @@ Hover or focus the dotted-underlined names for a quick rules reference.
 **Feature Choices** lists learnable abilities; the Oak
 classes' Safe Rest rules for swapping choices are also visible in **Exploration**.
 Ability scores stay aligned with or without a KEY badge.
+Skill tiles use thicker inward outlines without changing the grid. In light mode,
+setup and sheet controls distinguish hover and selection with separate amber tones;
+dark-mode ability and spell cards use white text.
 On phones, health and Hit Dice each get their own row, and
 skills are listed in two columns. **Override** unlocks calculated totals without
 altering the underlying class rules. Use **Safe Rest** in GM-approved lodging, or spend

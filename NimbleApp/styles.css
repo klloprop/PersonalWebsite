@@ -107,6 +107,16 @@ h1, h2, h3, p { margin-top: 0; }
   display: grid; gap: 8px;
   padding: clamp(10px, 2.5vw, 18px); border-radius: 12px;
 }
+:root:not(.dark) .character-filter.character-setup {
+  --rule: #89643c;
+  background: #eee0cc;
+  border-color: var(--rule);
+}
+:root:not(.dark) .character-setup-controls > button {
+  --interaction-surface: #fffdf8;
+  background-color: var(--interaction-surface);
+  border-color: var(--rule);
+}
 .character-setup-header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 2px 2px 10px; }
 .character-setup-header h2 { margin: 0; color: var(--ink); font-size: 1.35rem; }
 .character-setup-header .character-note { margin: 4px 0 0; }
@@ -514,8 +524,10 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 }
 .play-attributes [data-save="Advantage"]::before { bottom: 100%; border-bottom: 10px solid #69db6b; }
 .play-attributes [data-save="Disadvantage"]::after { top: 100%; border-top: 10px solid #ff6565; }
-.play-skills .play-cell { min-height: 64px; border-width: 2px; padding-inline: 2px; }
-.play-skills .play-cell { position: static; }
+.play-skills .play-cell {
+  position: static; min-height: 64px; padding-inline: 2px;
+  box-shadow: inset 0 0 0 1px var(--stat-color, var(--play-line));
+}
 .play-skills .play-cell > .sheet-breakdown { max-width: min(230px, 100%); }
 .play-conditions, #my-condition-badges, .play-rest-buttons, .play-turn, .play-tabs, .play-spell-heading {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
@@ -672,6 +684,25 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-attack-reach { font-weight: bold; }
 .play-body .ability-category { border: 0; background: transparent; margin-block: 10px; }
 .play-body .ability-category h3 { background: transparent; color: var(--ink); padding-inline: 0; }
+:root:not(.dark) .hero-sheet .play-body {
+  --play-fill: #fffdf8;
+  --sheet-inset: #f1e7d9;
+  --rule: #89643c;
+}
+.tavern-reference.dark .hero-sheet :is(.play-ability, .play-action-card, .play-spell-card, .class-sheet-note, .sheet-item) {
+  --ink: var(--play-text);
+  --muted: var(--play-text);
+  --red: var(--play-text);
+  --play-caption: var(--play-text);
+  color: var(--play-text);
+}
+.tavern-reference.dark .hero-sheet :is(.keyword-badge, .arsenal-badge, .availability-badge, .source-details, .source-link, .spirit-summon-status) {
+  color: var(--play-text);
+}
+.tavern-reference.dark .hero-sheet .spell-label {
+  background: color-mix(in srgb, var(--school-color) 45%, black);
+  color: var(--play-text);
+}
 .hero-sheet .play-ability {
   position: relative; border: 2px solid var(--play-line); border-radius: 6px; background: var(--play-fill);
   color: var(--play-text); padding: 9px 10px;
@@ -740,7 +771,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .spirit-summon-status.summoned { color: var(--play-ready); }
 .play-spell-card.legends-tale-card { cursor: auto; }
 .legend-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.form-box.legend-summoned { background-color: color-mix(in srgb, var(--interaction-surface) 85%, var(--interaction-accent)); }
+.form-box.legend-summoned { background-color: color-mix(in srgb, var(--interaction-surface) var(--interaction-selected-share, 85%), var(--interaction-accent)); }
 .form-box:has(.form-choice:focus-visible) { outline: 2px solid var(--play-ready); outline-offset: 2px; }
 .form-box-meta { display: block; margin: 3px 0 8px; font-size: .75rem; font-weight: 700; }
 .form-box .form-box-meta { color: var(--play-caption); }
@@ -1015,6 +1046,11 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   --interaction-surface: var(--card, #fffaf1);
 }
 .tavern-reference.dark .page-frame { --interaction-accent: var(--play-ready, #f6c07a); }
+:root:not(.dark) .page-frame :is(.character-setup, .hero-sheet, #my-create-dialog) {
+  --interaction-accent: #ce9a5d;
+  --interaction-selected-share: 44%;
+  --interaction-hover-share: 66%;
+}
 .page-frame :where(.play-action-clickable, .hero-sheet button, .play-condition-option, .play-condition-badge, #my-condition-picker summary) {
   --interaction-surface: var(--play-fill);
 }
@@ -1048,11 +1084,11 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   :is(.create-card, .play-condition-option, .character-pick, .secret-toggle):has(input:checked),
   .play-spell-card.play-spell-cast
 ) {
-  background-color: color-mix(in srgb, var(--interaction-surface) 85%, var(--interaction-accent));
+  background-color: color-mix(in srgb, var(--interaction-surface) var(--interaction-selected-share, 85%), var(--interaction-accent));
 }
 .page-frame .page-nav a[aria-current="page"] { color: var(--ink); }
 .form-box:has(.form-choice:focus-visible) {
-  background-color: color-mix(in srgb, var(--interaction-surface) 77%, var(--interaction-accent));
+  background-color: color-mix(in srgb, var(--interaction-surface) var(--interaction-hover-share, 77%), var(--interaction-accent));
 }
 
 @media (hover: hover) {
@@ -1064,7 +1100,7 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
     .form-box:has(.form-choice:hover), .nested-spell-options .form-box:has(.form-choice:enabled), .create-card, .play-condition-option,
     .character-pick, .secret-toggle
   ):hover {
-    background-color: color-mix(in srgb, var(--interaction-surface) 77%, var(--interaction-accent));
+    background-color: color-mix(in srgb, var(--interaction-surface) var(--interaction-hover-share, 77%), var(--interaction-accent));
   }
   .page-frame .ability-use-dot[aria-pressed="false"]:hover { opacity: .7; }
 }
