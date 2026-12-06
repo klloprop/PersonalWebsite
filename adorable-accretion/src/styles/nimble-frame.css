@@ -41,6 +41,7 @@
 	min-height: 0;
 	padding: 6px 6px 0;
 }
+.tavern-autosize .reference-nav-row .page-nav { display: none; }
 .tavern-reference .section-intro { margin-bottom: 16px; }
 .tavern-reference .page-nav a,
 .tavern-reference .school-button,

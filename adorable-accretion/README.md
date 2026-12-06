@@ -8,6 +8,7 @@ A personal website with two themed sections — **Studio** (diary-style blog & p
 - **Blog** with collection-based filtering, featured post layout, and MDX support
 - **Photo gallery** with EXIF-based sorting, folder-based collections, infinite scroll, and Polaroid-style cards
 - **Wiki** with hierarchical collections, `[[wiki-link]]` syntax, hover previews, and draggable pop-out panels
+- **Library navigation** groups Spells, Conditions, and Characters under Nimble beside Files. Files and Characters require sign-in.
 - **Nimble character-sheet dice roller** in the bottom-right corner on desktop or beside Inventory & languages on mobile: open the tray, tap a die above the divider to roll, then tap a result below to remove it from the total. The tray reserves two rows for six results, grows as needed, and can be moved below the navbar on desktop. Rolls use the browser's cryptographic random generator. Supports d4, d6, d8, d10, d12, d20 and d100.
 - **Session scheduling** with Berlin→local timezone conversion, countdown timers, and availability polling (Upstash Redis)
 - **Dark mode** and **dyslexia-friendly font** toggles, persisted in localStorage

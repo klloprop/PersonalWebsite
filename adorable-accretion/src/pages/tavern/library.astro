@@ -19,9 +19,15 @@ import { SITE_TITLE } from '../../consts';
 
 const user = Astro.locals.user;
 const libraryPath = '/tavern/library';
-const nimblePath = `${libraryPath}?view=nimble`;
-const showNimble = Astro.url.searchParams.get('view') !== 'files';
-const referenceSrc = `${libraryPath}/reference.html?embed=1${user ? '' : '#spells'}`;
+const nimbleViews = [
+	{ key: 'spells', label: 'Spells', hash: '#spells' },
+	{ key: 'conditions', label: 'Conditions', hash: '#conditions' },
+	{ key: 'characters', label: 'Characters', hash: '#character' },
+];
+const view = Astro.url.searchParams.get('view');
+const showNimble = view !== 'files';
+const requestedView = nimbleViews.find(({ key }) => key === view);
+const referenceSrc = `${libraryPath}/reference.html?embed=1`;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 // Import all files from Ressources — PDFs, PNGs, etc.
@@ -165,6 +171,21 @@ function fileIcon(ext: string): string {
 				color: #5c3d0e;
 				font-weight: 700;
 				text-decoration: none;
+			}
+			.library-nimble-links {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: center;
+				justify-content: center;
+				gap: 0.25rem;
+				padding-inline-start: 0.5rem;
+				border-inline-start: 1px solid #c4a35a;
+			}
+			.library-nimble-label { font-weight: 700; }
+			@media (max-width: 560px) {
+				.library-nav { padding-inline: 0.5rem; gap: 0.25rem; }
+				.library-nav a { padding-inline: 0.4rem; }
+				.library-nimble-links { padding-inline-start: 0.25rem; }
 			}
 			.library-nav a:hover,
 			.library-nav a:focus-visible { border-color: #c4a35a; }
@@ -801,8 +822,15 @@ function fileIcon(ext: string): string {
 	<body>
 		<Header />
 		<nav class="library-nav" id="library-nav" aria-label="Library views">
-			<a href={`${libraryPath}?view=files`} aria-current={showNimble ? undefined : 'page'}>Files</a>
-			<a href={nimblePath} aria-current={showNimble ? 'page' : undefined}>Nimble</a>
+			<a href={`${libraryPath}?view=files`} data-library-view="files" aria-current={showNimble ? undefined : 'page'}>Files</a>
+			<div class="library-nimble-links" role="group" aria-labelledby="library-nimble-label">
+				<span id="library-nimble-label" class="library-nimble-label">Nimble</span>
+				{nimbleViews.map(({ key, label, hash }) => (
+					<a href={`${libraryPath}?view=${key}`}
+						data-library-view={key === 'characters' && !user ? undefined : key} data-nimble-hash={hash}
+						aria-current={showNimble && key === (requestedView?.key ?? 'spells') ? 'page' : undefined}>{label}</a>
+				))}
+			</div>
 		</nav>
 		<main id="library-nimble" hidden={!showNimble}>
 			<div class="library-header">
@@ -815,7 +843,7 @@ function fileIcon(ext: string): string {
 			</div>
 			<p>This is a complementary tool, please look at and read the gorgeous pdfs and books. This tool may be wrong about certain information and is still being tested.</p>
 			<iframe class="nimble-reference" title="Nimble player reference"
-				src={showNimble ? referenceSrc : undefined} data-src={referenceSrc}></iframe>
+				src={showNimble ? referenceSrc + (requestedView?.hash ?? '') : undefined} data-src={referenceSrc}></iframe>
 		</main>
 		{user && <div class="library-layout" id="library-files" hidden={showNimble}>
 			<button class="sidebar-mobile-toggle" id="sidebar-mobile-toggle">
@@ -1005,36 +1033,57 @@ function fileIcon(ext: string): string {
 			const nimbleDock = document.getElementById('nimble-mobile-dock');
 			const diceRoller = document.querySelector<HTMLDetailsElement>('#nimble-dice-roller');
 			if (nimbleFrame && nimblePanel && nimbleDock) mountNimbleDock(nimbleFrame, nimblePanel, nimbleDock, diceRoller);
+			let defaultNimbleHash: string | undefined;
 
 			function showLibraryView() {
-				if (!filesPanel || !nimblePanel || !nimbleFrame) return;
-				const showNimble = new URLSearchParams(location.search).get('view') !== 'files';
+				if (!nimblePanel || !nimbleFrame) return;
+				const view = new URLSearchParams(location.search).get('view');
+				const links = [...(libraryNav?.querySelectorAll<HTMLAnchorElement>('[data-library-view]') ?? [])];
+				const selected = links.find((link) => link.dataset.libraryView === view);
+				const showNimble = view !== 'files' || !filesPanel;
+				const frameWindow = nimbleFrame.contentWindow;
+				const frameReady = frameWindow && nimbleFrame.hasAttribute('src') &&
+					nimbleFrame.contentDocument?.readyState === 'complete' &&
+					frameWindow.location.pathname === new URL(nimbleFrame.src).pathname;
+				if (frameReady && !defaultNimbleHash) {
+					defaultNimbleHash = new URL(nimbleFrame.src).hash ? '#spells' : frameWindow.location.hash || '#spells';
+				}
+				const hash = selected?.dataset.nimbleHash ?? defaultNimbleHash;
 				if (!showNimble && !nimblePanel.hidden) {
 					const focused = nimbleFrame.contentDocument?.activeElement;
 					if (focused && 'blur' in focused && typeof focused.blur === 'function') focused.blur();
 				}
-				filesPanel.hidden = showNimble;
+				if (filesPanel) filesPanel.hidden = showNimble;
 				nimblePanel.hidden = !showNimble;
 				if (showNimble && !nimbleFrame.hasAttribute('src') && nimbleFrame.dataset.src) {
-					nimbleFrame.src = nimbleFrame.dataset.src;
+					nimbleFrame.src = nimbleFrame.dataset.src + (hash ?? '');
+				} else if (showNimble && frameReady && hash && frameWindow.location.hash !== hash) {
+					// The Library URL owns back/forward history; do not add an iframe history entry.
+					const oldURL = frameWindow.location.href;
+					frameWindow.history.replaceState(frameWindow.history.state, '', hash);
+					frameWindow.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: frameWindow.location.href }));
 				}
-				libraryNav?.querySelectorAll('a').forEach((link) => {
-					const isNimble = new URL(link.href).searchParams.get('view') === 'nimble';
-					if (isNimble === showNimble) link.setAttribute('aria-current', 'page');
+				const active = showNimble
+					? selected ?? links.find((link) => link.dataset.nimbleHash === (hash ?? '#spells'))
+					: selected;
+				links.forEach((link) => {
+					if (link === active) link.setAttribute('aria-current', 'page');
 					else link.removeAttribute('aria-current');
 				});
 			}
 
 			libraryNav?.addEventListener('click', (event) => {
-				const link = event.target instanceof Element ? event.target.closest('a') : null;
-				if (!filesPanel || !link || event.defaultPrevented || event.button !== 0 ||
+				const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[data-library-view]') : null;
+				if (!link || (!filesPanel && link.dataset.libraryView === 'files') || event.defaultPrevented || event.button !== 0 ||
 					event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 				event.preventDefault();
 				if (link.href !== location.href) history.pushState(null, '', link.href);
 				showLibraryView();
 				window.scrollTo(0, 0);
 			});
+			nimbleFrame?.addEventListener('load', showLibraryView);
 			window.addEventListener('popstate', showLibraryView);
+			showLibraryView();
 
 			function initLibrary() {
 				const sidebar = document.querySelector<HTMLElement>('.sidebar');
