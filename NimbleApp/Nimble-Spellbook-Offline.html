@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; }
+html, body { touch-action: manipulation; }
 body {
   margin: 0;
   color: var(--ink);
@@ -822,14 +823,19 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   }
   .play-dock .play-tabs {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0;
+    grid-auto-rows: minmax(48px, 1fr);
+    align-items: stretch;
     border: 1px solid var(--play-line); border-radius: 7px; overflow: hidden;
   }
   .play-dock #my-tab-inventory {
-    grid-column: 1 / -1; min-height: 34px; border-block-start: 1px solid var(--play-line);
+    grid-column: 1 / -1;
   }
   .hero-sheet .play-dock .play-tabs [role="tab"] {
-    min-width: 0; min-height: 38px; padding: 2px; border: 0; border-radius: 0;
+    min-width: 0; padding: 2px; border: 0; border-radius: 0;
     font-size: clamp(.75rem, 3.2vw, .95rem); white-space: normal;
+  }
+  .hero-sheet .play-dock .play-tabs [role="tab"]:not(#my-tab-inventory) {
+    border-block-end: 1px solid var(--play-line);
   }
   .hero-sheet .play-dock .play-tabs [role="tab"] + [role="tab"]:not(#my-tab-inventory) {
     border-inline-start: 1px solid var(--play-line);

@@ -19,6 +19,10 @@
 	--bg-secondary: #f9fafb;
 }
 
+html, body {
+	touch-action: manipulation;
+}
+
 html {
 	scrollbar-gutter: stable;
 }
