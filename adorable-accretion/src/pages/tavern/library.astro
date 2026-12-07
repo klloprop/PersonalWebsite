@@ -157,9 +157,9 @@ function fileIcon(ext: string): string {
 				display: flex;
 				flex-wrap: wrap;
 				justify-content: center;
-				align-items: center;
+				align-items: flex-end;
 				gap: 0.5rem;
-				padding: 0.75rem 1rem;
+				padding: 0.25rem 1rem 0.5rem;
 				background: #fdf6ec;
 				border-bottom: 1px solid #c4a35a;
 				font-family: Georgia, 'Times New Roman', serif;
@@ -171,26 +171,30 @@ function fileIcon(ext: string): string {
 				color: #5c3d0e;
 				font-weight: 700;
 				text-decoration: none;
+				white-space: nowrap;
 			}
 			.library-nimble-links {
-				display: flex;
-				flex-wrap: wrap;
-				align-items: center;
-				justify-content: center;
-				gap: 0.25rem;
+				display: grid;
+				grid-template-columns: repeat(3, minmax(0, auto));
+				column-gap: 0.25rem;
+				max-inline-size: 100%;
 				padding-inline-start: 0.5rem;
 				border-inline-start: 1px solid #c4a35a;
 			}
 			.library-nimble-label {
-				font-size: 0.875em;
+				grid-column: 1 / -1;
+				padding-inline-start: 1rem;
+				font-size: 0.6875rem;
 				font-weight: 700;
-				transform: translateY(-0.25rem);
+				line-height: 0.75rem;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
 			}
-			.library-nimble-links a:first-of-type { padding-inline-start: 0.2rem; }
 			@media (max-width: 560px) {
 				.library-nav { padding-inline: 0.5rem; gap: 0.25rem; }
-				.library-nav a { padding-inline: 0.4rem; }
+				.library-nav a { padding-inline: 0.25rem; font-size: 0.9em; }
 				.library-nimble-links { padding-inline-start: 0.25rem; }
+				.library-nimble-label { padding-inline-start: 0.25rem; }
 			}
 			.library-nav a:hover,
 			.library-nav a:focus-visible { border-color: #c4a35a; }
