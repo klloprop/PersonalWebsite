@@ -140,13 +140,19 @@ h1, h2, h3, p { margin-top: 0; }
   min-height: var(--create-page-height, 0px);
 }
 #my-create-dialog {
+  --create-viewport-height: var(--nimble-viewport-height, 100dvh);
   box-sizing: border-box; color: var(--ink); background: #fbf8f1; border: 1px solid var(--rule);
   border-radius: 10px; padding: 0; width: min(74rem, calc(100% - 24px)); max-width: none;
-  position: absolute; top: var(--create-top, 8px); bottom: auto; margin: 0 auto;
-  max-height: none; overflow: visible;
+  position: fixed; top: var(--nimble-viewport-top, 0px); bottom: auto; margin: 0 auto;
+  max-height: var(--create-viewport-height); overflow: hidden;
 }
 #my-create-dialog::backdrop { background: rgb(25 18 13 / 65%); }
-#my-create-form { box-sizing: border-box; display: flex; flex-direction: column; padding: 16px; }
+#my-create-form {
+  box-sizing: border-box; display: flex; flex-direction: column;
+  max-height: calc(var(--create-viewport-height) - 2px); padding: 16px;
+}
+#my-create-form > :not(.create-body) { flex-shrink: 0; }
+.create-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #my-create-dialog h2, #my-create-dialog header p { margin: 0 0 8px; }
 #my-create-fields select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .create-card-group { min-width: 0; margin: 0 0 12px; padding: 4px; border: 0; }
@@ -167,17 +173,9 @@ h1, h2, h3, p { margin-top: 0; }
 .create-card-flavor { font-style: italic; }
 .create-card-summary { color: var(--muted); font-size: .9rem; }
 .create-card-rule { font-size: .95rem; white-space: pre-line; }
-.create-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.create-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-block-start: 8px; }
 @media (max-width: 720px) {
-  #my-create-dialog {
-    --create-mobile-height: min(100dvh, var(--nimble-viewport-height, 100dvh));
-    position: fixed; top: var(--nimble-viewport-top, 0px);
-    max-height: var(--create-mobile-height); overflow: hidden;
-  }
-  #my-create-form { max-height: calc(var(--create-mobile-height) - 2px); padding: 12px; }
-  #my-create-form > :not(.create-body) { flex-shrink: 0; }
-  .create-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .create-actions { padding-block-start: 8px; }
+  #my-create-form { padding: 12px; }
   .create-actions > button { min-height: 44px; }
 }
 #my-create-error:empty { display: none; }

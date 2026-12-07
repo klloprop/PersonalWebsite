@@ -4,7 +4,9 @@
 	async function request(options, failureMessage) {
 		let response;
 		try {
-			response = await fetch(profilesURL, { ...options, credentials: 'same-origin', cache: 'no-store' });
+			response = await fetch(profilesURL, {
+				...options, credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(15000),
+			});
 		} catch {
 			throw new Error(failureMessage);
 		}
@@ -76,16 +78,17 @@
 
 			const host = window.parent;
 			const viewport = host.visualViewport;
-			const mobile = window.matchMedia('(max-width: 720px)');
+			const header = host.document.querySelector('body > header');
 			const creator = document.getElementById('my-create-dialog');
 			let pendingCreatorUpdate;
 			const updateCreator = () => {
-				if (!creator?.open || !mobile.matches || pendingCreatorUpdate !== undefined) return;
+				if (!creator?.open || pendingCreatorUpdate !== undefined) return;
 				pendingCreatorUpdate = window.requestAnimationFrame(() => {
 					pendingCreatorUpdate = undefined;
-					if (!creator.open || !mobile.matches) return;
-					const top = viewport?.offsetTop ?? 0;
-					const bottom = top + (viewport?.height ?? host.innerHeight);
+					if (!creator.open) return;
+					const viewportTop = viewport?.offsetTop ?? 0;
+					const top = Math.max(viewportTop, header?.getBoundingClientRect().bottom ?? 0);
+					const bottom = viewportTop + (viewport?.height ?? host.innerHeight);
 					const rect = frame.getBoundingClientRect();
 					const style = document.documentElement.style;
 					style.setProperty('--nimble-viewport-top', `${Math.max(0, top - rect.top)}px`);
@@ -96,7 +99,7 @@
 			host.addEventListener('resize', updateCreator);
 			viewport?.addEventListener('resize', updateCreator);
 			viewport?.addEventListener('scroll', updateCreator);
-			mobile.addEventListener('change', updateCreator);
+			if (header) new ResizeObserver(updateCreator).observe(header);
 			if (creator) new MutationObserver(updateCreator).observe(creator, { attributeFilter: ['open'] });
 
 			// Measure the content, not the document viewport, so the iframe can shrink too.

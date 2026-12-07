@@ -353,9 +353,16 @@
   });
 
   function refreshProfiles(selected = "") {
-    profileSelect.replaceChildren(new Option("New character", ""));
-    for (const name of Object.keys(profiles).sort((a, b) => a.localeCompare(b))) profileSelect.add(new Option(name));
+    const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b));
+    profileSelect.replaceChildren();
+    if (!selected) {
+      const placeholder = new Option(names.length ? "Select a character" : "No saved characters", "");
+      placeholder.disabled = true;
+      profileSelect.add(placeholder);
+    }
+    for (const name of names) profileSelect.add(new Option(name));
     profileSelect.value = selected;
+    profileSelect.disabled = profileBusy || !names.length;
   }
 
   function renderNotePages() {
@@ -3655,12 +3662,17 @@
   }
 
   function showProfile(name) {
+    const saved = Object.hasOwn(profiles, name) ? profiles[name] : null;
+    const legacyNotes = Object.entries(saved?.featureNotes || {}).flatMap(([key, text]) => {
+      if (!text) return [];
+      const [, , level, feature] = JSON.parse(key);
+      return [{ key, note: `${feature} (Level ${level}): ${text}` }];
+    });
     closeLevelGuide();
     closeItemEditor();
     activeName = name;
     refreshProfiles(name);
     updateProfileControls();
-    const saved = Object.hasOwn(profiles, name) ? profiles[name] : null;
     if (saved) rememberProfile(name);
     nameInput.value = name;
     classSelect.value = saved?.className || "";
@@ -3686,15 +3698,10 @@
     featurePicks = { ...saved?.featurePicks };
     restoreCatalogNames(classSelect.value);
     manaStats = { ...saved?.manaStats };
-    const legacyNotes = Object.entries(saved?.featureNotes || {}).flatMap(([key, text]) => {
-      if (!text) return [];
-      const [, , level, feature] = JSON.parse(key);
-      featurePicks[key] ??= "__custom";
-      return [`${feature} (Level ${level}): ${text}`];
-    });
+    for (const { key } of legacyNotes) featurePicks[key] ??= "__custom";
     notePages = saved?.notePages?.length
       ? saved.notePages.map((page) => ({ ...page }))
-      : [{ title: "General", text: saved?.notes ?? legacyNotes.join("\n\n") }];
+      : [{ title: "General", text: saved?.notes ?? legacyNotes.map(({ note }) => note).join("\n\n") }];
     activeNotePage = 0;
     renderNotePages();
     renderOrigins(true);
@@ -3708,7 +3715,7 @@
     saveButton.disabled = profileBusy;
     saveButton.textContent = activeName ? "Save now" : "Save manual sheet";
     createButton.disabled = profileBusy;
-    profileSelect.disabled = profileBusy;
+    profileSelect.disabled = profileBusy || !Object.keys(profiles).length;
     deleteButton.hidden = !activeName;
     deleteButton.disabled = profileBusy;
     classSelect.options[0].disabled = Boolean(activeName);
@@ -3907,7 +3914,7 @@
     createError.textContent = "";
     byId("my-create-progress").textContent = `Step ${createStep + 1} of ${createSteps.length}`;
     createTitle.textContent = createSteps[createStep];
-    createBack.hidden = createStep === 0;
+    createBack.disabled = createStep === 0;
     createNext.textContent = createStep === createSteps.length - 1 ? "Create Character" : "Next";
     const hint = (text) => node("p", "character-note", text);
     const originsFor = (entries) => [{ value: "", name: "Choose later" },
@@ -4022,16 +4029,15 @@
     if (focusedChoice) {
       restoreSelectFocus([...createFields.querySelectorAll("select")].find((select) => select.dataset.createChoice === focusedChoice));
     } else {
-      createTitle.focus({ preventScroll: mobileLayout.matches });
+      createTitle.focus({ preventScroll: true });
     }
   }
 
   function sizeCreateDialog() {
     if (!createDialog.open) return;
-    const top = editor.getBoundingClientRect().top + window.scrollY;
-    createDialog.style.setProperty("--create-top", `${top + 8}px`);
     // A top-layer dialog is out of flow; reserve its height for page and iframe resizing.
-    const height = Math.ceil(createDialog.getBoundingClientRect().height) + 16;
+    const dialog = createDialog.getBoundingClientRect();
+    const height = Math.ceil(Math.max(dialog.height, dialog.bottom - editor.getBoundingClientRect().top)) + 16;
     editor.style.setProperty("--create-page-height", `${height}px`);
   }
   const createSizeObserver = new ResizeObserver(sizeCreateDialog);
@@ -4039,14 +4045,13 @@
   createButton.addEventListener("click", () => {
     draft = { className: "", ancestry: "", background: "", equipment: "class", name: "", extraSkillPoints: "0" };
     createStep = 0;
-    createDialog.style.setProperty("--create-top", `${editor.getBoundingClientRect().top + window.scrollY + 8}px`);
+    const frame = window.frameElement;
+    if (frame && (!mobileLayout.matches || frame.getBoundingClientRect().top > 0)) {
+      frame.scrollIntoView({ block: "start", behavior: "instant" });
+    }
     createDialog.showModal();
     renderCreateStep();
     sizeCreateDialog();
-    if (!mobileLayout.matches) createTitle.scrollIntoView({ block: "start", behavior: "instant" });
-    else if (window.frameElement?.getBoundingClientRect().top > 0) {
-      window.frameElement.scrollIntoView({ block: "start", behavior: "instant" });
-    }
     createSizeObserver.observe(createDialog, { box: "border-box" });
     window.addEventListener("resize", sizeCreateDialog);
   });
@@ -4143,32 +4148,38 @@
       return;
     }
     setProfileBusy(true);
-    const name = nameInput.value.trim();
-    nameInput.value = name;
-    if (await queueSave(name)) autosave();
-    setProfileBusy(false);
+    try {
+      const name = nameInput.value.trim();
+      nameInput.value = name;
+      if (await queueSave(name)) autosave();
+    } finally {
+      setProfileBusy(false);
+    }
   });
 
   profileSelect.addEventListener("change", async () => {
     const nextName = profileSelect.value;
-    if (nextName === activeName) return;
+    if (!nextName || nextName === activeName || profileBusy) return;
     profileSelect.value = activeName;
     setProfileBusy(true);
-    if (!activeName) {
+    try {
+      if (activeName) {
+        let pending = queueSave(nameInput.value.trim());
+        let saved = await pending;
+        while (pending !== writes) {
+          pending = writes;
+          saved = await pending;
+        }
+        if (!saved) return;
+      }
       showProfile(nextName);
+    } catch (error) {
+      console.error("Could not switch Nimble characters.", error);
+      status.textContent = `Could not load ${nextName}. Select another character or try again.`;
+    } finally {
       setProfileBusy(false);
       profileSelect.focus();
-      return;
     }
-    let pending = queueSave(nameInput.value.trim());
-    let saved = await pending;
-    while (pending !== writes) {
-      pending = writes;
-      saved = await pending;
-    }
-    if (saved) showProfile(nextName);
-    setProfileBusy(false);
-    profileSelect.focus();
   });
 
   deleteButton.addEventListener("click", async () => {
@@ -4196,6 +4207,7 @@
   });
   updateProfileControls();
   if (accountStore || !restoreLastProfile()) {
+    refreshProfiles();
     updateSubclass();
     renderNotePages();
     renderOrigins();

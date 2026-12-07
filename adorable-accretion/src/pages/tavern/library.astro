@@ -181,7 +181,12 @@ function fileIcon(ext: string): string {
 				padding-inline-start: 0.5rem;
 				border-inline-start: 1px solid #c4a35a;
 			}
-			.library-nimble-label { font-weight: 700; }
+			.library-nimble-label {
+				font-size: 0.875em;
+				font-weight: 700;
+				transform: translateY(-0.25rem);
+			}
+			.library-nimble-links a:first-of-type { padding-inline-start: 0.2rem; }
 			@media (max-width: 560px) {
 				.library-nav { padding-inline: 0.5rem; gap: 0.25rem; }
 				.library-nav a { padding-inline: 0.4rem; }

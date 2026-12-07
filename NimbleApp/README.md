@@ -203,8 +203,10 @@ navigation row, with Inventory & languages beneath. In combat, action points and
 turn controls occupy two rows above the navigation. In the Tavern Library, the
 bar is fixed to the outer page and hides while typing on touch devices or while
 the character creator is open. The standalone app keeps its own bottom bar.
-The character creator keeps
-its navigation visible while its choices scroll. **Inventory & languages** contains equipment, editable coins
+The character creator keeps Back, Next, and Cancel visible while its choices
+scroll on desktop and phones. Use **Create Character** to start a new character;
+the **Saved characters** list only switches between existing profiles.
+**Inventory & languages** contains equipment, editable coins
 and used slots, plus known languages. Use **+** to add a catalog or custom item.
 Equip and unequip items without losing them, and edit names, supported stats,
 and notes in the item editor. Notes are not used in calculations. Use the

@@ -147,13 +147,19 @@ h1, h2, h3, p { margin-top: 0; }
   min-height: var(--create-page-height, 0px);
 }
 #my-create-dialog {
+  --create-viewport-height: var(--nimble-viewport-height, 100dvh);
   box-sizing: border-box; color: var(--ink); background: #fbf8f1; border: 1px solid var(--rule);
   border-radius: 10px; padding: 0; width: min(74rem, calc(100% - 24px)); max-width: none;
-  position: absolute; top: var(--create-top, 8px); bottom: auto; margin: 0 auto;
-  max-height: none; overflow: visible;
+  position: fixed; top: var(--nimble-viewport-top, 0px); bottom: auto; margin: 0 auto;
+  max-height: var(--create-viewport-height); overflow: hidden;
 }
 #my-create-dialog::backdrop { background: rgb(25 18 13 / 65%); }
-#my-create-form { box-sizing: border-box; display: flex; flex-direction: column; padding: 16px; }
+#my-create-form {
+  box-sizing: border-box; display: flex; flex-direction: column;
+  max-height: calc(var(--create-viewport-height) - 2px); padding: 16px;
+}
+#my-create-form > :not(.create-body) { flex-shrink: 0; }
+.create-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #my-create-dialog h2, #my-create-dialog header p { margin: 0 0 8px; }
 #my-create-fields select { width: 100%; min-width: 0; text-overflow: ellipsis; }
 .create-card-group { min-width: 0; margin: 0 0 12px; padding: 4px; border: 0; }
@@ -174,17 +180,9 @@ h1, h2, h3, p { margin-top: 0; }
 .create-card-flavor { font-style: italic; }
 .create-card-summary { color: var(--muted); font-size: .9rem; }
 .create-card-rule { font-size: .95rem; white-space: pre-line; }
-.create-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.create-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-block-start: 8px; }
 @media (max-width: 720px) {
-  #my-create-dialog {
-    --create-mobile-height: min(100dvh, var(--nimble-viewport-height, 100dvh));
-    position: fixed; top: var(--nimble-viewport-top, 0px);
-    max-height: var(--create-mobile-height); overflow: hidden;
-  }
-  #my-create-form { max-height: calc(var(--create-mobile-height) - 2px); padding: 12px; }
-  #my-create-form > :not(.create-body) { flex-shrink: 0; }
-  .create-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .create-actions { padding-block-start: 8px; }
+  #my-create-form { padding: 12px; }
   .create-actions > button { min-height: 44px; }
 }
 #my-create-error:empty { display: none; }
@@ -1337,7 +1335,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       </section>
       <section class="character-options" id="my-character-profiles" aria-labelledby="my-profiles-button" hidden>
         <div class="character-fields profile-fields">
-          <label><span>SAVED CHARACTERS</span><select id="my-profiles"><option value="">New character</option></select></label>
+          <label><span>SAVED CHARACTERS</span><select id="my-profiles"></select></label>
           <label><span>CHARACTER NAME</span><input id="my-name" maxlength="80" placeholder="Enter a name to save"></label>
           <button type="button" class="school-button" id="my-save">Save manual sheet</button>
           <button type="button" class="school-button" id="my-delete" hidden>Delete character</button>
@@ -6461,9 +6459,16 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   });
 
   function refreshProfiles(selected = "") {
-    profileSelect.replaceChildren(new Option("New character", ""));
-    for (const name of Object.keys(profiles).sort((a, b) => a.localeCompare(b))) profileSelect.add(new Option(name));
+    const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b));
+    profileSelect.replaceChildren();
+    if (!selected) {
+      const placeholder = new Option(names.length ? "Select a character" : "No saved characters", "");
+      placeholder.disabled = true;
+      profileSelect.add(placeholder);
+    }
+    for (const name of names) profileSelect.add(new Option(name));
     profileSelect.value = selected;
+    profileSelect.disabled = profileBusy || !names.length;
   }
 
   function renderNotePages() {
@@ -9763,12 +9768,17 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   }
 
   function showProfile(name) {
+    const saved = Object.hasOwn(profiles, name) ? profiles[name] : null;
+    const legacyNotes = Object.entries(saved?.featureNotes || {}).flatMap(([key, text]) => {
+      if (!text) return [];
+      const [, , level, feature] = JSON.parse(key);
+      return [{ key, note: `${feature} (Level ${level}): ${text}` }];
+    });
     closeLevelGuide();
     closeItemEditor();
     activeName = name;
     refreshProfiles(name);
     updateProfileControls();
-    const saved = Object.hasOwn(profiles, name) ? profiles[name] : null;
     if (saved) rememberProfile(name);
     nameInput.value = name;
     classSelect.value = saved?.className || "";
@@ -9794,15 +9804,10 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     featurePicks = { ...saved?.featurePicks };
     restoreCatalogNames(classSelect.value);
     manaStats = { ...saved?.manaStats };
-    const legacyNotes = Object.entries(saved?.featureNotes || {}).flatMap(([key, text]) => {
-      if (!text) return [];
-      const [, , level, feature] = JSON.parse(key);
-      featurePicks[key] ??= "__custom";
-      return [`${feature} (Level ${level}): ${text}`];
-    });
+    for (const { key } of legacyNotes) featurePicks[key] ??= "__custom";
     notePages = saved?.notePages?.length
       ? saved.notePages.map((page) => ({ ...page }))
-      : [{ title: "General", text: saved?.notes ?? legacyNotes.join("\n\n") }];
+      : [{ title: "General", text: saved?.notes ?? legacyNotes.map(({ note }) => note).join("\n\n") }];
     activeNotePage = 0;
     renderNotePages();
     renderOrigins(true);
@@ -9816,7 +9821,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     saveButton.disabled = profileBusy;
     saveButton.textContent = activeName ? "Save now" : "Save manual sheet";
     createButton.disabled = profileBusy;
-    profileSelect.disabled = profileBusy;
+    profileSelect.disabled = profileBusy || !Object.keys(profiles).length;
     deleteButton.hidden = !activeName;
     deleteButton.disabled = profileBusy;
     classSelect.options[0].disabled = Boolean(activeName);
@@ -10015,7 +10020,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     createError.textContent = "";
     byId("my-create-progress").textContent = `Step ${createStep + 1} of ${createSteps.length}`;
     createTitle.textContent = createSteps[createStep];
-    createBack.hidden = createStep === 0;
+    createBack.disabled = createStep === 0;
     createNext.textContent = createStep === createSteps.length - 1 ? "Create Character" : "Next";
     const hint = (text) => node("p", "character-note", text);
     const originsFor = (entries) => [{ value: "", name: "Choose later" },
@@ -10130,16 +10135,15 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     if (focusedChoice) {
       restoreSelectFocus([...createFields.querySelectorAll("select")].find((select) => select.dataset.createChoice === focusedChoice));
     } else {
-      createTitle.focus({ preventScroll: mobileLayout.matches });
+      createTitle.focus({ preventScroll: true });
     }
   }
 
   function sizeCreateDialog() {
     if (!createDialog.open) return;
-    const top = editor.getBoundingClientRect().top + window.scrollY;
-    createDialog.style.setProperty("--create-top", `${top + 8}px`);
     // A top-layer dialog is out of flow; reserve its height for page and iframe resizing.
-    const height = Math.ceil(createDialog.getBoundingClientRect().height) + 16;
+    const dialog = createDialog.getBoundingClientRect();
+    const height = Math.ceil(Math.max(dialog.height, dialog.bottom - editor.getBoundingClientRect().top)) + 16;
     editor.style.setProperty("--create-page-height", `${height}px`);
   }
   const createSizeObserver = new ResizeObserver(sizeCreateDialog);
@@ -10147,14 +10151,13 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   createButton.addEventListener("click", () => {
     draft = { className: "", ancestry: "", background: "", equipment: "class", name: "", extraSkillPoints: "0" };
     createStep = 0;
-    createDialog.style.setProperty("--create-top", `${editor.getBoundingClientRect().top + window.scrollY + 8}px`);
+    const frame = window.frameElement;
+    if (frame && (!mobileLayout.matches || frame.getBoundingClientRect().top > 0)) {
+      frame.scrollIntoView({ block: "start", behavior: "instant" });
+    }
     createDialog.showModal();
     renderCreateStep();
     sizeCreateDialog();
-    if (!mobileLayout.matches) createTitle.scrollIntoView({ block: "start", behavior: "instant" });
-    else if (window.frameElement?.getBoundingClientRect().top > 0) {
-      window.frameElement.scrollIntoView({ block: "start", behavior: "instant" });
-    }
     createSizeObserver.observe(createDialog, { box: "border-box" });
     window.addEventListener("resize", sizeCreateDialog);
   });
@@ -10251,32 +10254,38 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       return;
     }
     setProfileBusy(true);
-    const name = nameInput.value.trim();
-    nameInput.value = name;
-    if (await queueSave(name)) autosave();
-    setProfileBusy(false);
+    try {
+      const name = nameInput.value.trim();
+      nameInput.value = name;
+      if (await queueSave(name)) autosave();
+    } finally {
+      setProfileBusy(false);
+    }
   });
 
   profileSelect.addEventListener("change", async () => {
     const nextName = profileSelect.value;
-    if (nextName === activeName) return;
+    if (!nextName || nextName === activeName || profileBusy) return;
     profileSelect.value = activeName;
     setProfileBusy(true);
-    if (!activeName) {
+    try {
+      if (activeName) {
+        let pending = queueSave(nameInput.value.trim());
+        let saved = await pending;
+        while (pending !== writes) {
+          pending = writes;
+          saved = await pending;
+        }
+        if (!saved) return;
+      }
       showProfile(nextName);
+    } catch (error) {
+      console.error("Could not switch Nimble characters.", error);
+      status.textContent = `Could not load ${nextName}. Select another character or try again.`;
+    } finally {
       setProfileBusy(false);
       profileSelect.focus();
-      return;
     }
-    let pending = queueSave(nameInput.value.trim());
-    let saved = await pending;
-    while (pending !== writes) {
-      pending = writes;
-      saved = await pending;
-    }
-    if (saved) showProfile(nextName);
-    setProfileBusy(false);
-    profileSelect.focus();
   });
 
   deleteButton.addEventListener("click", async () => {
@@ -10304,6 +10313,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   });
   updateProfileControls();
   if (accountStore || !restoreLastProfile()) {
+    refreshProfiles();
     updateSubclass();
     renderNotePages();
     renderOrigins();
