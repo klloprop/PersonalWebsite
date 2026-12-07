@@ -1907,6 +1907,7 @@
         const selected = tab.dataset.mode === playMode;
         tab.tabIndex = selected ? 0 : -1;
         tab.setAttribute("aria-selected", String(selected));
+        if (selected) byId("my-play-mode-title").textContent = tab.textContent;
       }
       const canCast = Boolean(spellOutput.querySelector(".play-spell-card"));
       byId("my-heroic-actions").replaceChildren(...(heroic[playMode] || [])

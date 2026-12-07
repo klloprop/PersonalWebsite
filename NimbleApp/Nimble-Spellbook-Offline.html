@@ -607,6 +607,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 #my-field-options input[type="number"] { width: 100%; }
 .play-rest > label:not([hidden]) { display: block; margin-top: 6px; }
 .play-body { max-width: 850px; margin: 24px auto; font-family: Arial, sans-serif; }
+.play-mode-title { display: none; }
 .play-tabs { justify-content: center; margin-bottom: 14px; }
 .hero-sheet .play-tabs [role="tab"] { font-size: clamp(1.05rem, 3vw, 1.65rem); padding: 8px 12px; }
 .play-note { margin: 12px 0; padding: 6px 10px; border-inline-start: 3px solid var(--play-line); }
@@ -815,6 +816,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 }
 @media (max-width: 720px) {
   .play-body { padding-block-end: var(--play-dock-height, 0px); }
+  .play-mode-title { display: block; margin: 0 0 12px; font: 700 1.4rem/1.2 Georgia, serif; }
   .play-dock {
     position: fixed; inset-inline: 0; bottom: 0; z-index: 6;
     display: flex; flex-direction: column-reverse; gap: 2px;
@@ -1479,6 +1481,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
             </div>
           </div>
         </div>
+        <h2 id="my-play-mode-title" class="play-mode-title">Exploration</h2>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
           <div id="my-encounter" class="play-encounter-buttons" role="group" aria-label="Encounter" hidden>
             <button id="my-encounter-start" type="button">Start encounter</button>
@@ -8019,6 +8022,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         const selected = tab.dataset.mode === playMode;
         tab.tabIndex = selected ? 0 : -1;
         tab.setAttribute("aria-selected", String(selected));
+        if (selected) byId("my-play-mode-title").textContent = tab.textContent;
       }
       const canCast = Boolean(spellOutput.querySelector(".play-spell-card"));
       byId("my-heroic-actions").replaceChildren(...(heroic[playMode] || [])

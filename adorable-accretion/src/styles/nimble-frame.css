@@ -42,6 +42,10 @@
 	padding: 6px 6px 0;
 }
 .tavern-autosize .reference-nav-row .page-nav { display: none; }
+.tavern-autosize .reference-nav-row .reference-sources {
+	border-block-start: 0;
+	padding-block-start: 0;
+}
 .tavern-reference .section-intro { margin-bottom: 16px; }
 .tavern-reference .page-nav a,
 .tavern-reference .school-button,
