@@ -104,7 +104,7 @@ h1, h2, h3, p { margin-top: 0; }
 .class-sheet-note { padding: 9px 12px; border-left: 3px solid #827356; background: #f0ebdd; }
 .class-sheet-note small { color: var(--muted); }
 .hero-sheet { margin-block: 18px; }
-.sheet-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sheet-heading { display: flex; align-items: center; gap: 8px; }
 .character-setup {
   display: grid; gap: 8px;
   padding: clamp(10px, 2.5vw, 18px); border-radius: 12px;
@@ -213,6 +213,7 @@ h1, h2, h3, p { margin-top: 0; }
 #my-create-error { color: var(--red); }
 .sheet-heading { justify-content: space-between; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
 .sheet-heading h2, .sheet-heading p { margin: 0; }
+#my-sheet-override { flex: none; white-space: nowrap; }
 .sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 8px; }
 .sheet-grid > * { min-width: 0; }
 .hero-sheet {
