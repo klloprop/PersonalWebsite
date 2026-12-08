@@ -1959,7 +1959,7 @@
       byId("my-encounter").hidden = !combat || !sheetTotals || !usesEncounterControls(character());
       byId("my-inventory-panel").hidden = !inventory;
       byId("my-play-panel").hidden = inventory;
-      positionSheetFlavor();
+      updateSheetFlavorVisibility();
       byId("my-turn").hidden = !combat;
       byId("my-free-action-note").hidden = playMode !== "actions";
       if (!inventory) byId("my-play-panel").setAttribute("aria-labelledby", `my-tab-${playMode}`);
@@ -2065,7 +2065,7 @@
       overrideSheet = !overrideSheet;
       event.currentTarget.setAttribute("aria-pressed", String(overrideSheet));
       for (const panel of editor.querySelectorAll(".sheet-inline-override")) panel.hidden = !overrideSheet;
-      positionSheetFlavor();
+      updateSheetFlavorVisibility();
       refreshPlay();
     });
     byId("my-flavor-text").addEventListener("change", (event) => {
@@ -3923,17 +3923,13 @@
     byId("my-flavor-hidden").checked = hidden;
     byId("my-flavor-copy").textContent = text;
     byId("my-flavor-display").hidden = !text || hidden;
-    positionSheetFlavor();
+    updateSheetFlavorVisibility();
   }
 
-  function positionSheetFlavor() {
-    const flavor = byId("my-sheet-flavor");
+  function updateSheetFlavorVisibility() {
     byId("my-flavor-hide").hidden = !overrideSheet;
-    const visibleTab = playMode === "exploration" || playMode === "inventory";
-    flavor.hidden = !visibleTab || (!overrideSheet && byId("my-flavor-display").hidden);
-    if (!visibleTab) return;
-    const panel = byId(playMode === "inventory" ? "my-inventory-panel" : "my-play-panel");
-    if (flavor.parentElement !== panel) panel.prepend(flavor);
+    byId("my-sheet-flavor").hidden = playMode !== "exploration" ||
+      (!overrideSheet && byId("my-flavor-display").hidden);
   }
   let draft;
   let createStep = 0;

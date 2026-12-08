@@ -31,6 +31,34 @@ test("Core flavour stays associated with its sourced class and subclass", () => 
   assert.equal(classSheets.Psion.subclassFlavor.Illusions, undefined);
 });
 
+test("Core class introductions preserve drop caps and their original spacing", () => {
+  for (const [name, opening] of Object.entries({
+    "Manawright (Artificer)": "They call me",
+    Hexbinder: "They come",
+    Hunter: "Long before",
+    Mage: "Comprehending",
+    Oathsworn: "I will protect",
+    Psion: "Each creature",
+    Revenant: "A Revenant",
+    Shadowmancer: "Great power",
+    Shepherd: "Thou shalt",
+    Songweaver: "Each Songweaver",
+    Stormshifter: "The trees whisper",
+    Zephyr: "A Zephyr"
+  })) {
+    assert.ok(classSheets[name].flavor.startsWith(opening), name);
+  }
+});
+
+test("Core flavour keeps the last sentence when a complexity label shares its PDF line", () => {
+  assert.match(classSheets.Stormshifter.subclassFlavor["Cinder & Ash"], /clear it out for the new\.$/);
+  for (const { flavor, subclassFlavor } of Object.values(classSheets)) {
+    for (const text of [flavor, ...Object.values(subclassFlavor || {})]) {
+      assert.doesNotMatch(text, /(?:Subclass|Class)\s+Complexity\s*:/);
+    }
+  }
+});
+
 test("expansion flavour uses the complete Blue introductions and the Oak class intros", () => {
   for (const [name, { subclasses }] of Object.entries(blueSubclasses)) {
     for (const subclass of subclasses) assert.ok(classSheets[name].subclassFlavor[subclass]?.trim(), subclass);

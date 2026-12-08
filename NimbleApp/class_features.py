@@ -87,6 +87,7 @@ def continuation(body: str, text: str) -> str:
 
 def class_flavor(page: pymupdf.Page, class_name: str) -> str:
     rows = list(lines(page))
+    drop_cap = ""
     if class_name in {"Berserker", "Commander", "The Cheat"}:
         # These sheets place their intro before the class title in PDF reading order.
         intro = []
@@ -96,13 +97,20 @@ def class_flavor(page: pymupdf.Page, class_name: str) -> str:
             if spans[0]["font"] == "AvenirNextCondensed-Regu":
                 intro.append(spans)
     else:
+        for index, spans in enumerate(rows):
+            if spans[0]["font"] == "P22MorrisOrnaments" and re.fullmatch(r"[A-Z]\s*", initial := "".join(span["text"] for span in spans)):
+                drop_cap = initial
+                rows = rows[index + 1:]
+                break
+        if not drop_cap:
+            raise ValueError(f"Missing class flavour drop cap for {class_name}")
         intro = [spans for spans in rows if spans[0]["font"].startswith("P22FranklinCaslon") and spans[0]["size"] > 9]
     text = ""
     for spans in intro:
         text = continuation(text, joined(spans))
     if not text:
         raise ValueError(f"Missing class flavour for {class_name}")
-    return text
+    return drop_cap + text
 
 
 def class_notes(document: pymupdf.Document, names: set[str]) -> list[dict]:
@@ -233,8 +241,12 @@ def feature_index(folder: Path) -> dict:
                         continue
                     if reading_flavor:
                         if first["font"] == "AvenirNextCondensed-Ital":
-                            if title != "XX":
-                                subclass_flavor[subclass] = continuation(subclass_flavor.get(subclass, ""), joined(spans))
+                            text, *metadata = re.split(r"(?:Subclass|Class)\s+Complexity\s*:", joined(spans), maxsplit=1)
+                            text = text.strip()
+                            if text and text != "XX":
+                                subclass_flavor[subclass] = continuation(subclass_flavor.get(subclass, ""), text)
+                            if metadata:
+                                reading_flavor = False
                             continue
                         reading_flavor = False
                     marker = LEVEL.fullmatch(first["text"].strip())

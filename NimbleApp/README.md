@@ -198,12 +198,12 @@ cards with class flavor and rules, ancestry and background traits, starting arra
 equipment details. Cards grow to fit their text; only the wizard body scrolls.
 At level 3, **Compare subclasses** shows flavour from the Core class sheets and
 Blue's Codex wherever the PDFs provide a dedicated passage, both when levelling
-up and in **Feature Choices**. Exploration and Inventory show the selected
+up and in **Feature Choices**. Exploration shows the selected
 subclass's flavour, or the class's if none is selected, including the Blue and
 Oak class introductions. Entries without a dedicated passage stay blank unless
 you add your own.
 Turn on **Override & Edit** to show the small × or open **Edit flavour** at the
-top of either tab to hide, restore, or replace the text. These
+top of Exploration to hide, restore, or replace the text. These
 settings save with the character. Other Override panels appear next to the
 stats, skills, movement, inventory capacity, or languages and size they edit.
 In the Tavern, the Library embed expands while the wizard is open, even when
