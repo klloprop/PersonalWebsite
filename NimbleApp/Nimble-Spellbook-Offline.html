@@ -178,7 +178,37 @@ h1, h2, h3, p { margin-top: 0; }
 .create-card input { margin: .25em 0 0; accent-color: var(--red); cursor: pointer; }
 .create-card:has(input:focus-visible) { outline: 2px solid var(--focus, var(--red)); outline-offset: 1px; }
 .create-card-description, .create-card-flavor, .create-card-summary, .create-card-rule { display: block; margin-top: 4px; }
-.create-card-flavor { font-style: italic; }
+.character-flavor {
+  border: 1px solid var(--rule); border-inline-start: 3px solid var(--play-line, var(--red)); border-radius: 5px;
+  padding: 4px 8px; text-align: center; font-style: italic; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-line;
+}
+.subclass-browser { margin-block: 4px; }
+.subclass-browser > summary { cursor: pointer; }
+.subclass-flavor-list {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 5px;
+  margin: 4px 0; padding: 0; list-style: none;
+}
+.subclass-flavor-option {
+  display: block; width: 100%; height: 100%; padding: 5px 8px; text-align: start;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--play-fill, var(--card)); color: inherit; cursor: pointer;
+}
+.subclass-flavor-option[aria-pressed="true"] {
+  border-color: var(--play-line, var(--red)); box-shadow: inset 0 0 0 1px var(--play-line, var(--red));
+}
+.subclass-flavor-option .character-flavor { display: block; margin-top: 3px; }
+#my-subclass-preview, #my-level-subclass-preview { margin-block: 4px; }
+.sheet-flavor {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) 24px; align-items: center; gap: 4px;
+  margin-block: 0 6px; background: var(--play-fill); color: var(--play-text); padding-inline: 2px 4px;
+}
+.sheet-flavor p { grid-column: 2; margin: 0; }
+.sheet-flavor-hide {
+  border: 0; background: transparent; color: inherit; opacity: .7;
+  min-width: 24px; min-height: 24px; padding: 0; line-height: 1; cursor: pointer;
+}
+.sheet-flavor-hide:hover, .sheet-flavor-hide:focus-visible { opacity: 1; }
+#my-flavor-text { width: 100%; }
 .create-card-summary { color: var(--muted); font-size: .9rem; }
 .create-card-rule { font-size: .95rem; white-space: pre-line; }
 .create-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-block-start: 8px; }
@@ -1337,7 +1367,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         </form>
       </section>
       <section class="character-options character-choice-panel" id="my-choices" aria-labelledby="my-choices-summary" hidden>
-        <label class="character-feature-note"><span>Subclass (optional)</span><select id="my-subclass" disabled><option value="">None selected</option></select></label>
+        <label class="character-feature-note"><span>Subclass (optional)</span><select id="my-subclass" aria-describedby="my-subclass-preview" disabled><option value="">None selected</option></select></label>
+        <div id="my-subclass-flavor"></div>
         <p id="my-choice-hint" class="character-note"></p>
         <div id="my-feature-choices"></div>
       </section>
@@ -1385,7 +1416,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
             <select id="my-level-move-to" disabled></select>
           </li>
           <li id="my-level-subclass-field" hidden><label for="my-level-subclass">Choose a subclass</label>
-            <select id="my-level-subclass"></select></li>
+            <select id="my-level-subclass" aria-describedby="my-level-subclass-preview"></select>
+            <div id="my-level-subclass-flavor"></div></li>
           <li>New class features and choices <div id="my-new-features"></div></li>
         </ol>
         <p id="my-level-choice-status" class="feature-choice-flag" role="status"></p>
@@ -1483,6 +1515,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         </div>
         <h2 id="my-play-mode-title" class="play-mode-title">Exploration</h2>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
+          <div id="my-exploration-flavor" hidden></div>
           <div id="my-encounter" class="play-encounter-buttons" role="group" aria-label="Encounter" hidden>
             <button id="my-encounter-start" type="button">Start encounter</button>
             <button id="my-encounter-end" type="button">End encounter</button>
@@ -1503,6 +1536,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
           </section>
         </section>
         <section id="my-inventory-panel" role="tabpanel" aria-labelledby="my-tab-inventory" hidden>
+      <div id="my-inventory-flavor" hidden></div>
       <section class="sheet-panel" aria-labelledby="my-inventory-title">
         <div class="sheet-panel-heading">
           <h3 id="my-inventory-title">Equipment &amp; inventory</h3>
@@ -1533,6 +1567,14 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         <div id="my-sheet-stat-fields"></div>
       </details>
       <section class="sheet-secondary" id="my-sheet-overrides" aria-label="Other sheet adjustments" hidden>
+      <details class="character-options" id="my-flavor-override">
+        <summary>Edit flavour</summary>
+        <label class="sheet-control"><span id="my-flavor-label">Flavour text</span>
+          <textarea id="my-flavor-text" rows="3" maxlength="4000"></textarea>
+          <small>Leave blank to use the default text.</small>
+        </label>
+        <label class="character-feature-note"><input type="checkbox" id="my-flavor-hidden"> Hide flavour in Exploration and Inventory</label>
+      </details>
       <details class="character-options" id="my-skill-allocation">
         <summary>Allocate &amp; reassign skill points</summary>
         <div id="my-skill-choices"></div>
@@ -4083,6 +4125,162 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 <script>
 (function (root) {
   "use strict";
+
+  const flavor = {
+    Gadgeteer: "There is a gadget for every problem, and most of yours fit in a pocket.",
+    Inventor: "Build the thing everyone said couldn't work. Then take it into battle.",
+    Alchemist: "Keep a vial for every occasion and a spare for the occasions you didn't expect.",
+    Chronurgist: "Treat time as another workshop material: stretch it, bend it, and steal a little back.",
+    "Red Mist": "When the world narrows to a red haze, the first blow is only the beginning.",
+    Mountainheart: "Stand like a mountain. Let the enemy learn what happens when it moves.",
+    "Burning Rage": "Your fury burns hot enough to leave a trail of embers.",
+    "Titan’s Grip": "Put a giant's strength behind weapons other people can barely lift.",
+    "Muscle Mage (story)": "Your approach to arcane study involves fewer books and a lot more lifting.",
+    Bulwark: "Plant your feet where the line is weakest and give your allies a place to rally.",
+    Phalanx: "Fight shoulder to shoulder until a handful of allies feels like an army.",
+    Vanguard: "Take the first step into danger and give everyone else the opening to follow.",
+    Arena: "You've learned to read a crowd and an opponent with the same quick glance.",
+    "Siege-Breaker": "Find the weak point in a gate, a wall, or a battle line, then hit it together.",
+    "Spellblade (story)": "Call the cadence of battle in the language of steel and sorcery.",
+    "The Hex": "Give bad luck a name and teach it to follow someone home.",
+    "The Sight": "Read the omens others walk past and notice what they'd rather keep hidden.",
+    Blooms: "Tend strange blossoms whose roots reach farther than anyone suspects.",
+    "The Hunt": "Mark your quarry with old magic and let every sign lead you closer.",
+    "Wild Heart": "Trust the instincts the wild taught you long before anyone taught you a rule.",
+    Shadowpath: "Go where the light ends and leave no trail for your quarry to follow.",
+    Traps: "Win the hunt while your quarry still thinks it's choosing its own path.",
+    Pack: "Keep your allies close. A lone hunter is dangerous; a pack is patient.",
+    "Beastmaster (story)": "Share the trail and the fight with a companion who knows your every signal.",
+    Control: "Shape the battlefield until your enemies have nowhere good to stand.",
+    Chaos: "Leave a little room for the spell to surprise even you.",
+    Wards: "Draw a line in spellwork and dare the world to cross it.",
+    Flame: {
+      Mage: "Learn the difference between a candle, a forge, and a fire that won't stop.",
+      Zephyr: "Move like flame along dry grass: quick, fierce, and difficult to contain."
+    },
+    Surges: "Catch lightning for just long enough to send it somewhere useful.",
+    Frost: "Bring the stillness of deep winter to a battlefield that won't stand still.",
+    Refuge: "Be the safe place someone can run to when nowhere else is left.",
+    Vengeance: "Carry the promise that a wrong will not go unanswered.",
+    Roaring: "Let your oath be heard above the din, loud enough to rattle your enemies.",
+    Valor: "Stand where fear is thickest and give the people beside you courage.",
+    "Oathbreaker (story)": "Whatever broke your oath, its shadow still walks beside you.",
+    Bladestorm: "Fill the air with blades moved by thought alone.",
+    Illusions: "Slip a false certainty into a mind and watch it become real enough to matter.",
+    Collapse: "Find the seam in something solid and pull it apart with a thought.",
+    Thralls: "Reach into another will and test how much of it you can bend.",
+    Gravity: "Decide what falls, where it falls, and who gets pulled along.",
+    Wraith: "Death left you only half in this world, and walls haven't felt quite solid since.",
+    "Elemental Lord": "Wear an element like a second body and let it answer when you call.",
+    Celestial: "Carry a light back from beyond death and decide what deserves to stand in it.",
+    Fey: "Return with the strange grace of a place where promises and paths rarely run straight.",
+    "Abyssal Depths": "Draw power from the cold and the dark far below the surface.",
+    "Red Dragon": "Borrow a dragon's fire and the dangerous certainty that comes with it.",
+    Void: "Bargain with the emptiness between stars and learn what answers from the other side.",
+    "Endless Swarm": "The first stir beneath the floorboards is never the last.",
+    "High Celestial": "Make your bargain with something radiant enough to cast a very long shadow.",
+    "Reaver (story)": "Take your pact into the thick of the fight, where its price is hardest to ignore.",
+    Malice: "You know how life unravels, and you're willing to tug on the loose threads.",
+    Mercy: "Meet suffering with a steady hand and a refusal to leave anyone behind.",
+    Protection: "Keep watch at the threshold where the living are most vulnerable.",
+    "The Forge (story)": "Shelter and restore through the heat that tempers steel.",
+    Snark: "Save your best line for the moment it will sting the most.",
+    Courage: "Find the tune that gets a frightened friend back on their feet.",
+    "Singing Steel": "Keep the rhythm with your blade when the music gives way to a duel.",
+    Torment: "Play a note your enemies will wish they could stop hearing.",
+    "Legends (story)": "Tell an old hero's story so well they have to show up for the ending.",
+    "Sky & Storm": "Follow the wind into open skies and bring the storm back down with you.",
+    "Fang & Claw": "Leave subtlety behind and give your direbeast's instincts room to run.",
+    "Cinder & Ash": "Take a shape that feels at home where the fire has passed.",
+    "Venom & Web": "Think like the thing waiting at the edge of the web, not the thing caught in it.",
+    "Silent Blade": "Leave no warning, no footsteps, and as little evidence as possible.",
+    Scoundrel: "Make a fair fight someone else's problem.",
+    Gambler: "Know when the odds are bad and when that's exactly why you should take the bet.",
+    Serpent: "Strike where it hurts and let the venom finish the conversation.",
+    "The Honorseeker (story)": "Keep the tricks you learned in the shadows, but find something worth using them for.",
+    Pain: "Take the hit, find your footing, and turn the next step into an answer.",
+    Iron: "Move with the discipline of someone who has practiced until even stillness feels deliberate.",
+    Hurricanes: "Gather speed until the fight starts turning around you.",
+    "Path of the Cinderheart": "Let rage set you alight and make the ground itself remember where you fought.",
+    "Path of the Lycan": "Carry an animal shape inside you and learn what happens when it takes the lead.",
+    "Path of the Skald": "Give your fury a voice and turn the fight into a song your allies can follow.",
+    "Tools of the Deadeye": "Study your mark, wait for the clear shot, and make it count.",
+    "Tools of the Wraith": "Give your pursuers the uneasy feeling that the shadows have started moving without you.",
+    "Tools of the Shifter": "Borrow a different shape when your own is too recognizable.",
+    "Champion of the Bringer": "Lead from the front with a cause bright enough for everyone to see.",
+    "Champion of the Broken": "Rally the people who have already lost something and know what they're fighting for.",
+    "Champion of the Watch": "Keep your post, read the danger early, and be ready when it arrives.",
+    "Keeper of the Frozen North": "Track through frost and silence, where the smallest disturbance tells a story.",
+    "Keeper of the Winding Path": "Trust the crooked trail to take you where the straight road never could.",
+    "Keeper of the Swarm": "Listen to the smallest creatures in the wild and give them something to hunt.",
+    "Invoker of Ether": "Reach beyond the familiar elements and give stranger currents a shape.",
+    "Invoker of Elements": "Learn how the elements answer one another, then call on more than one.",
+    "Invoker of Knowledge": "Treat every unfamiliar spell as a question worth pursuing.",
+    "Oath of Blood": "Seal a promise in blood and carry its weight into every fight.",
+    "Oath of the Sea": "Swear to something as changeable and relentless as the tide.",
+    "Oath of the Verdant": "Stand for the living things that take root, endure, and grow back.",
+    "Pact of the Bringer": "Take the power your patron offers and become the herald of what follows.",
+    "Pact of the Mesmer": "Make a bargain for illusions convincing enough to leave real doubt behind.",
+    "Pact of the Briar": "Draw on wild growth with a knack for finding cracks and leaving thorns.",
+    "Luminary of Fate": "See the threads of fortune and put a finger on the one about to snap.",
+    "Luminary of Storms": "Answer the quiet work of tending souls with the sudden force of a storm.",
+    "Luminary of Trickery": "Keep a few surprises for anyone who thinks a shepherd must walk the straight path.",
+    "Herald of Disruption": "Break an enemy's rhythm at exactly the moment they need it most.",
+    "Herald of Inspiration": "Give your allies a melody they can carry into the worst part of the fight.",
+    "Herald of Swords": "Give every flourish a purpose and every blade a beat to follow.",
+    "Circle of Earth": "Borrow the patience of bedrock and the strength of stone that has learned to walk.",
+    "Circle of Hunger": "Take on a gaunt demon's shape and prowl after prey that is already afraid or bleeding.",
+    "Circle of Spores": "Carry a living colony into battle and give new growth a place among the fallen.",
+    "Way of Air": "Let go of solid ground and learn the forms that carry you on the wind.",
+    "Way of Water": "Flow around resistance until you find a way through.",
+    "Ingenious Scrapper": "See useful parts where everyone else sees the wreckage of a battle.",
+    "Ingenious Mechanist": "Build companions from springs, gears, and the pieces other people throw away.",
+    "Ingenious Alchemist": "Turn the remains of a battlefield into a remedy or a very different sort of reaction.",
+    "Eidolon of Rage": "Bind yourself to a fury that death couldn't put to rest.",
+    "Eidolon of Iron": "Stand beside a spirit as unyielding as the iron it calls to mind.",
+    "Eidolon of Defiance": "Call on a spirit that still refuses to bow, even after death.",
+    "Eidolon of Reanimation": "Give the fallen another motion when everyone else expects stillness.",
+    "Eidolon of Suffering": "Make a companion of lingering pain and turn it back on those who cause it.",
+    "Secrets of the Saint": "Spend your strength on others and make a small miracle where it's needed most.",
+    "Secrets of the Specter": "Let your body slip from sight while your magic keeps a foothold in the world.",
+    "Secrets of the Unknown": "Draw magic from a mystery that doesn't care whether you understand it.",
+    "Secrets of the Phoenix": "Stake everything on the conviction that you can rise from the ashes.",
+    "Guidelines of the Poisonier": "Know which ingredients heal, which harm, and how little it takes to tell them apart.",
+    "Guidelines of the Polymorpher": "Brew a way out of your own skin when a different shape would suit you better.",
+    "Guidelines of the Demolitioner": "Bottle a small disaster and open it at the right moment.",
+    "Guidelines of the Pub": "Learn the sort of brewing that starts around a crowded table and ends with a good story.",
+    "Alchemical Abomination (story)": "Become the experiment you can no longer keep in a bottle.",
+    "Spirit of The Grave": "Call to the resting dead and listen for those who still have something to say.",
+    "Spirit of The Moon": "Follow moonlight to the places where the waking world and the spirit world overlap.",
+    "Spirit of Culture": "Keep old stories and customs alive by giving their spirits a place in the present.",
+    "Spirit of Time": "Hear the echo of what was and make room for a glimpse of what might be.",
+    "Slinger of Law": "Bring a steady aim and an uncompromising sense of order to a lawless place.",
+    "Slinger of Punches": "Bring a marksman's eye to a scrap fought at arm's length.",
+    "Slinger of Mirrors": "Use a reflection or an odd angle to make a shot no one saw coming.",
+    "Slinger of Knowledge": "Study your target until you know where a single shot can make the difference.",
+    "Art of the Lightning Dancer": "Move through the fight in bright flashes, never quite where anyone expects.",
+    "Art of the Stage Magician": "Put on a show, keep their eyes fixed, and do the real work where they aren't looking.",
+    "Art of the Swashbuckler": "Turn a duel into a spectacle and make the next narrow escape look intentional.",
+    "Art of the Bullfighter": "Invite the charge, wait a beat longer than seems wise, then step aside.",
+    "Champion of Crimson": "Carry your wounds like battle colors and give your allies a reason to fight on.",
+    "Tools of the Spellthief": "Watch a spell closely enough to learn how to turn someone else's trick into your own.",
+    "Martial (Oak archetype)": "Take the front line and use the momentum of the first clash before it fades.",
+    "Spellcaster (Oak archetype)": "Take up a school of magic and make a few well-practiced spells your own."
+  };
+  function subclassFlavor(className, subclass) {
+    if (!Object.hasOwn(flavor, subclass)) return "";
+    const text = flavor[subclass];
+    return typeof text === "string" ? text : text[className] || "";
+  }
+
+  if (typeof module !== "undefined" && module.exports) module.exports = subclassFlavor;
+  else root.NimbleSubclassFlavor = subclassFlavor;
+})(globalThis);
+
+</script>
+<script>
+(function (root) {
+  "use strict";
   const homebrew = typeof module !== "undefined" && module.exports ? require("./homebrew.js") : root.NimbleHomebrew;
   const oakSpells = typeof module !== "undefined" && module.exports ? require("./oak_spells.js") : root.NimbleOakSpells;
   const oakClasses = typeof module !== "undefined" && module.exports ? require("./oak_classes.js") : root.NimbleOakClasses;
@@ -4721,7 +4919,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     };
     if (level >= 2) {
       const dex = doubled ? "twice DEX" : "DEX";
-      forms["Beast of the Pack"] = { size: "Medium", speedScale: doubled ? 2 : 1, advantage: "DEX", rules: [
+      forms["Beast of the Pack"] = { size: "Medium", speedScale: doubled ? 2 : 1, freeMovement: true, advantage: "DEX", rules: [
         ["Bonuses", `Gain ${dex} Speed, move ${dex} spaces free on your turn, and roll DEX saves with advantage.${doubled ? " You can teleport instead of moving." : ""}`],
         ["Lightning Step · once per turn", "Spend 1 mana to teleport DEX spaces for free."],
         ["Frenzy · 1 action", `Deal ${fang ? "1d8" : "1d6"} + LVL damage. Build advantage on your next attack instead of disadvantage. The bonus resets when you crit or use a different attack.`]
@@ -4731,6 +4929,33 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       forms["Beast of Nightmares"] = { size: "Tiny", fixedSpeed: 2, rules: [
         ["Silent But Deadly", "Become a frightening beast or insect with Speed 2. You cannot be targeted until you draw attention. Attacks against you have disadvantage. You cannot Defend or Interpose, and any damage ends the form."],
         ["Sting · 1 action · once per round · Reach 0", "Deal 1d4 + 3 × LVL acid damage that ignores Defense. On a crit, Daze the target."]
+      ] };
+    }
+    if (subclass === "Circle of Hunger" && level >= 3) {
+      forms["The Hunger"] = { size: "Medium", speedScale: 1, rules: [
+        ["Bonuses", "Gain DEX Speed and advantage on Hide checks."],
+        ["Claws · 1 action", "Deal 2d4 + DEX slashing damage. Add LVL damage on a critical hit."],
+        ["Bite · 1 action", "Deal 2d4 + DEX piercing damage. The codex leaves the critical-hit recovery unspecified."],
+        ["Ritual Hunter", "Cast Illusion and Shadow spells without a free hand, focus, gestures, or speech. The casting is imperceptible until the effect occurs."]
+      ] };
+      for (const form of Object.values(forms)) {
+        form.creatureType = "Demon";
+        form.rules.push(["Curse of Hunger", "While Beastshifted, attack Frightened or Bloodied targets with advantage."]);
+      }
+    }
+    if (subclass === "Circle of Earth" && level >= 7) {
+      forms["Stone Golem"] = { size: "Medium", creatureType: "Elemental", defenseStat: "DEX", defenseScale: 1, rules: [
+        ["Bonuses", "Gain DEX Defense and Defend once per round for free."],
+        ["Stone Fist · 1 action", "Deal 2d8 + LVL bludgeoning damage."],
+        ["Colossal Smash", "After Stone Fist hits, spend 1 mana to also deal the damage to enemies adjacent to the target and create Slowed Terrain for 1 round."]
+      ] };
+    }
+    if (subclass === "Circle of Spores" && level >= 3) {
+      const halo = ["Halo of Spores", `Chosen creatures starting their turns within Reach 2 take ${level >= 11 ? "2 × KEY" : "KEY"} acid damage.`];
+      if (level >= 15) for (const form of Object.values(forms)) form.rules.push(halo);
+      forms["Fungal Guardian"] = { shellHP: 10 + 2 * level, rules: [
+        ["Fungal Shell", "Keep your humanoid form, weapons, and armor. Gain 10 + 2 × LVL temporary HP. Fungal Host refills the shell up to that maximum. The form ends when the shell is depleted."],
+        halo
       ] };
     }
     return forms;
@@ -5161,7 +5386,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const name = sheet.beastshift;
     if (name === "Harmless Beast") return { name };
     const forms = characterRules.direbeastForms(character);
-    if (Object.hasOwn(forms, name)) return { name, ...forms[name] };
+    if (Object.hasOwn(forms, name) && (!forms[name].shellHP || number(sheet.tempHP) > 0)) return { name, ...forms[name] };
   }
 
   function derived(character, sheet, features, picks) {
@@ -5207,7 +5432,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       ...(secondStat ? [[secondStat, value(secondStat)]] : [])]
       : [["DEX (unarmored)", value("DEX")], ...(className === "Zephyr" ? [["Iron Defense", value("STR") * (level >= 5 ? 3 : 1)]] : [])]);
     const defense = [...armorDefense.parts];
-    if (direbeast?.defenseScale) defense.push([direbeast.name, direbeast.defenseScale * value("WIL")]);
+    if (direbeast?.defenseScale) defense.push([direbeast.name, direbeast.defenseScale * value(direbeast.defenseStat || "WIL")]);
     if (frontliner && level >= 11 && number(sheet.combatRushDefense) > 0) defense.push(["Combat Rush", number(sheet.combatRushDefense)]);
     if (beast.hasty && !gear) defense.push(["Hasty Monster (LVL)", level]);
     if (equippedShield) defense.push([equippedShield.name, number(equippedShield.defense,
@@ -6568,13 +6793,54 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const options = subclassOptions(classSelect.value, selected);
     for (const name of options) subclassSelect.add(sourceOption(name, subclassSource(classSelect.value, name)));
     subclassSelect.value = options.includes(selected) ? selected : "";
+    renderSubclassPicker(subclassSelect, classSelect.value);
     updateLevel();
   }
 
   function updateLevel() {
     subclassSelect.disabled = !classSelect.value || Number(levelSelect.value) < 3;
+    byId("my-subclass-flavor").hidden = subclassSelect.disabled;
     byId("my-choice-hint").textContent = !classSelect.value ? "Choose a class to see its options."
       : subclassSelect.disabled ? "Subclasses are available from level 3." : "";
+  }
+
+  function updateSubclassPreview(select, className) {
+    const preview = byId(`${select.id}-preview`);
+    preview.textContent = window.NimbleSubclassFlavor(className, select.value);
+    preview.hidden = !preview.textContent;
+    for (const button of byId(`${select.id}-flavor`).querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.value === select.value));
+    }
+  }
+
+  function renderSubclassPicker(select, className) {
+    const mount = byId(`${select.id}-flavor`);
+    const preview = node("p", "character-flavor");
+    preview.id = `${select.id}-preview`;
+    preview.setAttribute("aria-live", "polite");
+    const browse = node("details", "subclass-browser");
+    browse.open = mount.querySelector("details")?.open ?? false;
+    browse.append(node("summary", "", "Compare subclasses"));
+    const list = node("ul", "subclass-flavor-list");
+    for (const option of [...select.options].filter(({ value }) => value)) {
+      const item = node("li");
+      const button = node("button", "subclass-flavor-option");
+      button.type = "button";
+      button.value = option.value;
+      button.append(node("strong", "", option.textContent));
+      const text = window.NimbleSubclassFlavor(className, option.value);
+      if (text) button.append(node("span", "character-flavor", text));
+      button.addEventListener("click", () => {
+        select.value = option.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      item.append(button);
+      list.append(item);
+    }
+    browse.append(list);
+    browse.hidden = !list.childElementCount;
+    mount.replaceChildren(preview, browse);
+    updateSubclassPreview(select, className);
   }
 
   function renderSpellTier(current, entries) {
@@ -6961,6 +7227,12 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   }
 
   function writeSheet(key, value) {
+    if (key === "tempHP" && sheet.beastshift === "Fungal Guardian" && !sheetRules.number(value)) {
+      delete sheet.beastshift;
+    } else if (key === "beastshift" && sheet.beastshift === "Fungal Guardian" && value !== sheet.beastshift) {
+      delete sheet.tempHP;
+      delete sheet.direbeastTempHP;
+    }
     if (key === "tempHP" && (!sheetRules.number(value) || sheetRules.number(value) > sheetRules.number(sheet.tempHP))) {
       delete sheet.direbeastTempHP;
     }
@@ -7253,7 +7525,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   function formBoxes(base, forms, item) {
     const list = node("ul", "form-boxes beastshift-options");
     const options = [["Harmless Beast", { rules: [["", base]] }], ...Object.entries(forms)];
-    for (const [name, { size, rules, defenseScale }] of options) {
+    for (const [name, { size, creatureType, rules, defenseScale, defenseStat, shellHP }] of options) {
+      const usesCharge = size || shellHP;
       const box = node("li", "form-box feature-description");
       const heading = node("h4");
       const button = node("button", "form-choice", name);
@@ -7267,14 +7540,14 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
           return;
         }
         const cost = inCombatTab() ? 1 : 0;
-        const limit = size && cardLimits(item).find(({ reset }) => reset === "encounter");
+        const limit = usesCharge && cardLimits(item).find(({ reset }) => reset === "encounter");
         const prepaid = limit && sheet.direbeastPrepaid === limit.key;
         const shortfall = actionShortfall(prepaid ? 0 : cost);
         if (shortfall) {
           notice.textContent = shortfall;
           return;
         }
-        if (size) {
+        if (usesCharge) {
           if (!limit || (limit.spent >= limit.max && !prepaid)) {
             notice.textContent = `No Direbeast uses available for ${name}.`;
             return;
@@ -7283,7 +7556,15 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
           else sheet[limit.key] = String(limit.spent + 1);
         }
         if (!prepaid) spendActions(cost);
-        if (defenseScale) {
+        if (sheet.beastshift === "Fungal Guardian") {
+          delete sheet.beastshift;
+          delete sheet.tempHP;
+          delete sheet.direbeastTempHP;
+        }
+        if (shellHP) {
+          sheet.tempHP = String(shellHP);
+          sheet.direbeastTempHP = "yes";
+        } else if (defenseScale && !defenseStat) {
           const grant = defenseScale * (sheetTotals.stats.WIL.total + character().level);
           if (grant > sheetRules.number(sheet.tempHP)) {
             sheet.tempHP = String(grant);
@@ -7295,7 +7576,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         notice.textContent = `${name} is active.`;
       });
       heading.append(button);
-      box.append(nestedHeading(heading, "1 action"), node("p", "form-box-meta", size ? `${size} · 1 Direbeast use` : "No Direbeast use"));
+      box.append(nestedHeading(heading, "1 action"), node("p", "form-box-meta",
+        [size, creatureType, usesCharge ? "1 Direbeast use" : "No Direbeast use"].filter(Boolean).join(" · ")));
       appendFormRules(box, rules);
       list.append(box);
     }
@@ -7497,7 +7779,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const equippedArmor = sheetTotals.items.find(({ equipped, kind }) => equipped && kind === "armor");
     const extraMovement = [sheet.movement, sheetRules.ancestryMovement(current.ancestry,
       equippedArmor?.base || (equippedArmor?.defense !== undefined ? "Custom" : "")),
-      direbeast?.speedScale && `${direbeast.speedScale * stats.DEX.total} spaces free on your turn`,
+      direbeast?.freeMovement && `${direbeast.speedScale * stats.DEX.total} spaces free on your turn`,
       features.some(({ name }) => name === "Explorer of the Wilds") && "Climbing Speed"].filter(Boolean);
     const speed = playTotal("Speed", "Speed", metrics.Speed, {}, extraMovement.join(" · "));
     const initiative = playTotal("Initiative", initiativeAdvantage ? "Initiative (Adv.)" : "Initiative",
@@ -7858,6 +8140,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       return;
     }
     const ancestry = ancestries.get(ancestrySelect.value);
+    renderSheetFlavor(current);
     byId("my-level-up").disabled = level >= 20;
     sheetTotals = sheetRules.derived(current, sheet, features, featurePicks);
     renderPlayDashboard(current, ancestry, features);
@@ -8015,6 +8298,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       byId("my-encounter").hidden = !combat || !sheetTotals || !usesEncounterControls(character());
       byId("my-inventory-panel").hidden = !inventory;
       byId("my-play-panel").hidden = inventory;
+      byId("my-exploration-flavor").hidden = playMode !== "exploration" ||
+        sheet.flavorHidden === "yes" || !byId("my-exploration-flavor").childElementCount;
       byId("my-turn").hidden = !combat;
       byId("my-free-action-note").hidden = playMode !== "actions";
       if (!inventory) byId("my-play-panel").setAttribute("aria-labelledby", `my-tab-${playMode}`);
@@ -8122,6 +8407,16 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       byId("my-sheet-stats").hidden = !overrideSheet;
       byId("my-sheet-overrides").hidden = !overrideSheet;
       refreshPlay();
+    });
+    byId("my-flavor-text").addEventListener("change", (event) => {
+      const current = character();
+      const text = event.target.value.trim();
+      writeSheet(flavorKey(current), text === defaultSheetFlavor(current) ? "" : text);
+      renderSheetFlavor(current);
+    });
+    byId("my-flavor-hidden").addEventListener("change", (event) => {
+      writeSheet("flavorHidden", event.target.checked ? "yes" : "");
+      renderSheetFlavor(character());
     });
     byId("my-end-turn").addEventListener("click", () => {
       resetAbilityUses("turn");
@@ -8687,6 +8982,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const subclass = byId("my-level-subclass");
     subclass.replaceChildren(new Option("Choose later", ""));
     for (const option of subclassOptions(className)) subclass.add(sourceOption(option, subclassSource(className, option)));
+    renderSubclassPicker(subclass, className);
     byId("my-level-subclass-field").hidden = pendingLevel !== 3;
     byId("my-level-guide").hidden = false;
     previewLevel();
@@ -8704,7 +9000,10 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     target.required = Boolean(source);
   }
   byId("my-level-move-skill").addEventListener("change", updateLevelSkillMove);
-  byId("my-level-subclass").addEventListener("change", () => previewLevel());
+  byId("my-level-subclass").addEventListener("change", (event) => {
+    updateSubclassPreview(event.target, classSelect.value);
+    previewLevel();
+  });
   byId("my-level-roll").addEventListener("click", () => {
     const size = sheetTotals.advancementDie;
     const minimum = rules.hitDieMinimum(character(), size);
@@ -9732,7 +10031,12 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   }
 
   classSelect.addEventListener("change", () => { closeLevelGuide(); closeItemEditor(); updateSubclass(); render(); autosave(); });
-  subclassSelect.addEventListener("change", () => { closeLevelGuide(); render(); autosave(); });
+  subclassSelect.addEventListener("change", () => {
+   updateSubclassPreview(subclassSelect, classSelect.value);
+   closeLevelGuide();
+   render();
+   autosave();
+  });
   levelSelect.addEventListener("change", () => { closeLevelGuide(); updateLevel(); render(); autosave(); });
   ancestrySelect.addEventListener("change", () => {
     writeSheet("ancestryLabel", "");
@@ -9950,6 +10254,39 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     "The Cheat": "Fight unfairly. Let your allies draw attention, then slip in where nobody thought to look.",
     Zephyr: "Stay in motion, slip past danger, and turn every step into momentum for your next strike."
   };
+  const defaultClassFlavor = (name) => classIndex[name]?.flavor || classFlavor[name] || "";
+  const flavorKey = ({ className, subclass }) => `flavor:${JSON.stringify([className, subclass])}`;
+  const defaultSheetFlavor = ({ className, subclass }) =>
+    window.NimbleSubclassFlavor(className, subclass) || defaultClassFlavor(className);
+
+  function renderSheetFlavor(current) {
+    const { className, subclass } = current;
+    const text = sheet[flavorKey(current)] || defaultSheetFlavor(current);
+    const hidden = sheet.flavorHidden === "yes";
+    byId("my-flavor-label").textContent = `Flavour text for ${subclass || className}`;
+    byId("my-flavor-text").value = text;
+    byId("my-flavor-hidden").checked = hidden;
+    for (const mode of ["exploration", "inventory"]) {
+      const mount = byId(`my-${mode}-flavor`);
+      mount.hidden = !text || hidden || (mode === "exploration" && playMode !== mode);
+      if (!text) {
+        mount.replaceChildren();
+        continue;
+      }
+      const panel = node("div", "character-flavor sheet-flavor");
+      const hide = node("button", "sheet-flavor-hide", "×");
+      hide.type = "button";
+      hide.setAttribute("aria-label", "Hide flavour on this character sheet");
+      hide.title = "Hide flavour (restore in sheet overrides)";
+      hide.addEventListener("click", () => {
+        writeSheet("flavorHidden", "yes");
+        renderSheetFlavor(current);
+        byId("my-sheet-override").focus();
+      });
+      panel.append(node("p", "", text), hide);
+      mount.replaceChildren(panel);
+    }
+  }
   let draft;
   let createStep = 0;
   let creating = false;
@@ -9985,7 +10322,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         content.append(badge);
       }
       const description = node("span", "create-card-description");
-      if (flavor) description.append(node("span", "create-card-flavor", flavor));
+      if (flavor) description.append(node("span", "create-card-flavor character-flavor", flavor));
       if (summary) description.append(node("span", "create-card-summary", summary));
       for (const [heading, text] of rules) {
         const paragraph = node("span", "create-card-rule");
@@ -10042,7 +10379,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       createFields.replaceChildren(hint("Start at level 1 and use the sheet’s Level up button to advance."),
         createCards("Class", "className", Object.entries(sheetRules.classes).filter(([name]) =>
           !Object.hasOwn(classSources, name) || sourceVisible(classSources[name])).map(([name, [key, die, hp]]) => ({
-          value: name, name, source: classSources[name], flavor: oakClasses[name]?.flavor || blueClasses[name]?.flavor || classFlavor[name],
+          value: name, name, source: classSources[name], flavor: defaultClassFlavor(name),
           summary: `Key stats: ${key.replace(" ", " / ")} · Hit Die: d${die} · ${hp} starting HP`,
           rules: currentFeatures({ className: name, subclass: "", level: 1 }, {}).map(({ name, description }) => [name, description])
         })), { required: true, change: () => { draft.base = null; } }));

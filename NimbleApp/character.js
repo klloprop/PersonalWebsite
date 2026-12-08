@@ -638,7 +638,7 @@
     };
     if (level >= 2) {
       const dex = doubled ? "twice DEX" : "DEX";
-      forms["Beast of the Pack"] = { size: "Medium", speedScale: doubled ? 2 : 1, advantage: "DEX", rules: [
+      forms["Beast of the Pack"] = { size: "Medium", speedScale: doubled ? 2 : 1, freeMovement: true, advantage: "DEX", rules: [
         ["Bonuses", `Gain ${dex} Speed, move ${dex} spaces free on your turn, and roll DEX saves with advantage.${doubled ? " You can teleport instead of moving." : ""}`],
         ["Lightning Step · once per turn", "Spend 1 mana to teleport DEX spaces for free."],
         ["Frenzy · 1 action", `Deal ${fang ? "1d8" : "1d6"} + LVL damage. Build advantage on your next attack instead of disadvantage. The bonus resets when you crit or use a different attack.`]
@@ -648,6 +648,33 @@
       forms["Beast of Nightmares"] = { size: "Tiny", fixedSpeed: 2, rules: [
         ["Silent But Deadly", "Become a frightening beast or insect with Speed 2. You cannot be targeted until you draw attention. Attacks against you have disadvantage. You cannot Defend or Interpose, and any damage ends the form."],
         ["Sting · 1 action · once per round · Reach 0", "Deal 1d4 + 3 × LVL acid damage that ignores Defense. On a crit, Daze the target."]
+      ] };
+    }
+    if (subclass === "Circle of Hunger" && level >= 3) {
+      forms["The Hunger"] = { size: "Medium", speedScale: 1, rules: [
+        ["Bonuses", "Gain DEX Speed and advantage on Hide checks."],
+        ["Claws · 1 action", "Deal 2d4 + DEX slashing damage. Add LVL damage on a critical hit."],
+        ["Bite · 1 action", "Deal 2d4 + DEX piercing damage. The codex leaves the critical-hit recovery unspecified."],
+        ["Ritual Hunter", "Cast Illusion and Shadow spells without a free hand, focus, gestures, or speech. The casting is imperceptible until the effect occurs."]
+      ] };
+      for (const form of Object.values(forms)) {
+        form.creatureType = "Demon";
+        form.rules.push(["Curse of Hunger", "While Beastshifted, attack Frightened or Bloodied targets with advantage."]);
+      }
+    }
+    if (subclass === "Circle of Earth" && level >= 7) {
+      forms["Stone Golem"] = { size: "Medium", creatureType: "Elemental", defenseStat: "DEX", defenseScale: 1, rules: [
+        ["Bonuses", "Gain DEX Defense and Defend once per round for free."],
+        ["Stone Fist · 1 action", "Deal 2d8 + LVL bludgeoning damage."],
+        ["Colossal Smash", "After Stone Fist hits, spend 1 mana to also deal the damage to enemies adjacent to the target and create Slowed Terrain for 1 round."]
+      ] };
+    }
+    if (subclass === "Circle of Spores" && level >= 3) {
+      const halo = ["Halo of Spores", `Chosen creatures starting their turns within Reach 2 take ${level >= 11 ? "2 × KEY" : "KEY"} acid damage.`];
+      if (level >= 15) for (const form of Object.values(forms)) form.rules.push(halo);
+      forms["Fungal Guardian"] = { shellHP: 10 + 2 * level, rules: [
+        ["Fungal Shell", "Keep your humanoid form, weapons, and armor. Gain 10 + 2 × LVL temporary HP. Fungal Host refills the shell up to that maximum. The form ends when the shell is depleted."],
+        halo
       ] };
     }
     return forms;

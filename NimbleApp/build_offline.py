@@ -64,7 +64,7 @@ def build() -> str:
         f"<script{ ' id=\"offline-character-script\"' if filename == 'my_character.js' else ''}>\n{(ROOT / filename).read_text(encoding='utf-8')}\n</script>"
         for filename in ("homebrew.js", "oak_spells.js", "oak_conduit.js", "oak_homebrewer.js", "oak_shaman.js", "oak_sharpshooter.js",
                          "oak_virtuoso.js", "oak_classes.js", "oak_options.js", "blue_rules.js", "blue_spells.js",
-                         "blue_classes.js", "blue_subclasses.js", "character.js", "sheet.js", "app.js", "conditions.js",
+                         "blue_classes.js", "blue_subclasses.js", "subclass_flavor.js", "character.js", "sheet.js", "app.js", "conditions.js",
                          "reference_sources.js", "my_character.js")
     )
     spells_markup = main_markup("index.html")

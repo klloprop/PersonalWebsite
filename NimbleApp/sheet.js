@@ -343,7 +343,7 @@
     const name = sheet.beastshift;
     if (name === "Harmless Beast") return { name };
     const forms = characterRules.direbeastForms(character);
-    if (Object.hasOwn(forms, name)) return { name, ...forms[name] };
+    if (Object.hasOwn(forms, name) && (!forms[name].shellHP || number(sheet.tempHP) > 0)) return { name, ...forms[name] };
   }
 
   function derived(character, sheet, features, picks) {
@@ -389,7 +389,7 @@
       ...(secondStat ? [[secondStat, value(secondStat)]] : [])]
       : [["DEX (unarmored)", value("DEX")], ...(className === "Zephyr" ? [["Iron Defense", value("STR") * (level >= 5 ? 3 : 1)]] : [])]);
     const defense = [...armorDefense.parts];
-    if (direbeast?.defenseScale) defense.push([direbeast.name, direbeast.defenseScale * value("WIL")]);
+    if (direbeast?.defenseScale) defense.push([direbeast.name, direbeast.defenseScale * value(direbeast.defenseStat || "WIL")]);
     if (frontliner && level >= 11 && number(sheet.combatRushDefense) > 0) defense.push(["Combat Rush", number(sheet.combatRushDefense)]);
     if (beast.hasty && !gear) defense.push(["Hasty Monster (LVL)", level]);
     if (equippedShield) defense.push([equippedShield.name, number(equippedShield.defense,

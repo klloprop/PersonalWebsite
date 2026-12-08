@@ -64,7 +64,8 @@
         </form>
       </section>
       <section class="character-options character-choice-panel" id="my-choices" aria-labelledby="my-choices-summary" hidden>
-        <label class="character-feature-note"><span>Subclass (optional)</span><select id="my-subclass" disabled><option value="">None selected</option></select></label>
+        <label class="character-feature-note"><span>Subclass (optional)</span><select id="my-subclass" aria-describedby="my-subclass-preview" disabled><option value="">None selected</option></select></label>
+        <div id="my-subclass-flavor"></div>
         <p id="my-choice-hint" class="character-note"></p>
         <div id="my-feature-choices"></div>
       </section>
@@ -112,7 +113,8 @@
             <select id="my-level-move-to" disabled></select>
           </li>
           <li id="my-level-subclass-field" hidden><label for="my-level-subclass">Choose a subclass</label>
-            <select id="my-level-subclass"></select></li>
+            <select id="my-level-subclass" aria-describedby="my-level-subclass-preview"></select>
+            <div id="my-level-subclass-flavor"></div></li>
           <li>New class features and choices <div id="my-new-features"></div></li>
         </ol>
         <p id="my-level-choice-status" class="feature-choice-flag" role="status"></p>
@@ -210,6 +212,7 @@
         </div>
         <h2 id="my-play-mode-title" class="play-mode-title">Exploration</h2>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
+          <div id="my-exploration-flavor" hidden></div>
           <div id="my-encounter" class="play-encounter-buttons" role="group" aria-label="Encounter" hidden>
             <button id="my-encounter-start" type="button">Start encounter</button>
             <button id="my-encounter-end" type="button">End encounter</button>
@@ -230,6 +233,7 @@
           </section>
         </section>
         <section id="my-inventory-panel" role="tabpanel" aria-labelledby="my-tab-inventory" hidden>
+      <div id="my-inventory-flavor" hidden></div>
       <section class="sheet-panel" aria-labelledby="my-inventory-title">
         <div class="sheet-panel-heading">
           <h3 id="my-inventory-title">Equipment &amp; inventory</h3>
@@ -260,6 +264,14 @@
         <div id="my-sheet-stat-fields"></div>
       </details>
       <section class="sheet-secondary" id="my-sheet-overrides" aria-label="Other sheet adjustments" hidden>
+      <details class="character-options" id="my-flavor-override">
+        <summary>Edit flavour</summary>
+        <label class="sheet-control"><span id="my-flavor-label">Flavour text</span>
+          <textarea id="my-flavor-text" rows="3" maxlength="4000"></textarea>
+          <small>Leave blank to use the default text.</small>
+        </label>
+        <label class="character-feature-note"><input type="checkbox" id="my-flavor-hidden"> Hide flavour in Exploration and Inventory</label>
+      </details>
       <details class="character-options" id="my-skill-allocation">
         <summary>Allocate &amp; reassign skill points</summary>
         <div id="my-skill-choices"></div>

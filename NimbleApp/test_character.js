@@ -10,6 +10,7 @@ const oakOptions = require("./oak_options.js");
 const blueRules = require("./blue_rules.js");
 const blueClasses = require("./blue_classes.js");
 const blueSubclasses = require("./blue_subclasses.js");
+const subclassFlavor = require("./subclass_flavor.js");
 const blueSpellbook = require("./blue_spells.js");
 const virtuoso = require("./oak_virtuoso.js");
 const { availability, spellClass, castingResource, featureCategory, maxTier, featureSummary, rageSummary,
@@ -19,6 +20,23 @@ const { availability, spellClass, castingResource, featureCategory, maxTier, fea
 
 const offlineHtml = readFileSync(join(__dirname, "Nimble-Spellbook-Offline.html"), "utf8");
 const classSheets = JSON.parse(offlineHtml.match(/<script id="offline-features" type="application\/json">(.*?)<\/script>/s)[1]);
+
+test("all selectable Core, Blue, and Oak subclasses have distinct flavour for their class", () => {
+  const { classes } = require("./character.js");
+  for (const [className, subclasses] of Object.entries(classes)) {
+    const names = [...subclasses, ...(blueSubclasses[className]?.subclasses || []), ...oakOptions.subclasses,
+      ...(className === "Commander" ? [homebrew.oakSubclass] : []),
+      ...(className === "The Cheat" ? [homebrew.spellthief] : [])];
+    const texts = names.map((name) => {
+      const text = subclassFlavor(className, name);
+      assert.ok(text.trim(), `Missing flavour: ${className} / ${name}`);
+      return text;
+    });
+    assert.equal(new Set(texts).size, names.length, className);
+  }
+  assert.notEqual(subclassFlavor("Mage", "Flame"), subclassFlavor("Zephyr", "Flame"));
+  assert.equal(subclassFlavor("Mage", ""), "");
+});
 
 test("class spell priority distinguishes exclusive spells from shared schools", () => {
   const core = JSON.parse(offlineHtml.match(/<script id="offline-spells" type="application\/json">(.*?)<\/script>/s)[1]);
@@ -236,6 +254,35 @@ test("A named Direbeast form replaces only its applicable stats and stops applyi
   assert.equal(totals("Harmless Beast").metrics.Speed.total, normal.metrics.Speed.total);
   const low = { ...current, level: 1 };
   assert.equal(totals("Beast of Nightmares", low).metrics.Speed.total, totals("", low).metrics.Speed.total);
+});
+
+test("Blue circles unlock the correct Beastshift forms and apply only their own bonuses", () => {
+  const { direbeastForms } = require("./character.js");
+  for (const [circle, name, level] of [
+    ["Hunger", "The Hunger", 3], ["Earth", "Stone Golem", 7], ["Spores", "Fungal Guardian", 3]
+  ]) {
+    const current = { className: "Stormshifter", subclass: `Circle of ${circle}`, level };
+    assert.ok(direbeastForms(current)[name]);
+    assert.equal(direbeastForms({ ...current, level: level - 1 })[name], undefined);
+    assert.equal(direbeastForms({ ...current, subclass: "Fang & Claw" })[name], undefined);
+  }
+  const totals = (circle, beastshift, tempHP = "0") => sheetRules.derived(
+    { className: "Stormshifter", subclass: `Circle of ${circle}`, level: 7 },
+    { "base:DEX": "2", "base:WIL": "3", beastshift, tempHP }, [], {}
+  );
+  const hunger = totals("Hunger", "The Hunger");
+  assert.equal(hunger.metrics.Speed.total, totals("Hunger", "").metrics.Speed.total + 2);
+  assert.equal(hunger.direbeast.creatureType, "Demon");
+  assert.ok(!hunger.direbeast.freeMovement);
+  assert.equal(totals("Hunger", "Beast of the Pack").direbeast.creatureType, "Demon");
+  const earth = totals("Earth", "Stone Golem");
+  assert.equal(earth.metrics.Defense.total, totals("Earth", "").metrics.Defense.total + 2);
+  assert.equal(earth.metrics.Speed.total, totals("Earth", "").metrics.Speed.total);
+  assert.equal(totals("Spores", "Fungal Guardian", "24").direbeast.shellHP, 24);
+  assert.equal(totals("Spores", "Fungal Guardian").direbeast, undefined);
+  const spores = (level) => direbeastForms({ className: "Stormshifter", subclass: "Circle of Spores", level });
+  assert.ok(!spores(14)["Fearsome Beast"].rules.some(([label]) => label === "Halo of Spores"));
+  assert.match(spores(15)["Fearsome Beast"].rules.find(([label]) => label === "Halo of Spores")[1], /2 × KEY/);
 });
 
 test("Virtuoso explains Show and tell without treating it as a Panache pick", () => {

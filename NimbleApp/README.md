@@ -126,7 +126,11 @@ that form's size, Speed, Defense, and save changes where applicable. A
 Direbeast selection spends one use (or uses the one you just spent with
 the tracker); Harmless Beast is free of charges. Click the named dashboard
 marker to end the form. Fearsome Beast's remaining temporary HP lasts until
-the end of the encounter. Roll attacks and manage action costs at the table.
+the end of the encounter. Blue Stormshifters can select The Hunger and
+Fungal Guardian from level 3, or Stone Golem from level 7, in the appropriate
+circle. Fungal Guardian uses the Temp HP field for its shell: add any Fungal
+Host recovery there up to the shell's starting maximum. At zero Temp HP, the
+form ends. Roll attacks and manage conditional effects at the table.
 Hover or focus the dotted-underlined names for a quick rules reference.
 **Feature Choices** lists learnable abilities; the Oak
 classes' Safe Rest rules for swapping choices are also visible in **Exploration**.
@@ -191,6 +195,12 @@ Common and eligible ancestry languages are listed automatically; add other
 languages manually. The creation wizard uses a responsive grid of selectable
 cards with class flavor and rules, ancestry and background traits, starting arrays, and
 equipment details. Cards grow to fit their text; only the wizard body scrolls.
+At level 3, **Compare subclasses** shows each available subclass's flavour before
+you pick one, both when levelling up and in **Feature Choices**. Exploration and
+Inventory show the selected subclass's flavour, or the class's if none is selected.
+Use the small × to hide it on both tabs, or **Override → Edit flavour** to restore
+it or replace the text for the current class or subclass. These settings save
+with the character.
 In the Tavern, the Library embed expands while the wizard is open, even when
 no character is loaded.
 Choose INT languages and applicable ancestry options during

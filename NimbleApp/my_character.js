@@ -453,13 +453,54 @@
     const options = subclassOptions(classSelect.value, selected);
     for (const name of options) subclassSelect.add(sourceOption(name, subclassSource(classSelect.value, name)));
     subclassSelect.value = options.includes(selected) ? selected : "";
+    renderSubclassPicker(subclassSelect, classSelect.value);
     updateLevel();
   }
 
   function updateLevel() {
     subclassSelect.disabled = !classSelect.value || Number(levelSelect.value) < 3;
+    byId("my-subclass-flavor").hidden = subclassSelect.disabled;
     byId("my-choice-hint").textContent = !classSelect.value ? "Choose a class to see its options."
       : subclassSelect.disabled ? "Subclasses are available from level 3." : "";
+  }
+
+  function updateSubclassPreview(select, className) {
+    const preview = byId(`${select.id}-preview`);
+    preview.textContent = window.NimbleSubclassFlavor(className, select.value);
+    preview.hidden = !preview.textContent;
+    for (const button of byId(`${select.id}-flavor`).querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.value === select.value));
+    }
+  }
+
+  function renderSubclassPicker(select, className) {
+    const mount = byId(`${select.id}-flavor`);
+    const preview = node("p", "character-flavor");
+    preview.id = `${select.id}-preview`;
+    preview.setAttribute("aria-live", "polite");
+    const browse = node("details", "subclass-browser");
+    browse.open = mount.querySelector("details")?.open ?? false;
+    browse.append(node("summary", "", "Compare subclasses"));
+    const list = node("ul", "subclass-flavor-list");
+    for (const option of [...select.options].filter(({ value }) => value)) {
+      const item = node("li");
+      const button = node("button", "subclass-flavor-option");
+      button.type = "button";
+      button.value = option.value;
+      button.append(node("strong", "", option.textContent));
+      const text = window.NimbleSubclassFlavor(className, option.value);
+      if (text) button.append(node("span", "character-flavor", text));
+      button.addEventListener("click", () => {
+        select.value = option.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      item.append(button);
+      list.append(item);
+    }
+    browse.append(list);
+    browse.hidden = !list.childElementCount;
+    mount.replaceChildren(preview, browse);
+    updateSubclassPreview(select, className);
   }
 
   function renderSpellTier(current, entries) {
@@ -846,6 +887,12 @@
   }
 
   function writeSheet(key, value) {
+    if (key === "tempHP" && sheet.beastshift === "Fungal Guardian" && !sheetRules.number(value)) {
+      delete sheet.beastshift;
+    } else if (key === "beastshift" && sheet.beastshift === "Fungal Guardian" && value !== sheet.beastshift) {
+      delete sheet.tempHP;
+      delete sheet.direbeastTempHP;
+    }
     if (key === "tempHP" && (!sheetRules.number(value) || sheetRules.number(value) > sheetRules.number(sheet.tempHP))) {
       delete sheet.direbeastTempHP;
     }
@@ -1138,7 +1185,8 @@
   function formBoxes(base, forms, item) {
     const list = node("ul", "form-boxes beastshift-options");
     const options = [["Harmless Beast", { rules: [["", base]] }], ...Object.entries(forms)];
-    for (const [name, { size, rules, defenseScale }] of options) {
+    for (const [name, { size, creatureType, rules, defenseScale, defenseStat, shellHP }] of options) {
+      const usesCharge = size || shellHP;
       const box = node("li", "form-box feature-description");
       const heading = node("h4");
       const button = node("button", "form-choice", name);
@@ -1152,14 +1200,14 @@
           return;
         }
         const cost = inCombatTab() ? 1 : 0;
-        const limit = size && cardLimits(item).find(({ reset }) => reset === "encounter");
+        const limit = usesCharge && cardLimits(item).find(({ reset }) => reset === "encounter");
         const prepaid = limit && sheet.direbeastPrepaid === limit.key;
         const shortfall = actionShortfall(prepaid ? 0 : cost);
         if (shortfall) {
           notice.textContent = shortfall;
           return;
         }
-        if (size) {
+        if (usesCharge) {
           if (!limit || (limit.spent >= limit.max && !prepaid)) {
             notice.textContent = `No Direbeast uses available for ${name}.`;
             return;
@@ -1168,7 +1216,15 @@
           else sheet[limit.key] = String(limit.spent + 1);
         }
         if (!prepaid) spendActions(cost);
-        if (defenseScale) {
+        if (sheet.beastshift === "Fungal Guardian") {
+          delete sheet.beastshift;
+          delete sheet.tempHP;
+          delete sheet.direbeastTempHP;
+        }
+        if (shellHP) {
+          sheet.tempHP = String(shellHP);
+          sheet.direbeastTempHP = "yes";
+        } else if (defenseScale && !defenseStat) {
           const grant = defenseScale * (sheetTotals.stats.WIL.total + character().level);
           if (grant > sheetRules.number(sheet.tempHP)) {
             sheet.tempHP = String(grant);
@@ -1180,7 +1236,8 @@
         notice.textContent = `${name} is active.`;
       });
       heading.append(button);
-      box.append(nestedHeading(heading, "1 action"), node("p", "form-box-meta", size ? `${size} · 1 Direbeast use` : "No Direbeast use"));
+      box.append(nestedHeading(heading, "1 action"), node("p", "form-box-meta",
+        [size, creatureType, usesCharge ? "1 Direbeast use" : "No Direbeast use"].filter(Boolean).join(" · ")));
       appendFormRules(box, rules);
       list.append(box);
     }
@@ -1382,7 +1439,7 @@
     const equippedArmor = sheetTotals.items.find(({ equipped, kind }) => equipped && kind === "armor");
     const extraMovement = [sheet.movement, sheetRules.ancestryMovement(current.ancestry,
       equippedArmor?.base || (equippedArmor?.defense !== undefined ? "Custom" : "")),
-      direbeast?.speedScale && `${direbeast.speedScale * stats.DEX.total} spaces free on your turn`,
+      direbeast?.freeMovement && `${direbeast.speedScale * stats.DEX.total} spaces free on your turn`,
       features.some(({ name }) => name === "Explorer of the Wilds") && "Climbing Speed"].filter(Boolean);
     const speed = playTotal("Speed", "Speed", metrics.Speed, {}, extraMovement.join(" · "));
     const initiative = playTotal("Initiative", initiativeAdvantage ? "Initiative (Adv.)" : "Initiative",
@@ -1743,6 +1800,7 @@
       return;
     }
     const ancestry = ancestries.get(ancestrySelect.value);
+    renderSheetFlavor(current);
     byId("my-level-up").disabled = level >= 20;
     sheetTotals = sheetRules.derived(current, sheet, features, featurePicks);
     renderPlayDashboard(current, ancestry, features);
@@ -1900,6 +1958,8 @@
       byId("my-encounter").hidden = !combat || !sheetTotals || !usesEncounterControls(character());
       byId("my-inventory-panel").hidden = !inventory;
       byId("my-play-panel").hidden = inventory;
+      byId("my-exploration-flavor").hidden = playMode !== "exploration" ||
+        sheet.flavorHidden === "yes" || !byId("my-exploration-flavor").childElementCount;
       byId("my-turn").hidden = !combat;
       byId("my-free-action-note").hidden = playMode !== "actions";
       if (!inventory) byId("my-play-panel").setAttribute("aria-labelledby", `my-tab-${playMode}`);
@@ -2007,6 +2067,16 @@
       byId("my-sheet-stats").hidden = !overrideSheet;
       byId("my-sheet-overrides").hidden = !overrideSheet;
       refreshPlay();
+    });
+    byId("my-flavor-text").addEventListener("change", (event) => {
+      const current = character();
+      const text = event.target.value.trim();
+      writeSheet(flavorKey(current), text === defaultSheetFlavor(current) ? "" : text);
+      renderSheetFlavor(current);
+    });
+    byId("my-flavor-hidden").addEventListener("change", (event) => {
+      writeSheet("flavorHidden", event.target.checked ? "yes" : "");
+      renderSheetFlavor(character());
     });
     byId("my-end-turn").addEventListener("click", () => {
       resetAbilityUses("turn");
@@ -2572,6 +2642,7 @@
     const subclass = byId("my-level-subclass");
     subclass.replaceChildren(new Option("Choose later", ""));
     for (const option of subclassOptions(className)) subclass.add(sourceOption(option, subclassSource(className, option)));
+    renderSubclassPicker(subclass, className);
     byId("my-level-subclass-field").hidden = pendingLevel !== 3;
     byId("my-level-guide").hidden = false;
     previewLevel();
@@ -2589,7 +2660,10 @@
     target.required = Boolean(source);
   }
   byId("my-level-move-skill").addEventListener("change", updateLevelSkillMove);
-  byId("my-level-subclass").addEventListener("change", () => previewLevel());
+  byId("my-level-subclass").addEventListener("change", (event) => {
+    updateSubclassPreview(event.target, classSelect.value);
+    previewLevel();
+  });
   byId("my-level-roll").addEventListener("click", () => {
     const size = sheetTotals.advancementDie;
     const minimum = rules.hitDieMinimum(character(), size);
@@ -3617,7 +3691,12 @@
   }
 
   classSelect.addEventListener("change", () => { closeLevelGuide(); closeItemEditor(); updateSubclass(); render(); autosave(); });
-  subclassSelect.addEventListener("change", () => { closeLevelGuide(); render(); autosave(); });
+  subclassSelect.addEventListener("change", () => {
+   updateSubclassPreview(subclassSelect, classSelect.value);
+   closeLevelGuide();
+   render();
+   autosave();
+  });
   levelSelect.addEventListener("change", () => { closeLevelGuide(); updateLevel(); render(); autosave(); });
   ancestrySelect.addEventListener("change", () => {
     writeSheet("ancestryLabel", "");
@@ -3835,6 +3914,39 @@
     "The Cheat": "Fight unfairly. Let your allies draw attention, then slip in where nobody thought to look.",
     Zephyr: "Stay in motion, slip past danger, and turn every step into momentum for your next strike."
   };
+  const defaultClassFlavor = (name) => classIndex[name]?.flavor || classFlavor[name] || "";
+  const flavorKey = ({ className, subclass }) => `flavor:${JSON.stringify([className, subclass])}`;
+  const defaultSheetFlavor = ({ className, subclass }) =>
+    window.NimbleSubclassFlavor(className, subclass) || defaultClassFlavor(className);
+
+  function renderSheetFlavor(current) {
+    const { className, subclass } = current;
+    const text = sheet[flavorKey(current)] || defaultSheetFlavor(current);
+    const hidden = sheet.flavorHidden === "yes";
+    byId("my-flavor-label").textContent = `Flavour text for ${subclass || className}`;
+    byId("my-flavor-text").value = text;
+    byId("my-flavor-hidden").checked = hidden;
+    for (const mode of ["exploration", "inventory"]) {
+      const mount = byId(`my-${mode}-flavor`);
+      mount.hidden = !text || hidden || (mode === "exploration" && playMode !== mode);
+      if (!text) {
+        mount.replaceChildren();
+        continue;
+      }
+      const panel = node("div", "character-flavor sheet-flavor");
+      const hide = node("button", "sheet-flavor-hide", "×");
+      hide.type = "button";
+      hide.setAttribute("aria-label", "Hide flavour on this character sheet");
+      hide.title = "Hide flavour (restore in sheet overrides)";
+      hide.addEventListener("click", () => {
+        writeSheet("flavorHidden", "yes");
+        renderSheetFlavor(current);
+        byId("my-sheet-override").focus();
+      });
+      panel.append(node("p", "", text), hide);
+      mount.replaceChildren(panel);
+    }
+  }
   let draft;
   let createStep = 0;
   let creating = false;
@@ -3870,7 +3982,7 @@
         content.append(badge);
       }
       const description = node("span", "create-card-description");
-      if (flavor) description.append(node("span", "create-card-flavor", flavor));
+      if (flavor) description.append(node("span", "create-card-flavor character-flavor", flavor));
       if (summary) description.append(node("span", "create-card-summary", summary));
       for (const [heading, text] of rules) {
         const paragraph = node("span", "create-card-rule");
@@ -3927,7 +4039,7 @@
       createFields.replaceChildren(hint("Start at level 1 and use the sheet’s Level up button to advance."),
         createCards("Class", "className", Object.entries(sheetRules.classes).filter(([name]) =>
           !Object.hasOwn(classSources, name) || sourceVisible(classSources[name])).map(([name, [key, die, hp]]) => ({
-          value: name, name, source: classSources[name], flavor: oakClasses[name]?.flavor || blueClasses[name]?.flavor || classFlavor[name],
+          value: name, name, source: classSources[name], flavor: defaultClassFlavor(name),
           summary: `Key stats: ${key.replace(" ", " / ")} · Hit Die: d${die} · ${hp} starting HP`,
           rules: currentFeatures({ className: name, subclass: "", level: 1 }, {}).map(({ name, description }) => [name, description])
         })), { required: true, change: () => { draft.base = null; } }));

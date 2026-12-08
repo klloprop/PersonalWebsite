@@ -171,7 +171,37 @@ h1, h2, h3, p { margin-top: 0; }
 .create-card input { margin: .25em 0 0; accent-color: var(--red); cursor: pointer; }
 .create-card:has(input:focus-visible) { outline: 2px solid var(--focus, var(--red)); outline-offset: 1px; }
 .create-card-description, .create-card-flavor, .create-card-summary, .create-card-rule { display: block; margin-top: 4px; }
-.create-card-flavor { font-style: italic; }
+.character-flavor {
+  border: 1px solid var(--rule); border-inline-start: 3px solid var(--play-line, var(--red)); border-radius: 5px;
+  padding: 4px 8px; text-align: center; font-style: italic; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-line;
+}
+.subclass-browser { margin-block: 4px; }
+.subclass-browser > summary { cursor: pointer; }
+.subclass-flavor-list {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 5px;
+  margin: 4px 0; padding: 0; list-style: none;
+}
+.subclass-flavor-option {
+  display: block; width: 100%; height: 100%; padding: 5px 8px; text-align: start;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--play-fill, var(--card)); color: inherit; cursor: pointer;
+}
+.subclass-flavor-option[aria-pressed="true"] {
+  border-color: var(--play-line, var(--red)); box-shadow: inset 0 0 0 1px var(--play-line, var(--red));
+}
+.subclass-flavor-option .character-flavor { display: block; margin-top: 3px; }
+#my-subclass-preview, #my-level-subclass-preview { margin-block: 4px; }
+.sheet-flavor {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) 24px; align-items: center; gap: 4px;
+  margin-block: 0 6px; background: var(--play-fill); color: var(--play-text); padding-inline: 2px 4px;
+}
+.sheet-flavor p { grid-column: 2; margin: 0; }
+.sheet-flavor-hide {
+  border: 0; background: transparent; color: inherit; opacity: .7;
+  min-width: 24px; min-height: 24px; padding: 0; line-height: 1; cursor: pointer;
+}
+.sheet-flavor-hide:hover, .sheet-flavor-hide:focus-visible { opacity: 1; }
+#my-flavor-text { width: 100%; }
 .create-card-summary { color: var(--muted); font-size: .9rem; }
 .create-card-rule { font-size: .95rem; white-space: pre-line; }
 .create-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-block-start: 8px; }

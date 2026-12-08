@@ -9,7 +9,7 @@ import pymupdf
 
 
 ROOT = Path(__file__).resolve().parent
-RESOURCES = ROOT.parent / "adorable-accretion" / "src" / "assets" / "Ressources"
+RESOURCES = ROOT.parent / "adorable-accretion" / "src" / "assets" / "Ressources" / "Nimble"
 RULEBOOKS = RESOURCES / "Rulebooks"
 CORE = "NimbleCoreRules3.3.pdf"
 GMG = "NimbleGMG3.0.pdf"
