@@ -17,12 +17,13 @@ class OfflineCharacterTests(unittest.TestCase):
         self.assertEqual(re.findall(r'<a href="(#.*?)">', header), ["#spells", "#conditions", "#character"])
         self.assertEqual(re.findall(r'id="(my-source-(?:blue|oak))"', header), ["my-source-blue", "my-source-oak"])
         self.assertNotIn('class="page-nav"', views)
-        self.assertEqual(len(features), 15)
+        core = {name: entry for name, entry in features.items() if "file" in entry}
+        self.assertEqual(len(core), 15)
         footer = unescape(re.search(r"<footer>(.*?)</footer>", html, re.S)[1])
         self.assertIn("Core Rules 3.3", footer)
         self.assertIn("Game Master’s Guide 3.0", footer)
         class_sources = re.findall(r"<li>(.*?)</li>", footer)
-        self.assertEqual({source.rsplit(" ", 1)[0] for source in class_sources}, set(features))
+        self.assertEqual({source.rsplit(" ", 1)[0] for source in class_sources}, set(core))
         self.assertIn("Hexbinder 3.0", class_sources)
         self.assertIn("Zephyr 3.2", class_sources)
         for class_name, feature_name, level, subclass in (
@@ -51,7 +52,7 @@ class OfflineCharacterTests(unittest.TestCase):
         into_the_fray = next(row for row in berserker["catalogs"]["Savage Arsenal"] if row["name"] == "Into the Fray")
         self.assertEqual(into_the_fray["activation"], "1 Action")
         self.assertIn("make an attack", into_the_fray["description"])
-        self.assertTrue(all(entry["notes"] for entry in features.values()))
+        self.assertTrue(all(entry["notes"] for entry in core.values()))
         commander = features["Commander"]
         training = next(note for note in commander["notes"] if note["name"] == "Rigorous Training")
         self.assertIn("different Commander options available to you.", training["description"])

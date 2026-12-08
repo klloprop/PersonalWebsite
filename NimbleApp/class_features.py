@@ -85,6 +85,26 @@ def continuation(body: str, text: str) -> str:
     return body + " " + text
 
 
+def class_flavor(page: pymupdf.Page, class_name: str) -> str:
+    rows = list(lines(page))
+    if class_name in {"Berserker", "Commander", "The Cheat"}:
+        # These sheets place their intro before the class title in PDF reading order.
+        intro = []
+        for spans in rows:
+            if spans[0]["font"] == "BeaufortProHeavy":
+                break
+            if spans[0]["font"] == "AvenirNextCondensed-Regu":
+                intro.append(spans)
+    else:
+        intro = [spans for spans in rows if spans[0]["font"].startswith("P22FranklinCaslon") and spans[0]["size"] > 9]
+    text = ""
+    for spans in intro:
+        text = continuation(text, joined(spans))
+    if not text:
+        raise ValueError(f"Missing class flavour for {class_name}")
+    return text
+
+
 def class_notes(document: pymupdf.Document, names: set[str]) -> list[dict]:
     notes = {}
     for page in list(document)[2:5]:
@@ -182,8 +202,10 @@ def feature_index(folder: Path) -> dict:
         seen = set()
         base_levels = set()
         subclass_levels: dict[str, set[int]] = {}
+        subclass_flavor: dict[str, str] = {}
         catalogs: dict[str, list[dict]] = {}
         with pymupdf.open(files[0]) as document:
+            flavor = class_flavor(document[1], class_name)
             notes = class_notes(document, CLASS_NOTES[class_name])
             for page_number, key in CATALOG_PAGES.get(class_name, {}).items():
                 catalogs.setdefault(key, []).extend(catalog_options(document[page_number - 1], key))
@@ -193,6 +215,7 @@ def feature_index(folder: Path) -> dict:
                 level, subclass, left = 0, "", 0.0
                 current = last = None
                 bullet_x = None
+                reading_flavor = False
                 for spans in lines(document[page_index]):
                     if not spans:
                         continue
@@ -203,10 +226,17 @@ def feature_index(folder: Path) -> dict:
                         if match:
                             subclass, level, left = match, 0, first["bbox"][0]
                             subclass_levels.setdefault(subclass, set())
+                            reading_flavor = True
                         current = last = None
                         continue
                     if page_index > 2 and not subclass:
                         continue
+                    if reading_flavor:
+                        if first["font"] == "AvenirNextCondensed-Ital":
+                            if title != "XX":
+                                subclass_flavor[subclass] = continuation(subclass_flavor.get(subclass, ""), joined(spans))
+                            continue
+                        reading_flavor = False
                     marker = LEVEL.fullmatch(first["text"].strip())
                     if marker and first["font"] == "BeaufortPro-BoldItalic":
                         current = last = None
@@ -316,5 +346,6 @@ def feature_index(folder: Path) -> dict:
             missing = levels - {f["level"] for f in features if f["subclass"] == subclass}
             if missing:
                 raise ValueError(f"{class_name} / {subclass} is missing features for levels {sorted(missing)}")
-        index[class_name] = {"file": files[0].name, "features": features, "catalogs": catalogs, "notes": notes}
+        index[class_name] = {"file": files[0].name, "features": features, "catalogs": catalogs, "notes": notes,
+                             "flavor": flavor, "subclassFlavor": subclass_flavor}
     return index

@@ -5,6 +5,7 @@
   const rules = window.CharacterRules;
   const homebrew = window.NimbleHomebrew;
   const classIndex = JSON.parse(byId("offline-features").textContent);
+  const sheetFlavors = new Map(Object.entries(classIndex));
   const oakClasses = window.NimbleOakClasses;
   const { Virtuoso: virtuoso, Conduit: conduit } = oakClasses;
   const blueRules = window.NimbleBlueRules;
@@ -466,7 +467,7 @@
 
   function updateSubclassPreview(select, className) {
     const preview = byId(`${select.id}-preview`);
-    preview.textContent = window.NimbleSubclassFlavor(className, select.value);
+    preview.textContent = subclassFlavor(className, select.value);
     preview.hidden = !preview.textContent;
     for (const button of byId(`${select.id}-flavor`).querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(button.value === select.value));
@@ -488,7 +489,7 @@
       button.type = "button";
       button.value = option.value;
       button.append(node("strong", "", option.textContent));
-      const text = window.NimbleSubclassFlavor(className, option.value);
+      const text = subclassFlavor(className, option.value);
       if (text) button.append(node("span", "character-flavor", text));
       button.addEventListener("click", () => {
         select.value = option.value;
@@ -2078,9 +2079,10 @@
       renderSheetFlavor(character());
     });
     byId("my-flavor-hide").addEventListener("click", () => {
+      if (!overrideSheet) return;
       writeSheet("flavorHidden", "yes");
       renderSheetFlavor(character());
-      (overrideSheet ? byId("my-flavor-override").querySelector("summary") : byId("my-sheet-override")).focus();
+      byId("my-flavor-override").querySelector("summary").focus();
     });
     byId("my-end-turn").addEventListener("click", () => {
       resetAbilityUses("turn");
@@ -3906,27 +3908,11 @@
   const createCancel = byId("my-create-cancel");
   const createSteps = ["Choose a class", "Choose an ancestry", "Choose a background", "Set base stats",
     "Choose origin options, languages and skills", "Choose starting equipment", "Name and review"];
-  const classFlavor = {
-    "Manawright (Artificer)": "Turn a workshop's worth of wild ideas into armor, gadgets, and inventions you can take into battle.",
-    Berserker: "Meet danger head-on and turn the fury of a fight into the strength to finish it.",
-    Commander: "Read the battlefield, rally your allies, and turn a scattered party into a coordinated force.",
-    Hexbinder: "Lay curses on your foes and watch their misfortunes pile up.",
-    Hunter: "Read the wilds, pick out your quarry, and strike when it gives you an opening.",
-    Mage: "Shape raw elements into spells, from a carefully placed spark to a storm that changes the battlefield.",
-    Oathsworn: "Carry a sacred vow into battle. Shield the vulnerable, mend the wounded, and bring judgment to your foes.",
-    Psion: "Reach out with your mind to strike, shield, and move what others can only touch.",
-    Revenant: "Death didn't keep you. Return with an otherworldly strength that grows as your wounds mount.",
-    Shadowmancer: "Make a pact with something beyond the light and steal power from the magic around you.",
-    Shepherd: "Walk the border between life and death, wielding healing and decay with equal care.",
-    Songweaver: "Turn a melody into a rallying cry, a cutting insult, or a gust that sweeps across the room.",
-    Stormshifter: "Call on the storm or take the shape of a direbeast and meet danger tooth and claw.",
-    "The Cheat": "Fight unfairly. Let your allies draw attention, then slip in where nobody thought to look.",
-    Zephyr: "Stay in motion, slip past danger, and turn every step into momentum for your next strike."
-  };
-  const defaultClassFlavor = (name) => classIndex[name]?.flavor || classFlavor[name] || "";
+  const defaultClassFlavor = (name) => sheetFlavors.get(name)?.flavor || "";
+  const subclassFlavor = (name, subclass) => sheetFlavors.get(name)?.subclassFlavor?.[subclass] || "";
   const flavorKey = ({ className, subclass }) => `flavor:${JSON.stringify([className, subclass])}`;
   const defaultSheetFlavor = ({ className, subclass }) =>
-    window.NimbleSubclassFlavor(className, subclass) || defaultClassFlavor(className);
+    subclass ? subclassFlavor(className, subclass) : defaultClassFlavor(className);
 
   function renderSheetFlavor(current) {
     const { className, subclass } = current;
@@ -3942,6 +3928,7 @@
 
   function positionSheetFlavor() {
     const flavor = byId("my-sheet-flavor");
+    byId("my-flavor-hide").hidden = !overrideSheet;
     const visibleTab = playMode === "exploration" || playMode === "inventory";
     flavor.hidden = !visibleTab || (!overrideSheet && byId("my-flavor-display").hidden);
     if (!visibleTab) return;

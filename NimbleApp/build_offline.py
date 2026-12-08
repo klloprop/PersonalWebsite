@@ -9,6 +9,7 @@ from html import escape
 from pathlib import Path
 
 from NimbleApp.class_features import feature_index
+from NimbleApp.expansion_flavor import add_expansion_flavor
 from NimbleApp.extract_class_spells import CLASS_SHEETS
 
 ROOT = Path(__file__).resolve().parent
@@ -46,11 +47,14 @@ def build() -> str:
     payload = json.dumps(spells, ensure_ascii=False).replace("<", "\\u003c")
     secrets = json.dumps([spell for spell in indexed if spell["is_secret"]], ensure_ascii=False).replace("<", "\\u003c")
     classes = feature_index(CLASS_SHEETS)
-    features = json.dumps(classes, ensure_ascii=False).replace("<", "\\u003c")
+    class_count = len(classes)
     class_versions = "\n".join(
         f"<li>{escape(name)} {pdf_version(data['file'])}</li>"
         for name, data in sorted(classes.items())
     )
+    add_expansion_flavor(classes, CLASS_SHEETS.parent / "Homebrew",
+                         (ROOT / "blue_subclasses.js").read_text(encoding="utf-8"))
+    features = json.dumps(classes, ensure_ascii=False).replace("<", "\\u003c")
     origins = json.dumps(json.loads((ROOT / "character_origins.json").read_text(encoding="utf-8")),
                          ensure_ascii=False).replace("<", "\\u003c")
     css = (ROOT / "styles.css").read_text(encoding="utf-8")
@@ -64,7 +68,7 @@ def build() -> str:
         f"<script{ ' id=\"offline-character-script\"' if filename == 'my_character.js' else ''}>\n{(ROOT / filename).read_text(encoding='utf-8')}\n</script>"
         for filename in ("homebrew.js", "oak_spells.js", "oak_conduit.js", "oak_homebrewer.js", "oak_shaman.js", "oak_sharpshooter.js",
                          "oak_virtuoso.js", "oak_classes.js", "oak_options.js", "blue_rules.js", "blue_spells.js",
-                         "blue_classes.js", "blue_subclasses.js", "subclass_flavor.js", "character.js", "sheet.js", "app.js", "conditions.js",
+                         "blue_classes.js", "blue_subclasses.js", "character.js", "sheet.js", "app.js", "conditions.js",
                          "reference_sources.js", "my_character.js")
     )
     spells_markup = main_markup("index.html")
@@ -95,6 +99,7 @@ def build() -> str:
         </div>
       </div>
       <p class="notice error" id="reference-source-error" role="alert" hidden></p>
+      <p class="notice">This app is free to use for anyone who already owns the content, is trying the system out, or cannot afford to buy it right now. If you enjoy Nimble and are able, please support the game by purchasing the official content at <a href="https://www.nimblerpg.com/">nimbleRPG.com</a>.</p>
       <div id="offline-spell-view">{spells_markup}</div>
       <div id="offline-condition-view" hidden>{conditions_markup}</div>
       <!-- character-view-start --><div id="offline-character-view" hidden>{character_markup}</div><!-- character-view-end -->
@@ -103,9 +108,10 @@ def build() -> str:
       <span>NIMBLE <b>&#10022;</b> OFFLINE PLAYER REFERENCE</span>
       <span>PDF SOURCES ARE CITED, NOT INCLUDED</span>
       <div class="footer-sources">
+        <p>Nimble Offline Player Reference is an independent product published under the Nimble 3rd Party Creator License. Nimble TTRPG &copy; Nimble Co.</p>
         <p>PDF versions: Core Rules 3.3 &middot; Game Master&rsquo;s Guide 3.0</p>
         <details>
-          <summary>Class sheet versions ({len(classes)})</summary>
+          <summary>Class sheet versions ({class_count})</summary>
           <ul>{class_versions}</ul>
         </details>
       </div>

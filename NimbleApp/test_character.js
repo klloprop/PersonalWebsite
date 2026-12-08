@@ -10,7 +10,6 @@ const oakOptions = require("./oak_options.js");
 const blueRules = require("./blue_rules.js");
 const blueClasses = require("./blue_classes.js");
 const blueSubclasses = require("./blue_subclasses.js");
-const subclassFlavor = require("./subclass_flavor.js");
 const blueSpellbook = require("./blue_spells.js");
 const virtuoso = require("./oak_virtuoso.js");
 const { availability, spellClass, castingResource, featureCategory, maxTier, featureSummary, rageSummary,
@@ -21,21 +20,26 @@ const { availability, spellClass, castingResource, featureCategory, maxTier, fea
 const offlineHtml = readFileSync(join(__dirname, "Nimble-Spellbook-Offline.html"), "utf8");
 const classSheets = JSON.parse(offlineHtml.match(/<script id="offline-features" type="application\/json">(.*?)<\/script>/s)[1]);
 
-test("all selectable Core, Blue, and Oak subclasses have distinct flavour for their class", () => {
-  const { classes } = require("./character.js");
-  for (const [className, subclasses] of Object.entries(classes)) {
-    const names = [...subclasses, ...(blueSubclasses[className]?.subclasses || []), ...oakOptions.subclasses,
-      ...(className === "Commander" ? [homebrew.oakSubclass] : []),
-      ...(className === "The Cheat" ? [homebrew.spellthief] : [])];
-    const texts = names.map((name) => {
-      const text = subclassFlavor(className, name);
-      assert.ok(text.trim(), `Missing flavour: ${className} / ${name}`);
-      return text;
-    });
-    assert.equal(new Set(texts).size, names.length, className);
+test("Core flavour stays associated with its sourced class and subclass", () => {
+  for (const [name, data] of Object.entries(classSheets)) {
+    if (!data.file) continue;
+    assert.ok(data.flavor.trim(), name);
+    assert.ok(Object.keys(data.subclassFlavor).every((subclass) =>
+      data.features.some((row) => row.subclass === subclass) || blueSubclasses[name]?.subclasses.includes(subclass)));
   }
-  assert.notEqual(subclassFlavor("Mage", "Flame"), subclassFlavor("Zephyr", "Flame"));
-  assert.equal(subclassFlavor("Mage", ""), "");
+  assert.notEqual(classSheets.Mage.subclassFlavor.Flame, classSheets.Zephyr.subclassFlavor.Flame);
+  assert.equal(classSheets.Psion.subclassFlavor.Illusions, undefined);
+});
+
+test("expansion flavour uses the complete Blue introductions and the Oak class intros", () => {
+  for (const [name, { subclasses }] of Object.entries(blueSubclasses)) {
+    for (const subclass of subclasses) assert.ok(classSheets[name].subclassFlavor[subclass]?.trim(), subclass);
+  }
+  for (const name of [...Object.keys(blueClasses), ...Object.keys(oakClasses)]) {
+    assert.ok(classSheets[name].flavor.trim(), name);
+  }
+  const hunger = classSheets.Stormshifter.subclassFlavor["Circle of Hunger"];
+  assert.equal(hunger, "“The forest has teeth. And it is always hungry.” You are a terrifying predator who uses illusion and shadow to stalk your prey, shifting into a gaunt, monstrous form to deliver debilitating strikes before feasting upon the fallen.");
 });
 
 test("class spell priority distinguishes exclusive spells from shared schools", () => {
@@ -937,7 +941,7 @@ test("Beastmaster shows each size's playable rules and level upgrades", () => {
 });
 
 test("Epic Boon opens a playable picker for every class instead of referring to the GM guide", () => {
-  for (const { features } of Object.values(classSheets)) {
+  for (const { features } of Object.values(classSheets).filter(({ file }) => file)) {
     const boon = unlockedFeatures(features, { level: 20 }).find(({ name }) => name === "Epic Boon");
     assert.ok(boon?.choice);
     assert.doesNotMatch(boon.description, /see|consult|refer to/i);
