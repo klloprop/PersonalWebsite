@@ -476,7 +476,7 @@
     const text = `${activation}. ${description}`;
     if (mode === "reactions") {
       if (/\bfree reaction\b/i.test(text)) return "Free reaction";
-      const paid = text.match(/\b(\d+) actions?\s*[:,–—-]?\s*reaction\b/i);
+      const paid = text.match(/\b(\d+)[ -]actions?\s*[:,–—-]?\s*reaction\b/i);
       if (paid) return actionCostLabel(paid[1], "reaction");
       if (/\b(?:when(?:ever)? you defend|while defending)\b/i.test(text) && !/\bReaction\b/i.test(activation)) return "When Defending";
       if (/\breaction\b/i.test(activation) ||

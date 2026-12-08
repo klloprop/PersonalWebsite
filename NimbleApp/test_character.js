@@ -177,6 +177,32 @@ test("the Blue catalog covers the public books and attaches all subclass options
   }
 });
 
+test("Blue Zephyr forms unlock four at a time with the appropriate action and Burst costs", () => {
+  const features = blueSubclasses.Zephyr.features;
+  for (const [subclass, reaction, advanced] of [
+    ["Way of Air", "Leaf on the Wind", "Advanced"], ["Way of Water", "Redirect Flow", "De"]
+  ]) {
+    const forms = (level) => unlockedFeatures(features, { subclass, level }).filter(({ formRank }) => formRank);
+    assert.equal(forms(2).length, 0);
+    for (const [i, level] of [3, 7, 11, 15].entries()) {
+      assert.equal(forms(level - 1).length, 4 * i);
+      const unlocked = forms(level);
+      assert.equal(unlocked.length, 4 * (i + 1));
+      for (const form of unlocked.slice(-4)) {
+        assert.equal(form.formRank, ["Sho", "Ga", advanced, "Yoi"][i]);
+        assert.equal(form.burstCost, i);
+      }
+    }
+    const response = forms(3).find(({ name }) => name === reaction);
+    assert.equal(response.activation, "1 Action Reaction");
+    assert.equal(sheetRules.abilityCost(response, "reactions"), "1 action");
+    const action = forms(7).find(({ formRank }) => formRank === "Ga");
+    assert.equal(sheetRules.abilityCost(action, "actions"), "2 actions");
+  }
+  const swarm = blueSubclasses.Hunter.features.find(({ name }) => name === "Swarm Dispersal");
+  assert.equal(sheetRules.abilityCost(swarm, "reactions"), "1 action");
+});
+
 test("Champion of Crimson gets extra Wounds only after unlocking Hemotherapy", () => {
   const features = [...classSheets.Commander.features, ...homebrew.oakFeatures];
   const wounds = (subclass, level) => {

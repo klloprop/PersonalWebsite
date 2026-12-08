@@ -24,15 +24,23 @@
   ];
 
   function forms(level, page, entries) {
-    return entries.map(([name, description]) => [level, name, description, null, page]);
+    return entries.map(([name, description]) => {
+      const match = /^(Sho|Ga|Advanced|De|Yoi)(?:, (\d+)(?:-Action (Reaction)| Actions?)\b|:)/.exec(description);
+      if (!match) return [level, name, description, null, page];
+      const [, rank, actions, reaction] = match;
+      const burstCost = { Sho: 0, Ga: 1, Advanced: 2, De: 2, Yoi: 3 }[rank];
+      const activation = actions ? `${actions} ${actions === "1" ? "Action" : "Actions"}${reaction ? " Reaction" : ""}` : "";
+      return [level, name, description, null, page, { formRank: rank, burstCost, activation }];
+    });
   }
 
   function add(className, subclass, page, rows, catalogs = {}) {
     const data = classes[className] ||= { subclasses: [], features: [] };
     data.subclasses.push(subclass);
-    for (const [level, name, description, catalog, citation = page] of rows) {
+    for (const [level, name, description, catalog, citation = page, timing] of rows) {
       const extendsChoice = catalog && coreChoices.find(([suffix]) => catalog.endsWith(` ${suffix}`))?.[1];
       data.features.push({ level, name, description, subclass, page: citation, sourceLabel,
+        ...timing,
         ...(catalog ? { choice: true, catalog } : {}),
         ...(extendsChoice ? { extendsChoice } : {}) });
     }

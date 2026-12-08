@@ -853,7 +853,9 @@
 
   function featureCategory(feature) {
     if (feature.category) return feature.category;
-    if (/^reaction$/i.test(feature.activation || "")) return "Reactions";
+    if (feature.formRank) return !feature.activation ? "Utility & support" :
+      /reaction/i.test(feature.activation) ? "Reactions" : "Attacks & combat actions";
+    if (/^reaction$/i.test(feature.activation || "") || /^\d+[ -]actions?\s+reaction\b/i.test(feature.description || "")) return "Reactions";
     if (/^passive$/i.test(feature.activation || "")) return "Passives & upgrades";
     return rules.featureCategory({
       ...feature, description: [feature.activation, feature.description].filter(Boolean).join(" ")
@@ -1875,10 +1877,11 @@
         ["Help", "Explain how you can help an ally reroll. The GM may require a check. Only one Help per roll."]
       ]
     };
-    function abilityModes({ activation = "", description = "", name = "", category }) {
+    function abilityModes({ activation = "", description = "", name = "", category, formRank }) {
+      if (formRank) return activation ? ["exploration", /reaction/i.test(activation) ? "reactions" : "actions"] : ["exploration"];
       const modes = new Set();
       if (/reaction|when(?:ever)? you defend/i.test(activation) ||
-          /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?(?:free |[0-9]+ actions?:?\s*)?reaction\b|when(?:ever)? you Defend\b/i.test(description)) modes.add("reactions");
+          /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?(?:free |[0-9]+[ -]actions?:?\s*)?reaction\b|when(?:ever)? you Defend\b/i.test(description)) modes.add("reactions");
       if (/^(?:free |heroic )?(?:\d+ )?actions?\b/i.test(activation) ||
           /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?(?:free action|action:|\d+ actions?\b)/i.test(description) ||
           (modes.size === 0 && sheetRules.actionCount(sheetRules.abilityCost({ activation, description }, "actions")) !== undefined)) modes.add("actions");
@@ -3202,11 +3205,26 @@
         const granted = automatic.filter((row) => !uniquePicks.some((pick) => pick.name === row.name));
         const chimericBoons = [...uniquePicks, ...granted].filter(({ source }) =>
           /^(?:Chimeric Boon(?: \(\d+\))?|Chimeric Sovereign)$/.test(source));
+        const boonExtensions = features.filter(({ extendsChoice }) => extendsChoice === "Chimeric Boon");
+        const boonOptions = new Map([
+          ...(features.some(({ name }) => name === "Chimeric Boon") ? coreChoiceOptions({ name: "Chimeric Boon" }, data, entries, current) : []),
+          ...boonExtensions.flatMap(({ catalog }) => data.catalogs[catalog])
+        ].map((option) => [option.name, option]));
+        const learnedBoons = new Set(chimericBoons.map(({ name }) => name));
+        const unlearnedBoons = [...boonOptions.values()].filter(({ name }) => !learnedBoons.has(name));
         const upgrades = upgradeSlots.map(({ select, options }) => options.get(select.value)).filter(Boolean);
         const groups = groupFeatures([...features.filter((f) => (!f.choice && !replacedByAbility.has(f.name)) ||
           rules.hasOngoingChoiceRules(f)), ...uniquePicks, ...granted]
           .sort((a, b) => a.level - b.level), className);
         const featureTerms = rules.direbeastForms(current);
+        const appendOptionRules = (parent, options) => {
+          for (const { name, description } of options) {
+            const line = node("p", "feature-description");
+            line.append(node("strong", "", `${name}: `));
+            appendFeatureText(line, description, featureTerms);
+            parent.append(line);
+          }
+        };
         const sharedOptions = { "Menu Potions": "menuPotions", Blessings: "blessingUses" };
         const sharedCategory = ({ rows }) => {
           const source = rows[0].source?.replace(/ \(\d+\)$/, "");
@@ -3263,21 +3281,24 @@
                 item.append(line);
               }
               if (showFormBoxes) {
-                item.append(formBoxes(rows[0].description, featureTerms, item));
                 if (chimericBoons.length) {
                   const boons = node("details", "ability-progression");
                   const label = chimericBoons.length === 1 ? "Learned Chimeric Boon" : "Learned Chimeric Boons";
                   boons.append(node("summary", "", `${label}: ${chimericBoons.map(({ name }) => name).join(", ")}`));
                   boons.append(node("p", "feature-description", "When you take a Direbeast form, you may apply one learned Chimeric Boon."));
-                  for (const { name, subclass, description } of chimericBoons) {
-                    const line = node("p", "feature-description");
-                    const override = sheet[`ability:class:${JSON.stringify([className, subclass, name])}`];
-                    line.append(node("strong", "", `${name}: `));
-                    appendFeatureText(line, override ?? description, featureTerms);
-                    boons.append(line);
-                  }
+                  appendOptionRules(boons, chimericBoons.map(({ name, subclass, description }) => ({
+                    name, description: sheet[`ability:class:${JSON.stringify([className, subclass, name])}`] ?? description
+                  })));
                   item.append(boons);
                 }
+                if (unlearnedBoons.length) {
+                  const options = node("details", "ability-progression");
+                  options.append(node("summary", "", `Chimeric Boon options (${unlearnedBoons.length} not learned)`),
+                    node("p", "feature-description", "Learn these through Feature Choices when you gain a Chimeric Boon pick, starting at level 6."));
+                  appendOptionRules(options, unlearnedBoons);
+                  item.append(options);
+                }
+                item.append(formBoxes(rows[0].description, featureTerms, item));
               }
               progression.append(node("summary", "", "Original features by level"));
               item.append(progression);
@@ -3286,6 +3307,8 @@
               const detail = node("div", "ability-rule");
               detail.append(node("span", "keyword-badge", `Level ${row.level}`));
               if (row.activation) detail.append(node("span", "keyword-badge", row.activation));
+              if (row.formRank) detail.append(node("span", "keyword-badge",
+                `${row.formRank} · ${row.burstCost} ${row.burstCost === 1 ? "Burst" : "Bursts"} of Speed`));
               if (consolidated || row.name !== name) detail.append(node("strong", "", ` ${row.name}`));
               detail.append(node("small", "", ` · ${row.sourceLabel || row.source || row.subclass || className} · PDF page ${row.page}`));
               if (row.description && (!gadgetText || row !== toolbeltCosts)) {
@@ -3299,6 +3322,12 @@
                 detail.append(line);
               }
               progression.append(detail);
+            }
+            for (const row of rows.filter(({ extendsChoice }) => extendsChoice && extendsChoice !== "Chimeric Boon")) {
+              const options = node("details", "ability-progression");
+              options.append(node("summary", "", `Options for ${row.extendsChoice}`));
+              appendOptionRules(options, data.catalogs[row.catalog]);
+              item.append(options);
             }
             if (sharedPool) {
               const button = node("button", grouped ? "form-choice" : "school-button", blessing ? "Apply · 1 Blessing use"
@@ -3345,7 +3374,7 @@
             const learnedBoon = rows.some(({ source }) => /\bBoons?(?: \(\d+\))?$/.test(source));
             tagPlayAbility(item, rows, undefined, false, {
               forms: showFormBoxes, explicit: Boolean(gadget || grouped), resource,
-              additionalMode: blessing ? "actions" : learnedBoon ? "exploration" : undefined
+              additionalMode: blessing ? "actions" : learnedBoon || rows.some(({ extendsChoice }) => extendsChoice) ? "exploration" : undefined
             });
             const useRules = sheet[key] !== undefined ? [["", sheet[key]]]
               : consolidated ?? rows.map(({ name: rowName, description, activation }) =>

@@ -123,9 +123,12 @@ uses or count turns. Spending a Direbeast use activates Beastshift; restoring a
 use doesn't change the form. Beastshift and other nested options show one
 option per row on mobile and two on desktop.
 Learn Chimeric Boons in **Feature Choices** starting at level 6. The Beastshift
-card lists your learned boons in Exploration and Actions so you can check
-their rules when shifting. Other learned boon cards are also available in
-Exploration.
+card lists learned boons and eligible options separately in Exploration and
+Actions; the Blue circles' options are visible from level 3. Other expansion
+features that extend a choice list those options in Exploration. Zephyr Air
+and Water Forms appear in Exploration and, where applicable, Actions or
+Reactions. The sheet shows their Burst of Speed costs; track those uses at
+the table.
 Select a form to apply
 that form's size, Speed, Defense, and save changes where applicable. A
 Direbeast selection spends one use (or uses the one you just spent with
