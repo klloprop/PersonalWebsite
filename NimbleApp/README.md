@@ -145,7 +145,7 @@ To change both together, edit `--warm-white` at the top of `styles.css`,
 then run `python -B -m NimbleApp.build_offline` from
 the repository root to update the bundle used by the Tavern.
 On phones, health and Hit Dice each get their own row, and
-skills are listed in two columns. **Override** unlocks calculated totals without
+skills are listed in two columns. **Override and Edit** unlocks calculated totals without
 altering the underlying class rules. Use **Safe Rest** in GM-approved lodging, or spend
 Hit Dice in **Field Rest** after catching your breath or making camp. Hover or
 focus the info icon next to the rest buttons for requirements and effects.
@@ -198,14 +198,15 @@ equipment details. Cards grow to fit their text; only the wizard body scrolls.
 At level 3, **Compare subclasses** shows each available subclass's flavour before
 you pick one, both when levelling up and in **Feature Choices**. Exploration and
 Inventory show the selected subclass's flavour, or the class's if none is selected.
-Use the small × to hide it on both tabs, or **Override → Edit flavour** to restore
-it or replace the text for the current class or subclass. These settings save
-with the character.
+Use the small × to hide it on both tabs. Turn on **Override and Edit** and open **Edit
+flavour** at the top of either tab to hide, restore, or replace the text. These
+settings save with the character. Other Override panels appear next to the
+stats, skills, movement, inventory capacity, or languages and size they edit.
 In the Tavern, the Library embed expands while the wizard is open, even when
 no character is loaded.
 Choose INT languages and applicable ancestry options during
 creation or under **Advanced setup → Origin & abilities**. Fixed ancestry modifiers, such as Dwarf's extra Hit Dice
-and Wound, are included in the displayed totals. Use **Override** for manual
+and Wound, are included in the displayed totals. Use **Override and Edit** for manual
 adjustments, including reallocating progression skill points and changing the
 maximum inventory slots. Edit the ancestry name on the dashboard for flavor; hover for
 the original name. On mobile, Exploration, Actions, and Reactions share a bottom

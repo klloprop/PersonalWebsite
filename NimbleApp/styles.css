@@ -335,11 +335,11 @@ h1, h2, h3, p { margin-top: 0; }
 .play-identity { grid-area: identity; }
 .play-health { grid-area: health; padding-top: 33px; }
 .play-ancestry { grid-area: ancestry; }
-.play-attributes { grid-area: attributes; }
+.play-attribute-section { grid-area: attributes; }
 .play-conditions { grid-area: conditions; }
 .play-dice { grid-area: dice; }
-.play-motion { grid-area: motion; }
-.play-skills { grid-area: skills; }
+.play-motion-section { grid-area: motion; display: grid; }
+.play-skills-section { grid-area: skills; }
 .play-rest { grid-area: rest; }
 .play-portrait {
   grid-area: portrait; position: relative; aspect-ratio: 1;
@@ -669,8 +669,8 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   background: transparent; border: 0; padding: 0; color: inherit; font: inherit;
 }
 .play-weapon { display: grid; align-content: start; gap: 8px; overflow-wrap: anywhere; }
-.sheet-secondary { display: grid; gap: 6px; margin-top: 20px; }
-.sheet-secondary > details { margin: 0; }
+.character-options.sheet-inline-override { margin-block: 4px 6px; }
+#my-sheet-stat-fields > .sheet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #my-sheet-slots {
   display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px;
   border: 1px solid var(--play-line); border-radius: 6px; font-size: .75rem; font-weight: bold;
@@ -914,7 +914,8 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   .play-dice > .play-cell:nth-child(2) { border-end-start-radius: 6px; }
   .play-dice > .play-cell:last-child { border-end-end-radius: 6px; }
   .play-dice-hint > .play-icon { inset-inline-start: 0; width: 36px; }
-  .play-motion { align-self: stretch; }
+  .play-motion-section { align-self: stretch; }
+  .play-motion-section:has(> details:not([hidden])) { grid-template-rows: 1fr auto; }
   .play-motion > .play-cell { align-content: center; }
   .play-rest { width: min(100%, 23rem); justify-self: center; }
   .play-tooltip { inset-inline: 50% auto; transform: translateX(-50%); }

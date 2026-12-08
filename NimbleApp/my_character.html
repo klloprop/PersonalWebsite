@@ -94,7 +94,7 @@
     <section id="my-sheet" class="hero-sheet" aria-labelledby="my-sheet-title" hidden>
       <header class="sheet-heading">
         <h2 id="my-sheet-title" tabindex="-1">Character sheet</h2>
-        <button type="button" class="school-button" id="my-sheet-override" aria-pressed="false">Override</button>
+        <button type="button" class="school-button" id="my-sheet-override" aria-pressed="false">Override and Edit</button>
       </header>
       <section id="my-level-guide" class="character-options" aria-labelledby="my-level-guide-title" hidden>
         <h3 id="my-level-guide-title" tabindex="-1"></h3>
@@ -127,7 +127,13 @@
           <label class="play-cell play-name"><input id="my-play-name" type="text" maxlength="80"><span>Name</span></label>
           <div class="play-cell"><strong id="my-sheet-subtitle"></strong><span>Level · Class · Subclass</span></div>
         </div>
-        <div id="my-sheet-attributes" class="play-attributes"></div>
+        <div class="play-attribute-section">
+          <div id="my-sheet-attributes" class="play-attributes"></div>
+          <details class="character-options sheet-inline-override" id="my-sheet-stats" hidden>
+            <summary>Edit base stats &amp; saves</summary>
+            <div id="my-sheet-stat-fields"></div>
+          </details>
+        </div>
         <div class="play-conditions">
           <details id="my-condition-picker"><summary>Conditions</summary><div id="my-condition-options"></div></details>
           <div id="my-condition-badges"></div>
@@ -144,7 +150,13 @@
         </div>
         <label class="play-ancestry play-cell"><input id="my-play-ancestry" maxlength="80"><span>Ancestry</span></label>
         <div class="play-dice" id="my-play-dice"></div>
-        <div class="play-motion" id="my-play-motion"></div>
+        <div class="play-motion-section">
+          <div class="play-motion" id="my-play-motion"></div>
+          <details class="character-options sheet-inline-override" id="my-movement-override" hidden>
+            <summary>Edit movement</summary>
+            <div id="my-sheet-movement"></div>
+          </details>
+        </div>
         <div class="play-portrait">
           <button type="button" class="play-portrait-picker" id="my-portrait-picker">
             <img id="my-portrait-image" alt="" hidden>
@@ -170,7 +182,13 @@
             <button type="button" id="my-portrait-cancel">Cancel</button>
           </div>
         </form>
-        <div id="my-sheet-skills" class="play-skills" aria-label="Skills"></div>
+        <div class="play-skills-section">
+          <div id="my-sheet-skills" class="play-skills" aria-label="Skills"></div>
+          <details class="character-options sheet-inline-override" id="my-skill-allocation" hidden>
+            <summary>Allocate &amp; reassign skill points</summary>
+            <div id="my-skill-choices"></div>
+          </details>
+        </div>
         <div class="play-rest">
           <div id="my-play-wounds"></div>
           <div class="play-rest-buttons">
@@ -212,7 +230,20 @@
         </div>
         <h2 id="my-play-mode-title" class="play-mode-title">Exploration</h2>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
-          <div id="my-exploration-flavor" hidden></div>
+          <div id="my-sheet-flavor" hidden>
+            <div class="character-flavor sheet-flavor" id="my-flavor-display" hidden>
+              <p id="my-flavor-copy"></p>
+              <button type="button" class="sheet-flavor-hide" id="my-flavor-hide" aria-label="Hide flavour on this character sheet" title="Hide flavour (restore in Override and Edit)">&#215;</button>
+            </div>
+            <details class="character-options sheet-inline-override" id="my-flavor-override" hidden>
+              <summary>Edit flavour</summary>
+              <label class="sheet-control"><span id="my-flavor-label">Flavour text</span>
+                <textarea id="my-flavor-text" rows="3" maxlength="4000"></textarea>
+                <small>Leave blank to use the default text.</small>
+              </label>
+              <label class="character-feature-note"><input type="checkbox" id="my-flavor-hidden"> Hide flavour in Exploration and Inventory</label>
+            </details>
+          </div>
           <div id="my-encounter" class="play-encounter-buttons" role="group" aria-label="Encounter" hidden>
             <button id="my-encounter-start" type="button">Start encounter</button>
             <button id="my-encounter-end" type="button">End encounter</button>
@@ -233,7 +264,6 @@
           </section>
         </section>
         <section id="my-inventory-panel" role="tabpanel" aria-labelledby="my-tab-inventory" hidden>
-      <div id="my-inventory-flavor" hidden></div>
       <section class="sheet-panel" aria-labelledby="my-inventory-title">
         <div class="sheet-panel-heading">
           <h3 id="my-inventory-title">Equipment &amp; inventory</h3>
@@ -242,6 +272,10 @@
             <div id="my-sheet-slots"></div>
           </div>
         </div>
+        <details class="character-options sheet-inline-override" id="my-inventory-override" hidden>
+          <summary>Edit inventory capacity</summary>
+          <div id="my-sheet-capacity"></div>
+        </details>
         <h4>Equipped</h4>
         <ul class="sheet-equipment" id="my-sheet-equipped"></ul>
         <div class="sheet-panel-heading">
@@ -256,31 +290,13 @@
       <section class="sheet-panel" aria-labelledby="my-languages-title">
         <h3 id="my-languages-title">Languages &amp; size</h3>
         <dl id="my-sheet-traits-summary" class="sheet-traits"></dl>
+        <details class="character-options sheet-inline-override" id="my-sheet-traits" hidden>
+          <summary>Edit languages &amp; size</summary>
+          <div id="my-sheet-adjustments"></div>
+        </details>
       </section>
         </section>
       </div>
-      <details class="character-options" id="my-sheet-stats" hidden>
-        <summary>Edit base stats &amp; saves</summary>
-        <div id="my-sheet-stat-fields"></div>
-      </details>
-      <section class="sheet-secondary" id="my-sheet-overrides" aria-label="Other sheet adjustments" hidden>
-      <details class="character-options" id="my-flavor-override">
-        <summary>Edit flavour</summary>
-        <label class="sheet-control"><span id="my-flavor-label">Flavour text</span>
-          <textarea id="my-flavor-text" rows="3" maxlength="4000"></textarea>
-          <small>Leave blank to use the default text.</small>
-        </label>
-        <label class="character-feature-note"><input type="checkbox" id="my-flavor-hidden"> Hide flavour in Exploration and Inventory</label>
-      </details>
-      <details class="character-options" id="my-skill-allocation">
-        <summary>Allocate &amp; reassign skill points</summary>
-        <div id="my-skill-choices"></div>
-      </details>
-      <details class="character-options" id="my-sheet-traits">
-        <summary>Edit languages, movement &amp; other adjustments</summary>
-        <div id="my-sheet-adjustments"></div>
-      </details>
-      </section>
     </section>
     <dialog id="my-create-dialog" aria-labelledby="my-create-title">
       <form id="my-create-form">

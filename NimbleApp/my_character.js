@@ -1958,8 +1958,7 @@
       byId("my-encounter").hidden = !combat || !sheetTotals || !usesEncounterControls(character());
       byId("my-inventory-panel").hidden = !inventory;
       byId("my-play-panel").hidden = inventory;
-      byId("my-exploration-flavor").hidden = playMode !== "exploration" ||
-        sheet.flavorHidden === "yes" || !byId("my-exploration-flavor").childElementCount;
+      positionSheetFlavor();
       byId("my-turn").hidden = !combat;
       byId("my-free-action-note").hidden = playMode !== "actions";
       if (!inventory) byId("my-play-panel").setAttribute("aria-labelledby", `my-tab-${playMode}`);
@@ -2064,8 +2063,8 @@
     byId("my-sheet-override").addEventListener("click", (event) => {
       overrideSheet = !overrideSheet;
       event.currentTarget.setAttribute("aria-pressed", String(overrideSheet));
-      byId("my-sheet-stats").hidden = !overrideSheet;
-      byId("my-sheet-overrides").hidden = !overrideSheet;
+      for (const panel of editor.querySelectorAll(".sheet-inline-override")) panel.hidden = !overrideSheet;
+      positionSheetFlavor();
       refreshPlay();
     });
     byId("my-flavor-text").addEventListener("change", (event) => {
@@ -2077,6 +2076,11 @@
     byId("my-flavor-hidden").addEventListener("change", (event) => {
       writeSheet("flavorHidden", event.target.checked ? "yes" : "");
       renderSheetFlavor(character());
+    });
+    byId("my-flavor-hide").addEventListener("click", () => {
+      writeSheet("flavorHidden", "yes");
+      renderSheetFlavor(character());
+      (overrideSheet ? byId("my-flavor-override").querySelector("summary") : byId("my-sheet-override")).focus();
     });
     byId("my-end-turn").addEventListener("click", () => {
       resetAbilityUses("turn");
@@ -2498,16 +2502,21 @@
       return pair;
     }));
     const languageHint = `Common and eligible ancestry languages are added automatically. Choose INT languages in Advanced setup; use this field for any additional languages.${climbs}`;
-    if (!refreshOnly) adjustments.replaceChildren(
-      sheetGrid(sheetInput("Size", "size", { type: "text", value: sheet.size ?? ancestry?.size ?? "Medium" }),
-        sheetInput("Other movement (climb, swim, fly)", "movement", { type: "text" }),
-        sheetInput("Additional languages", "languages", { type: "text", value: sheet.languages ?? "" }),
+    const capacityFields = byId("my-sheet-capacity");
+    if (!refreshOnly) {
+      adjustments.replaceChildren(
+        sheetGrid(sheetInput("Size", "size", { type: "text", value: sheet.size ?? ancestry?.size ?? "Medium" }),
+          sheetInput("Additional languages", "languages", { type: "text", value: sheet.languages ?? "" })),
+        node("p", "character-note", languageHint));
+      byId("my-sheet-movement").replaceChildren(
+        sheetInput("Other movement (climb, swim, fly)", "movement", { type: "text" }));
+      capacityFields.replaceChildren(
         sheetInput("Maximum inventory slots", "slotCapacity", { min: 0, onChange: (value) => {
           const base = sheetTotals.metrics["Inventory slots"].total - sheetRules.number(sheet["bonus:Inventory slots"]);
           writeSheet("bonus:Inventory slots", value === "" ? "" : String(Number(value) - base));
-        } })),
-      node("p", "character-note", languageHint));
-    adjustments.querySelector('[data-sheet-field="slotCapacity"]').value = capacity;
+        } }));
+    }
+    capacityFields.querySelector('[data-sheet-field="slotCapacity"]').value = capacity;
   }
 
   function addAbilityEdit(item, key) {
@@ -3926,26 +3935,18 @@
     byId("my-flavor-label").textContent = `Flavour text for ${subclass || className}`;
     byId("my-flavor-text").value = text;
     byId("my-flavor-hidden").checked = hidden;
-    for (const mode of ["exploration", "inventory"]) {
-      const mount = byId(`my-${mode}-flavor`);
-      mount.hidden = !text || hidden || (mode === "exploration" && playMode !== mode);
-      if (!text) {
-        mount.replaceChildren();
-        continue;
-      }
-      const panel = node("div", "character-flavor sheet-flavor");
-      const hide = node("button", "sheet-flavor-hide", "×");
-      hide.type = "button";
-      hide.setAttribute("aria-label", "Hide flavour on this character sheet");
-      hide.title = "Hide flavour (restore in sheet overrides)";
-      hide.addEventListener("click", () => {
-        writeSheet("flavorHidden", "yes");
-        renderSheetFlavor(current);
-        byId("my-sheet-override").focus();
-      });
-      panel.append(node("p", "", text), hide);
-      mount.replaceChildren(panel);
-    }
+    byId("my-flavor-copy").textContent = text;
+    byId("my-flavor-display").hidden = !text || hidden;
+    positionSheetFlavor();
+  }
+
+  function positionSheetFlavor() {
+    const flavor = byId("my-sheet-flavor");
+    const visibleTab = playMode === "exploration" || playMode === "inventory";
+    flavor.hidden = !visibleTab || (!overrideSheet && byId("my-flavor-display").hidden);
+    if (!visibleTab) return;
+    const panel = byId(playMode === "inventory" ? "my-inventory-panel" : "my-play-panel");
+    if (flavor.parentElement !== panel) panel.prepend(flavor);
   }
   let draft;
   let createStep = 0;
