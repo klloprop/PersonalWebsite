@@ -785,12 +785,12 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   clear: both;
 }
 .hero-sheet .shared-ability-options { margin: 0 8px 8px; }
-.hero-sheet .beastshift-options { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
+.hero-sheet .beastshift-options { overflow-wrap: anywhere; }
 .hero-sheet .shared-pool-status { margin: 8px; }
 .nested-spell-options .form-choice::after { content: none; }
 .nested-spell-options .form-box:has(.form-choice:enabled) { cursor: pointer; }
-@media (min-width: 601px) {
-  .hero-sheet .nested-spell-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (width > 720px) {
+  .hero-sheet :is(.beastshift-options, .nested-spell-options) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .form-boxes > .form-box {
   position: relative; min-width: 0; margin: 0; padding: 10px; border: 1px solid var(--play-line); border-radius: 6px;

@@ -120,7 +120,8 @@ when **Stylish** (Virtuoso), **Beast Form** (Alchemical Abomination),
 encounter activates the first three; ending it clears the form. Click the
 panel to update it as the form changes at the table. The panel doesn't spend
 uses or count turns. Spending a Direbeast use activates Beastshift; restoring a
-use doesn't change the form. The Beastshift card lists two forms per row.
+use doesn't change the form. Beastshift and other nested options show one
+option per row on mobile and two on desktop.
 Select a form to apply
 that form's size, Speed, Defense, and save changes where applicable. A
 Direbeast selection spends one use (or uses the one you just spent with
