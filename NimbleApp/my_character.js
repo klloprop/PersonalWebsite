@@ -3200,6 +3200,8 @@
         const uniquePicks = selected.filter((item, index) => selected.findIndex((other) =>
           other.name === item.name && other.page === item.page && other.description === item.description) === index);
         const granted = automatic.filter((row) => !uniquePicks.some((pick) => pick.name === row.name));
+        const chimericBoons = [...uniquePicks, ...granted].filter(({ source }) =>
+          /^(?:Chimeric Boon(?: \(\d+\))?|Chimeric Sovereign)$/.test(source));
         const upgrades = upgradeSlots.map(({ select, options }) => options.get(select.value)).filter(Boolean);
         const groups = groupFeatures([...features.filter((f) => (!f.choice && !replacedByAbility.has(f.name)) ||
           rules.hasOngoingChoiceRules(f)), ...uniquePicks, ...granted]
@@ -3260,7 +3262,23 @@
                 appendFeatureText(line, text, featureTerms);
                 item.append(line);
               }
-              if (showFormBoxes) item.append(formBoxes(rows[0].description, featureTerms, item));
+              if (showFormBoxes) {
+                item.append(formBoxes(rows[0].description, featureTerms, item));
+                if (chimericBoons.length) {
+                  const boons = node("details", "ability-progression");
+                  const label = chimericBoons.length === 1 ? "Learned Chimeric Boon" : "Learned Chimeric Boons";
+                  boons.append(node("summary", "", `${label}: ${chimericBoons.map(({ name }) => name).join(", ")}`));
+                  boons.append(node("p", "feature-description", "When you take a Direbeast form, you may apply one learned Chimeric Boon."));
+                  for (const { name, subclass, description } of chimericBoons) {
+                    const line = node("p", "feature-description");
+                    const override = sheet[`ability:class:${JSON.stringify([className, subclass, name])}`];
+                    line.append(node("strong", "", `${name}: `));
+                    appendFeatureText(line, override ?? description, featureTerms);
+                    boons.append(line);
+                  }
+                  item.append(boons);
+                }
+              }
               progression.append(node("summary", "", "Original features by level"));
               item.append(progression);
             }
@@ -3324,8 +3342,10 @@
               }
             }
             if (grouped) item.classList.add("form-box");
+            const learnedBoon = rows.some(({ source }) => /\bBoons?(?: \(\d+\))?$/.test(source));
             tagPlayAbility(item, rows, undefined, false, {
-              forms: showFormBoxes, explicit: Boolean(gadget || grouped), resource, additionalMode: blessing ? "actions" : undefined
+              forms: showFormBoxes, explicit: Boolean(gadget || grouped), resource,
+              additionalMode: blessing ? "actions" : learnedBoon ? "exploration" : undefined
             });
             const useRules = sheet[key] !== undefined ? [["", sheet[key]]]
               : consolidated ?? rows.map(({ name: rowName, description, activation }) =>
