@@ -208,14 +208,18 @@ up and in **Feature Choices**. Exploration shows the selected
 subclass's flavour, or the class's if none is selected, including the Blue and
 Oak class introductions. Entries without a dedicated passage stay blank unless
 you add your own.
-Turn on **Override & Edit** to show the small × or open **Edit flavour** at the
-top of Exploration to hide, restore, or replace the text. These
-settings save with the character. Other Override panels appear next to the
+In **Override & Edit**, edit flavour directly in its box at the top of
+Exploration. Changes save when you leave the field. **Restore original**
+resets the text; **Hide** and **Reveal** control whether it appears in normal
+play. These settings save with the character. Other Override panels appear next to the
 stats, skills, movement, inventory capacity, or languages and size they edit.
 Use **Hide** on a class, ancestry, background, or custom ability card to hide
 it in normal play without changing its rules or effects. Hidden abilities
 are faded and dotted in **Override & Edit**, where **Reveal** restores them.
 Ability visibility is saved per character.
+In **Override & Edit**, edit an ability's title or rules directly on its card.
+Changes save when you leave the field. **Restore original** clears both overrides.
+A subtle glow around the screen indicates that editing is on.
 In the Tavern, the Library embed expands while the wizard is open, even when
 no character is loaded.
 Choose INT languages and applicable ancestry options during

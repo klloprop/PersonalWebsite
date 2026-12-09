@@ -230,19 +230,13 @@
         </div>
         <h2 id="my-play-mode-title" class="play-mode-title">Exploration</h2>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
-          <div id="my-sheet-flavor" hidden>
-            <div class="character-flavor sheet-flavor" id="my-flavor-display" hidden>
-              <p id="my-flavor-copy"></p>
-              <button type="button" class="sheet-flavor-hide" id="my-flavor-hide" aria-label="Hide flavour on this character sheet" title="Hide flavour (restore in Override &amp; Edit)" hidden>&#215;</button>
+          <div id="my-sheet-flavor" class="character-flavor sheet-flavor" hidden>
+            <p id="my-flavor-copy" class="ability-inline-display"></p>
+            <textarea id="my-flavor-text" class="ability-inline-edit ability-inline-rules" aria-label="Flavour text" rows="3" maxlength="4000"></textarea>
+            <div class="ability-inline-edit sheet-flavor-controls">
+              <button type="button" class="school-button" id="my-flavor-reset" aria-label="Restore original flavour">Restore original</button>
+              <button type="button" class="school-button" id="my-flavor-toggle" aria-label="Hide flavour">Hide</button>
             </div>
-            <details class="character-options sheet-inline-override" id="my-flavor-override" hidden>
-              <summary>Edit flavour</summary>
-              <label class="sheet-control"><span id="my-flavor-label">Flavour text</span>
-                <textarea id="my-flavor-text" rows="3" maxlength="4000"></textarea>
-                <small>Leave blank to use the default text.</small>
-              </label>
-              <label class="character-feature-note"><input type="checkbox" id="my-flavor-hidden"> Hide flavour in Exploration</label>
-            </details>
           </div>
           <div id="my-encounter" class="play-encounter-buttons" role="group" aria-label="Encounter" hidden>
             <button id="my-encounter-start" type="button">Start encounter</button>

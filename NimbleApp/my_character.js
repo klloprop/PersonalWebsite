@@ -707,9 +707,11 @@
         if (entry.page) item.append(node("small", "", ` · ${entry.sourceLabel || "Core Rules"} · PDF page ${entry.page}`));
         if (entry.description) item.append(node("p", "feature-description", entry.description));
         const key = `ability:origin:${JSON.stringify([kind, entry.name])}`;
-        if (entry.page) addAbilityEdit(item, key);
         tagPlayAbility(item, [entry], undefined, kind === "Ancestry");
-        addUseTrackers(item, ["origin", kind, entry.name], [["", (entry.page ? sheet[key] : undefined) ?? entry.description]]);
+        const rulesText = [["", entry.description]];
+        const identity = ["origin", kind, entry.name];
+        if (entry.page) addAbilityEdit(item, key, identity, rulesText);
+        else addUseTrackers(item, identity, rulesText);
         if (extraAbilities.includes(entry)) {
           addAbilityVisibility(item, entry.name, entry.hidden === true, (hidden) => {
             if (hidden) entry.hidden = true;
@@ -1746,7 +1748,7 @@
       }
       const clickable = !forms && !explicit && options.length === 1;
       shortcut.hidden = !clickable;
-      if (clickable) shortcut.textContent = `Use ${name}${options[0].cost ? `: ${sheetRules.actionCostLabel(options[0].cost)}` : ""}`;
+      if (clickable) shortcut.textContent = `Use ${card.querySelector(".ability-name")?.textContent || name}${options[0].cost ? `: ${sheetRules.actionCostLabel(options[0].cost)}` : ""}`;
       if (!forms && !explicit && options.length > 1) badge.replaceChildren(...options.flatMap((option, index) => {
         const cost = sheetRules.actionCostLabel(option.cost);
         const label = option.label ? `${option.label} · ${cost}` : cost;
@@ -2076,8 +2078,12 @@
       writeSheet(key, active ? "" : "yes");
       refreshPlay();
     });
+    const syncEditMode = () => document.documentElement.classList.toggle("nimble-editing",
+      overrideSheet && location.hash === "#character");
+    window.addEventListener("hashchange", syncEditMode);
     byId("my-sheet-override").addEventListener("click", (event) => {
       overrideSheet = !overrideSheet;
+      syncEditMode();
       event.currentTarget.setAttribute("aria-pressed", String(overrideSheet));
       for (const panel of editor.querySelectorAll(".sheet-inline-override")) panel.hidden = !overrideSheet;
       updateSheetFlavorVisibility();
@@ -2090,15 +2096,15 @@
       writeSheet(flavorKey(current), text === defaultSheetFlavor(current) ? "" : text);
       renderSheetFlavor(current);
     });
-    byId("my-flavor-hidden").addEventListener("change", (event) => {
-      writeSheet("flavorHidden", event.target.checked ? "yes" : "");
-      renderSheetFlavor(character());
+    byId("my-flavor-reset").addEventListener("click", () => {
+      const current = character();
+      writeSheet(flavorKey(current), "");
+      renderSheetFlavor(current);
+      byId("my-flavor-text").focus();
     });
-    byId("my-flavor-hide").addEventListener("click", () => {
-      if (!overrideSheet) return;
-      writeSheet("flavorHidden", "yes");
+    byId("my-flavor-toggle").addEventListener("click", () => {
+      writeSheet("flavorHidden", sheet.flavorHidden === "yes" ? "" : "yes");
       renderSheetFlavor(character());
-      byId("my-flavor-override").querySelector("summary").focus();
     });
     byId("my-end-turn").addEventListener("click", () => {
       resetAbilityUses("turn");
@@ -2537,31 +2543,65 @@
     capacityFields.querySelector('[data-sheet-field="slotCapacity"]').value = capacity;
   }
 
-  function addAbilityEdit(item, key) {
-    const override = sheet[key];
-    const details = node("details", "sheet-ability-edit");
-    details.append(node("summary", "", override !== undefined ? "Edit rules override" : "Customize ability rules"));
-    const field = node("label", "sheet-control", "Custom rules (leave blank to restore the original)");
-    const input = node("textarea");
-    input.value = override ?? "";
-    input.rows = 2;
-    input.maxLength = 4000;
-    const save = node("button", "school-button", "Apply rules override");
-    save.type = "button";
-    save.addEventListener("click", () => {
-      writeSheet(key, input.value.trim());
-      if (key.startsWith("ability:origin:")) renderOrigins();
-      else render();
+  function addAbilityEdit(item, key, identity, rulesText) {
+    const heading = item.querySelector(".ability-name");
+    const originalTitle = heading.textContent;
+    const titleKey = `title:${key}`;
+    const title = node("input", "ability-inline-edit ability-inline-title");
+    title.type = "text";
+    title.maxLength = 120;
+    title.setAttribute("aria-label", `Title for ${originalTitle}`);
+    heading.classList.add("ability-inline-display");
+    heading.after(title);
+
+    const originalRules = [...item.querySelectorAll(":scope > .feature-description, :scope > .ability-rule > .feature-description")];
+    const originalText = rulesText.map(([, text]) => text).filter(Boolean).join("\n\n");
+    const display = node("p", "feature-description ability-inline-display ability-custom-rules");
+    const rulesInput = node("textarea", "ability-inline-edit ability-inline-rules");
+    rulesInput.rows = 3;
+    rulesInput.maxLength = 4000;
+    rulesInput.setAttribute("aria-label", `Rules for ${originalTitle}`);
+    if (originalRules.length) originalRules[0].before(display, rulesInput);
+    else item.append(display, rulesInput);
+    for (const paragraph of originalRules) paragraph.classList.add("ability-inline-display");
+
+    const reset = node("button", "school-button ability-inline-edit", "Restore original");
+    reset.type = "button";
+    reset.setAttribute("aria-label", `Restore original title and rules for ${originalTitle}`);
+    const update = () => {
+      const override = sheet[key];
+      title.value = heading.textContent = sheet[titleKey] ?? originalTitle;
+      rulesInput.value = override ?? originalText;
+      display.textContent = override ?? "";
+      display.hidden = override === undefined;
+      for (const paragraph of originalRules) paragraph.hidden = override !== undefined;
+      reset.disabled = override === undefined && sheet[titleKey] === undefined;
+      const currentRules = override === undefined ? rulesText : [["", override]];
+      const tracker = cardTracker(item);
+      if (tracker) useTrackers.get(tracker).rulesText = currentRules;
+      else addUseTrackers(item, identity, currentRules);
+    };
+    const commit = (fieldKey, value) => {
+      writeSheet(fieldKey, value);
+      update();
+      refreshSheetText(item);
+      updateActionControls.get(item)?.();
+    };
+    title.addEventListener("change", () => {
+      const name = title.value.trim();
+      commit(titleKey, name === originalTitle ? "" : name);
     });
-    field.append(input);
-    details.append(field, save);
-    if (override !== undefined) {
-      const original = node("details", "sheet-ability-edit");
-      original.append(node("summary", "", "Original rules"));
-      for (const child of [...item.children].slice(1).filter((child) => !child.classList.contains("arsenal-badge"))) original.append(child);
-      item.append(node("p", "feature-description", override), original);
-    }
-    item.append(details);
+    rulesInput.addEventListener("change", () => {
+      const text = rulesInput.value.trim();
+      commit(key, text === originalText.trim() ? "" : text);
+    });
+    reset.addEventListener("click", () => {
+      delete sheet[titleKey];
+      commit(key, "");
+      title.focus();
+    });
+    item.append(reset);
+    update();
   }
 
   function addSavedAbilityVisibility(item, name, key) {
@@ -3367,7 +3407,6 @@
               }
             }
             const key = `ability:class:${JSON.stringify([className, rows[0].subclass, name])}`;
-            addAbilityEdit(item, key);
             if (gadget) {
               const boxes = node("ul", "form-boxes nested-spell-options");
               for (const [index, cost] of [[1, toolbeltCosts.toolbeltCost], [2, toolbeltCosts.enhancedToolbeltCost]]) {
@@ -3391,10 +3430,9 @@
               forms: showFormBoxes, explicit: Boolean(gadget || grouped), resource,
               additionalMode: blessing ? "actions" : learnedBoon || rows.some(({ extendsChoice }) => extendsChoice) ? "exploration" : undefined
             });
-            const useRules = sheet[key] !== undefined ? [["", sheet[key]]]
-              : consolidated ?? rows.map(({ name: rowName, description, activation }) =>
+            const useRules = consolidated ?? rows.map(({ name: rowName, description, activation }) =>
                 [rowName === name ? "" : rowName, [activation, description].filter(Boolean).join(". ")]);
-            addUseTrackers(item, ["class", className, rows[0].subclass, name], useRules);
+            addAbilityEdit(item, key, ["class", className, rows[0].subclass, name], useRules);
             addSavedAbilityVisibility(item, name, key);
             list.append(item);
           }
@@ -3807,7 +3845,7 @@
       if (aliases.has(value)) featurePicks[key] = aliases.get(value);
     }
     for (const key of Object.keys(sheet)) {
-      if (!/^(?:hidden:)?ability:class:/.test(key) && !/^use:[^:]+:\["class",/.test(key)) continue;
+      if (!/^(?:(?:hidden|title):)?ability:class:/.test(key) && !/^use:[^:]+:\["class",/.test(key)) continue;
       let updated = key;
       for (const [legacy, name] of aliases) updated = updated.replace(JSON.stringify(legacy), JSON.stringify(name));
       if (updated !== key) {
@@ -3981,20 +4019,25 @@
 
   function renderSheetFlavor(current) {
     const { className, subclass } = current;
-    const text = sheet[flavorKey(current)] || defaultSheetFlavor(current);
+    const custom = sheet[flavorKey(current)];
+    const text = custom || defaultSheetFlavor(current);
     const hidden = sheet.flavorHidden === "yes";
-    byId("my-flavor-label").textContent = `Flavour text for ${subclass || className}`;
-    byId("my-flavor-text").value = text;
-    byId("my-flavor-hidden").checked = hidden;
+    const field = byId("my-flavor-text");
+    field.setAttribute("aria-label", `Flavour text for ${subclass || className}`);
+    field.value = text;
+    field.disabled = hidden;
+    byId("my-flavor-reset").disabled = hidden || !custom;
+    const toggle = byId("my-flavor-toggle");
+    toggle.textContent = hidden ? "Reveal" : "Hide";
+    toggle.setAttribute("aria-label", `${toggle.textContent} flavour`);
     byId("my-flavor-copy").textContent = text;
-    byId("my-flavor-display").hidden = !text || hidden;
+    byId("my-sheet-flavor").classList.toggle("sheet-flavor-hidden", hidden);
     updateSheetFlavorVisibility();
   }
 
   function updateSheetFlavorVisibility() {
-    byId("my-flavor-hide").hidden = !overrideSheet;
     byId("my-sheet-flavor").hidden = playMode !== "exploration" ||
-      (!overrideSheet && byId("my-flavor-display").hidden);
+      (!overrideSheet && (sheet.flavorHidden === "yes" || !byId("my-flavor-copy").textContent));
   }
   let draft;
   let createStep = 0;

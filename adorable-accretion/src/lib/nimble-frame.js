@@ -75,6 +75,10 @@
 			const content = document.querySelector('.page-frame');
 			if (!content) return;
 			document.documentElement.classList.add('tavern-autosize');
+			const syncEditGlow = () => frame.toggleAttribute('data-nimble-editing',
+				document.documentElement.classList.contains('nimble-editing'));
+			syncEditGlow();
+			new MutationObserver(syncEditGlow).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
 			const host = window.parent;
 			const viewport = host.visualViewport;
