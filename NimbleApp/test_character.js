@@ -177,6 +177,15 @@ test("the Blue catalog covers the public books and attaches all subclass options
   }
 });
 
+test("Hunger adds its Chimeric Boon options at level 6", () => {
+  const { features, catalogs } = blueSubclasses.Stormshifter;
+  const extensions = (level) => unlockedFeatures(features, { level, subclass: "Circle of Hunger" })
+    .filter(({ extendsChoice }) => extendsChoice === "Chimeric Boon");
+  assert.deepEqual(extensions(5), []);
+  assert.deepEqual(extensions(6).flatMap(({ catalog }) => catalogs[catalog].map(({ name }) => name)),
+    ["Fearsome Presence", "Amorphous Hide"]);
+});
+
 test("Blue Zephyr forms unlock four at a time with the appropriate action and Burst costs", () => {
   const features = blueSubclasses.Zephyr.features;
   for (const [subclass, reaction, advanced] of [

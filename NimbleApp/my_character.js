@@ -710,6 +710,15 @@
         if (entry.page) addAbilityEdit(item, key);
         tagPlayAbility(item, [entry], undefined, kind === "Ancestry");
         addUseTrackers(item, ["origin", kind, entry.name], [["", (entry.page ? sheet[key] : undefined) ?? entry.description]]);
+        if (extraAbilities.includes(entry)) {
+          addAbilityVisibility(item, entry.name, entry.hidden === true, (hidden) => {
+            if (hidden) entry.hidden = true;
+            else delete entry.hidden;
+            autosave();
+          });
+        } else {
+          addSavedAbilityVisibility(item, entry.name, key);
+        }
         list.append(item);
       }
       output.append(heading(abilityGroups[kind], list));
@@ -770,7 +779,7 @@
     }
     const ability = { kind: extraKind.value, name, description: extraRules.value.trim() };
     if (editingExtra === -1) extraAbilities.push(ability);
-    else extraAbilities[editingExtra] = ability;
+    else extraAbilities[editingExtra] = { ...extraAbilities[editingExtra], ...ability };
     resetExtraForm();
     renderExtraChoices();
     renderOrigins();
@@ -948,6 +957,7 @@
     const data = classIndex[current.className];
     const companionSize = values[JSON.stringify([current.className, current.subclass, 3, "Beastmaster Companion"])];
     let features = data ? rules.unlockedFeatures(data.features, { ...current, companionSize })
+      .filter(({ catalog }) => catalog !== "Hunger Chimeric Boons")
       .map((row) => row.extendsChoice ? { ...row, choice: false } : row) : [];
     if (current.subclass === blueRules.wraith) features = features.filter(({ name }) => !/^Underhanded Abilit/i.test(name));
     if (["Way of Air", "Way of Water"].includes(current.subclass)) {
@@ -1670,7 +1680,7 @@
   }
 
   function cardClick(event) {
-    return !event.defaultPrevented && !event.target.closest("button, a, summary, label, input, select, textarea, .feature-term") &&
+    return !event.defaultPrevented && !event.target.closest("button, a, summary, label, input, select, textarea, .feature-term, .ability-is-hidden") &&
       window.getSelection()?.isCollapsed;
   }
 
@@ -1923,7 +1933,9 @@
     function applyPlayFilter() {
       const matches = (item) => item.dataset.playMode.split(" ").includes(playMode);
       for (const card of editor.querySelectorAll("[data-play-mode]")) {
-        card.hidden = !matches(card);
+        card.hidden = !matches(card) || (!overrideSheet && card.classList.contains("ability-is-hidden"));
+        const visibilityButton = card.querySelector(":scope > .ability-visibility");
+        if (visibilityButton) visibilityButton.hidden = !overrideSheet;
         const cost = card.querySelector(".play-cost");
         if (cost) {
           cost.textContent = cost.dataset[playMode] || "";
@@ -1934,7 +1946,7 @@
       byId("my-play-spells").hidden = !spellOutput.querySelector("[data-play-mode]:not([hidden])");
       for (const section of editor.querySelectorAll("#my-unlocks .ability-category, #my-origin-abilities > section, #my-spells .school-section")) {
         const cards = [...section.querySelectorAll("[data-play-mode]")];
-        section.hidden = cards.length > 0 && !cards.some(matches);
+        section.hidden = cards.length > 0 && cards.every((card) => card.hidden);
       }
       placeManaTracker();
       for (const id of ["my-unlocks", "my-origin-abilities"]) {
@@ -2070,6 +2082,7 @@
       for (const panel of editor.querySelectorAll(".sheet-inline-override")) panel.hidden = !overrideSheet;
       updateSheetFlavorVisibility();
       refreshPlay();
+      applyPlayFilter();
     });
     byId("my-flavor-text").addEventListener("change", (event) => {
       const current = character();
@@ -2549,6 +2562,34 @@
       item.append(node("p", "feature-description", override), original);
     }
     item.append(details);
+  }
+
+  function addSavedAbilityVisibility(item, name, key) {
+    const visibilityKey = `hidden:${key}`;
+    addAbilityVisibility(item, name, sheet[visibilityKey] === "yes",
+      (hidden) => writeSheet(visibilityKey, hidden ? "yes" : ""));
+  }
+
+  function addAbilityVisibility(item, name, hidden, save) {
+    const button = node("button", "school-button ability-visibility");
+    button.type = "button";
+    button.hidden = !overrideSheet;
+    const update = () => {
+      button.textContent = hidden ? "Reveal" : "Hide";
+      button.setAttribute("aria-label", `${button.textContent} ${name}`);
+      item.classList.toggle("ability-is-hidden", hidden);
+      for (const child of item.children) {
+        if (child !== button) child.inert = hidden;
+      }
+    };
+    button.addEventListener("click", () => {
+      hidden = !hidden;
+      save(hidden);
+      update();
+      applyPlayFilter();
+    });
+    item.append(button);
+    update();
   }
 
   function closeLevelGuide() {
@@ -3203,15 +3244,6 @@
         const uniquePicks = selected.filter((item, index) => selected.findIndex((other) =>
           other.name === item.name && other.page === item.page && other.description === item.description) === index);
         const granted = automatic.filter((row) => !uniquePicks.some((pick) => pick.name === row.name));
-        const chimericBoons = [...uniquePicks, ...granted].filter(({ source }) =>
-          /^(?:Chimeric Boon(?: \(\d+\))?|Chimeric Sovereign)$/.test(source));
-        const boonExtensions = features.filter(({ extendsChoice }) => extendsChoice === "Chimeric Boon");
-        const boonOptions = new Map([
-          ...(features.some(({ name }) => name === "Chimeric Boon") ? coreChoiceOptions({ name: "Chimeric Boon" }, data, entries, current) : []),
-          ...boonExtensions.flatMap(({ catalog }) => data.catalogs[catalog])
-        ].map((option) => [option.name, option]));
-        const learnedBoons = new Set(chimericBoons.map(({ name }) => name));
-        const unlearnedBoons = [...boonOptions.values()].filter(({ name }) => !learnedBoons.has(name));
         const upgrades = upgradeSlots.map(({ select, options }) => options.get(select.value)).filter(Boolean);
         const groups = groupFeatures([...features.filter((f) => (!f.choice && !replacedByAbility.has(f.name)) ||
           rules.hasOngoingChoiceRules(f)), ...uniquePicks, ...granted]
@@ -3281,23 +3313,6 @@
                 item.append(line);
               }
               if (showFormBoxes) {
-                if (chimericBoons.length) {
-                  const boons = node("details", "ability-progression");
-                  const label = chimericBoons.length === 1 ? "Learned Chimeric Boon" : "Learned Chimeric Boons";
-                  boons.append(node("summary", "", `${label}: ${chimericBoons.map(({ name }) => name).join(", ")}`));
-                  boons.append(node("p", "feature-description", "When you take a Direbeast form, you may apply one learned Chimeric Boon."));
-                  appendOptionRules(boons, chimericBoons.map(({ name, subclass, description }) => ({
-                    name, description: sheet[`ability:class:${JSON.stringify([className, subclass, name])}`] ?? description
-                  })));
-                  item.append(boons);
-                }
-                if (unlearnedBoons.length) {
-                  const options = node("details", "ability-progression");
-                  options.append(node("summary", "", `Chimeric Boon options (${unlearnedBoons.length} not learned)`),
-                    node("p", "feature-description", "Learn these through Feature Choices when you gain a Chimeric Boon pick, starting at level 6."));
-                  appendOptionRules(options, unlearnedBoons);
-                  item.append(options);
-                }
                 item.append(formBoxes(rows[0].description, featureTerms, item));
               }
               progression.append(node("summary", "", "Original features by level"));
@@ -3380,6 +3395,7 @@
               : consolidated ?? rows.map(({ name: rowName, description, activation }) =>
                 [rowName === name ? "" : rowName, [activation, description].filter(Boolean).join(". ")]);
             addUseTrackers(item, ["class", className, rows[0].subclass, name], useRules);
+            addSavedAbilityVisibility(item, name, key);
             list.append(item);
           }
           section.append(node("h3", "", category));
@@ -3791,7 +3807,7 @@
       if (aliases.has(value)) featurePicks[key] = aliases.get(value);
     }
     for (const key of Object.keys(sheet)) {
-      if (!key.startsWith("ability:class:") && !/^use:[^:]+:\["class",/.test(key)) continue;
+      if (!/^(?:hidden:)?ability:class:/.test(key) && !/^use:[^:]+:\["class",/.test(key)) continue;
       let updated = key;
       for (const [legacy, name] of aliases) updated = updated.replace(JSON.stringify(legacy), JSON.stringify(name));
       if (updated !== key) {

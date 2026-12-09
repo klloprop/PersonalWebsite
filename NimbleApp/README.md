@@ -122,10 +122,9 @@ panel to update it as the form changes at the table. The panel doesn't spend
 uses or count turns. Spending a Direbeast use activates Beastshift; restoring a
 use doesn't change the form. Beastshift and other nested options show one
 option per row on mobile and two on desktop.
-Learn Chimeric Boons in **Feature Choices** starting at level 6. The Beastshift
-card lists learned boons and eligible options separately in Exploration and
-Actions; the Blue circles' options are visible from level 3. Other expansion
-features that extend a choice list those options in Exploration. Zephyr Air
+Learn Chimeric Boons in **Feature Choices** starting at level 6. Learned boons
+have their own ability cards in Exploration. Other expansion features that
+extend a choice can list those options in Exploration. Zephyr Air
 and Water Forms appear in Exploration and, where applicable, Actions or
 Reactions. The sheet shows their Burst of Speed costs; track those uses at
 the table.
@@ -213,6 +212,10 @@ Turn on **Override & Edit** to show the small × or open **Edit flavour** at the
 top of Exploration to hide, restore, or replace the text. These
 settings save with the character. Other Override panels appear next to the
 stats, skills, movement, inventory capacity, or languages and size they edit.
+Use **Hide** on a class, ancestry, background, or custom ability card to hide
+it in normal play without changing its rules or effects. Hidden abilities
+are faded and dotted in **Override & Edit**, where **Reveal** restores them.
+Ability visibility is saved per character.
 In the Tavern, the Library embed expands while the wizard is open, even when
 no character is loaded.
 Choose INT languages and applicable ancestry options during

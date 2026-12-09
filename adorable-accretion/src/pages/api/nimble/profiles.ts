@@ -28,7 +28,8 @@ function validProfile(profile: unknown): boolean {
 		Array.isArray(notePages) && notePages.length > 0 &&
 		notePages.every((page) => isRecord(page) && typeof page.title === 'string' && typeof page.text === 'string') &&
 		Array.isArray(extraAbilities) && extraAbilities.every((entry) => isRecord(entry) &&
-			typeof entry.kind === 'string' && typeof entry.name === 'string' && typeof entry.description === 'string') &&
+			typeof entry.kind === 'string' && typeof entry.name === 'string' && typeof entry.description === 'string' &&
+			(entry.hidden === undefined || typeof entry.hidden === 'boolean')) &&
 		isRecord(picks) && Object.values(picks).every((value) => typeof value === 'boolean') &&
 		(portrait === undefined || (typeof portrait === 'string' && portrait.length <= maxPortraitLength &&
 			/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(portrait))) &&

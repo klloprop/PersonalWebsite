@@ -770,6 +770,9 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 }
 .play-mana-pool > .play-cell > :is(input, output) { grid-row: 1; font-variant-numeric: tabular-nums; }
 .play-ability small { color: var(--play-caption); }
+.play-ability.ability-is-hidden { outline: 2px dotted var(--play-line); cursor: default; }
+.ability-is-hidden > :not(.ability-visibility) { opacity: .2; }
+.ability-visibility { margin-block-start: 4px; }
 .character-feature-list > .play-ability:has(.form-boxes),
 .spell-grid > .play-spell-card:has(.form-boxes) { grid-column: 1 / -1; }
 .hero-sheet .form-boxes {

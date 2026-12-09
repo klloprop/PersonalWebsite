@@ -565,7 +565,7 @@
     [3, "Cursed Magic", "Learn Shadow and Illusion spells without exceeding three schools."],
     [3, "Unending Hunger", "Gain The Hunger form. All your Direbeast forms become gaunt Demons, with advantage on attacks against Frightened or Bloodied targets while Beastshifted."],
     [3, "The Hunger", "Medium Demon: +DEX Speed and advantage to Hide. Claws (1 Action) deal 2d4+DEX Slashing and add LVL on crit. Bite (1 Action) deals 2d4+DEX Piercing; the source does not specify what its crit restores. Ritual Hunter lets you cast Illusion and Shadow in this form without speech, gestures, free hand, or focus, with no outward cast until the effect."],
-    [3, "Hunger Boons", "Add these options to Chimeric Boon; no extra selection.", "Hunger Chimeric Boons"],
+    [6, "Hunger Boons", "Add these options to Chimeric Boon; no extra selection.", "Hunger Chimeric Boons"],
     [7, "Bump in the Night", "Melee attacks while Unseen deal +1d10 damage."],
     [11, "Curse of Bleeding", "A Beastshifted attack hit prevents the target from recovering HP for 1 turn; the target may end this with a WIL save on its turn."],
     [15, "Feast of Flesh", "Once per encounter when you kill a non-minion while Beastshifted, heal 2×LVL HP and recover two Beastshift uses. Enemies that see you feast save WIL or become Frightened of you until they save WIL on their turns."]
