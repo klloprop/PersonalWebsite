@@ -1254,6 +1254,7 @@
       box.append(nestedHeading(heading, "1 action"), node("p", "form-box-meta",
         [size, creatureType, usesCharge ? "1 Direbeast use" : "No Direbeast use"].filter(Boolean).join(" · ")));
       appendFormRules(box, rules);
+      addNestedAbilityEdit(box, button, ["class", "Stormshifter", "", "Beastshift", name], ".form-rule");
       list.append(box);
     }
     return list;
@@ -2545,6 +2546,23 @@
 
   function addAbilityEdit(item, key, identity, rulesText) {
     const heading = item.querySelector(".ability-name");
+    const originalRules = [...item.querySelectorAll(":scope > .feature-description, :scope > .ability-rule > .feature-description")];
+    const originalText = rulesText.map(([, text]) => text).filter(Boolean).join("\n\n");
+    addInlineAbilityEdit(item, key, heading, originalRules, originalText, (override) => {
+      const currentRules = override === undefined ? rulesText : [["", override]];
+      const tracker = cardTracker(item);
+      if (tracker) useTrackers.get(tracker).rulesText = currentRules;
+      else addUseTrackers(item, identity, currentRules);
+    });
+  }
+
+  function addNestedAbilityEdit(box, title, identity, selector) {
+    const rules = [...box.querySelectorAll(`:scope > ${selector}`)];
+    const text = rules.map((rule) => rule.textContent.trim()).filter(Boolean).join("\n\n");
+    addInlineAbilityEdit(box, `ability:nested:${JSON.stringify(identity)}`, title, rules, text);
+  }
+
+  function addInlineAbilityEdit(item, key, heading, originalRules, originalText, updateRules) {
     const originalTitle = heading.textContent;
     const titleKey = `title:${key}`;
     const title = node("input", "ability-inline-edit ability-inline-title");
@@ -2554,8 +2572,6 @@
     heading.classList.add("ability-inline-display");
     heading.after(title);
 
-    const originalRules = [...item.querySelectorAll(":scope > .feature-description, :scope > .ability-rule > .feature-description")];
-    const originalText = rulesText.map(([, text]) => text).filter(Boolean).join("\n\n");
     const display = node("p", "feature-description ability-inline-display ability-custom-rules");
     const rulesInput = node("textarea", "ability-inline-edit ability-inline-rules");
     rulesInput.rows = 3;
@@ -2576,10 +2592,7 @@
       display.hidden = override === undefined;
       for (const paragraph of originalRules) paragraph.hidden = override !== undefined;
       reset.disabled = override === undefined && sheet[titleKey] === undefined;
-      const currentRules = override === undefined ? rulesText : [["", override]];
-      const tracker = cardTracker(item);
-      if (tracker) useTrackers.get(tracker).rulesText = currentRules;
-      else addUseTrackers(item, identity, currentRules);
+      updateRules?.(override);
     };
     const commit = (fieldKey, value) => {
       writeSheet(fieldKey, value);
@@ -2819,7 +2832,7 @@
     return heading;
   }
 
-  function nestedChoice(name, cost, meta, description, use, locked = false) {
+  function nestedChoice(identity, name, cost, meta, description, use, locked = false) {
     const box = node("li", "form-box feature-description");
     const heading = node("h4");
     const button = node("button", "form-choice", name);
@@ -2827,11 +2840,12 @@
     button.disabled = locked;
     if (locked) button.dataset.locked = "";
     button.addEventListener("click", use);
-    box.addEventListener("click", (event) => { if (!locked && cardClick(event)) use(event); });
+    box.addEventListener("click", (event) => { if (!locked && !overrideSheet && cardClick(event)) use(event); });
     heading.append(button);
     box.append(nestedHeading(heading, cost));
     if (meta) box.append(node("p", "form-box-meta", meta));
     if (description) box.append(node("span", "form-rule", description));
+    addNestedAbilityEdit(box, button, [...identity, name], ".form-rule");
     return box;
   }
 
@@ -2892,6 +2906,7 @@
       }
       controls.append(summon, exert, dismiss);
       box.append(controls);
+      addNestedAbilityEdit(box, title, ["spell", "Legends Tale", name], "p.spell-text");
       boxes.append(box);
       return [{ name, box, costBadge, summon, exert, dismiss }];
     });
@@ -3086,7 +3101,7 @@
     if (herald) {
       const boxes = node("ul", "form-boxes nested-spell-options");
       for (const [name, text] of herald.commands) {
-        boxes.append(nestedChoice(name, "2 actions", "Shared once per turn", text,
+        boxes.append(nestedChoice(["spell", spell.school, spell.name], name, "2 actions", "Shared once per turn", text,
           (event) => useByCard.get(card)(1, event, name)));
       }
       card.querySelector(".spell-description").append(boxes);
@@ -3118,7 +3133,8 @@
           feedback(actions ? "Harm: spirit attack." : `${name} Add Harm damage to your melee attack.`, event, true);
         };
         const meta = locked ? "Unlocks at level 5" : !actions ? "Part of a melee attack" : name === "Mend" ? "1 Mend use" : "";
-        const box = nestedChoice(name, actions ? sheetRules.actionCostLabel(actions) : "No extra action", meta, description, use, locked);
+        const box = nestedChoice(["spell", spell.school, spell.name], name,
+          actions ? sheetRules.actionCostLabel(actions) : "No extra action", meta, description, use, locked);
         if (name === "Mend") mendBox = box;
         boxes.append(box);
       }
@@ -3411,7 +3427,7 @@
               const boxes = node("ul", "form-boxes nested-spell-options");
               for (const [index, cost] of [[1, toolbeltCosts.toolbeltCost], [2, toolbeltCosts.enhancedToolbeltCost]]) {
                 const label = index === 1 ? "Standard" : "Enhanced";
-                const box = nestedChoice(label, toolbeltCosts.activation,
+                const box = nestedChoice(["class", className, rows[0].subclass, name], label, toolbeltCosts.activation,
                   `${cost} ${cost === 1 ? "scrap" : "scraps"}`, gadgetText?.[index],
                   (event) => useByCard.get(item)(undefined, event, index === 2));
                 box.querySelector("button").setAttribute("aria-label", `${label} ${name}`);

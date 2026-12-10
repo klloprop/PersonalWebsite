@@ -962,7 +962,7 @@ html.nimble-editing:not(.tavern-autosize)::after {
   inset: 0;
   z-index: 1000;
   pointer-events: none;
-  box-shadow: inset 0 0 16px 2px #efb369a6;
+  box-shadow: inset 0 0 0 2px #ffc878, inset 0 0 30px 7px #f5a94de0;
 }
 #my-level-guide { margin-bottom: 12px; }
 #my-level-guide li { margin-block: 6px; }
@@ -1167,6 +1167,13 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   background-color: color-mix(in srgb, var(--interaction-surface) var(--interaction-selected-share, 85%), var(--interaction-accent));
 }
 .page-frame .page-nav a[aria-current="page"] { color: var(--ink); }
+:root .page-frame #my-sheet-override[aria-pressed="true"] {
+  color: #2e1b09;
+  background-color: #ffc878;
+  border-color: #79450f;
+  box-shadow: 0 0 0 1px #ffc878, 0 0 12px 2px #f5a94da6;
+}
+:root .page-frame #my-sheet-override[aria-pressed="true"]:hover { background-color: #ffda9d; }
 .form-box:has(.form-choice:focus-visible) {
   background-color: color-mix(in srgb, var(--interaction-surface) var(--interaction-hover-share, 77%), var(--interaction-accent));
 }

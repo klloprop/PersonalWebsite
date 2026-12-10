@@ -219,7 +219,10 @@ are faded and dotted in **Override & Edit**, where **Reveal** restores them.
 Ability visibility is saved per character.
 In **Override & Edit**, edit an ability's title or rules directly on its card.
 Changes save when you leave the field. **Restore original** clears both overrides.
-A subtle glow around the screen indicates that editing is on.
+Nested options such as Beastshift forms, gadgets, and spell commands have
+their own title and rules overrides. These do not change their costs or effects.
+A gold glow around the screen and a highlighted **Override & Edit** button
+indicate that editing is on.
 In the Tavern, the Library embed expands while the wizard is open, even when
 no character is loaded.
 Choose INT languages and applicable ancestry options during
