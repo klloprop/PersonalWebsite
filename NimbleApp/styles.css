@@ -192,9 +192,9 @@ h1, h2, h3, p { margin-top: 0; }
 .subclass-flavor-option .character-flavor { display: block; margin-top: 3px; }
 #my-subclass-preview, #my-level-subclass-preview { margin-block: 4px; }
 .sheet-flavor {
-  margin-block: 0 6px; background: var(--play-fill); color: var(--play-text);
+  margin-block: 0 6px; background: var(--play-fill); color: var(--play-text); white-space: normal;
 }
-.sheet-flavor p { margin: 0; }
+.sheet-flavor p { margin: 0; white-space: pre-line; }
 .sheet-flavor textarea { text-align: inherit; }
 .sheet-flavor-controls { margin-block-start: 4px; }
 .sheet-flavor-hidden { outline: 2px dotted var(--play-line); }
