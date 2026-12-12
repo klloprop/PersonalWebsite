@@ -59,6 +59,22 @@ h1, h2, h3, p { margin-top: 0; }
 .character-options[open] > summary { margin-bottom: 10px; }
 .profile-fields { align-items: end; }
 .profile-fields button { min-height: 47px; }
+.character-profile-list {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 8px; margin: 0; padding: 0; list-style: none;
+}
+.character-profile-list:not(:empty) { margin-block-end: 12px; }
+.character-profile-list .character-profile-card {
+  display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; gap: 8px;
+  width: 100%; min-height: 100%; padding: 8px; text-align: start; line-height: 1.35; overflow-wrap: anywhere;
+}
+.character-profile-card[aria-current="true"] { outline: 1px solid currentColor; outline-offset: -2px; }
+.character-profile-card small { display: block; margin-block-start: 2px; font-weight: normal; font-size: inherit; }
+.character-profile-avatar {
+  position: relative; display: grid; place-items: center; width: 3rem; aspect-ratio: 1;
+  overflow: hidden; border: 1px solid currentColor; border-radius: 6px;
+}
+.character-profile-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .character-options input:not([type="checkbox"]), .character-options textarea {
   width: 100%; padding: 8px; border: 1px solid var(--rule); background: #fffaf3; color: var(--ink); font: inherit;
 }
@@ -125,6 +141,13 @@ h1, h2, h3, p { margin-top: 0; }
 .character-setup #my-create { min-height: 42px; border-radius: 6px; font-size: .85rem; }
 .character-setup-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .character-setup > .character-options { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; }
+#my-import-draft h3 { margin: 0 0 4px; }
+#my-import-draft-status { margin: 6px 0 0; }
+#my-import-draft-status:empty { display: none; }
+#my-profile-conflict { border-inline-start: 4px solid var(--red); }
+#my-profile-conflict-status { margin-block: 4px 8px; }
+#my-profile-conflict-feedback { margin: 6px 0 0; }
+#my-profile-conflict-feedback:empty { display: none; }
 .character-setup-controls > button {
   display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px;
   padding: 8px 10px; text-align: start; color: var(--ink); font: 700 .88rem/1.35 Arial, sans-serif;

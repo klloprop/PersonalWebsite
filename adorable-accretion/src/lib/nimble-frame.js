@@ -16,14 +16,20 @@
 		const data = await response.json().catch(() => {
 			throw new Error(failureMessage);
 		});
-		if (!response.ok) throw new Error(data.error || failureMessage);
+		if (!response.ok) {
+			const error = new Error(data.error || failureMessage);
+			if (response.status === 409 && data.code === 'profile_conflict') error.profileConflict = true;
+			throw error;
+		}
 		return data;
 	}
 
 	const { profileScope } = document.currentScript.dataset;
+	document.documentElement.classList.toggle('tavern-guest', !profileScope);
 	if (profileScope && !location.hash && window.frameElement?.matches('.nimble-reference')) {
 		try {
-			if (localStorage.getItem(`nimble-last-character:account:${profileScope}`)) {
+			if (localStorage.getItem('nimble-tavern-guest-draft-v1') ||
+				localStorage.getItem(`nimble-last-character:account:${profileScope}`)) {
 				history.replaceState(history.state, '', '#character');
 			}
 		} catch (error) {
@@ -38,20 +44,24 @@
 			if (!profiles || typeof profiles !== 'object' || Array.isArray(profiles)) throw new Error(failure);
 			return profiles;
 		},
-		async save(name, profile, previousName) {
-			const body = JSON.stringify({ name, profile, previousName });
-			await request({
+		async save(name, profile, previousName, revision) {
+			const body = JSON.stringify({ name, profile, previousName, revision });
+			const result = await request({
 				method: 'PUT',
 				keepalive: new TextEncoder().encode(body).byteLength <= 64 * 1024,
 				headers: { 'Content-Type': 'application/json' },
 				body,
 			}, 'Could not save your character. Your changes are still on screen; try again.');
+			if (typeof result.revision !== 'string' || !result.revision) {
+				throw new Error('Could not confirm the saved version. Your changes are still on screen.');
+			}
+			return result.revision;
 		},
-		async remove(name) {
+		async remove(name, revision) {
 			await request({
 				method: 'DELETE',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ name }),
+				body: JSON.stringify({ name, revision }),
 			}, 'Could not delete your character. Try again.');
 		},
 	};
@@ -81,6 +91,7 @@
 			new MutationObserver(syncEditGlow).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
 			const host = window.parent;
+			host.addEventListener('focus', () => window.dispatchEvent(new Event('nimble-sheet-return')));
 			const viewport = host.visualViewport;
 			const header = host.document.querySelector('body > header');
 			const creator = document.getElementById('my-create-dialog');

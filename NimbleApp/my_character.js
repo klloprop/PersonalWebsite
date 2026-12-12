@@ -31,7 +31,8 @@
   const classSelect = byId("my-class");
   const subclassSelect = byId("my-subclass");
   const levelSelect = byId("my-level");
-  const profileSelect = byId("my-profiles");
+  const profileList = byId("my-profiles");
+  const profilesButton = byId("my-profiles-button");
   const nameInput = byId("my-name");
   const ancestrySelect = byId("my-ancestry");
   const backgroundSelect = byId("my-background");
@@ -66,6 +67,18 @@
   featureChoices.after(spellChoicesOutput);
   const storageKey = "nimble-offline-characters-v1";
   const accountStore = window.NimbleProfileStore;
+  const guestMode = document.documentElement.classList.contains("tavern-guest");
+  const guestDraftKey = "nimble-tavern-guest-draft-v1";
+  const guestStatus = "Your current draft stays in this browser. Sign in to save multiple characters.";
+  const draftImport = byId("my-import-draft");
+  const draftName = byId("my-import-name");
+  const draftClass = byId("my-import-class");
+  const draftMessage = byId("my-import-draft-status");
+  const draftSave = draftImport.querySelector('[type="submit"]');
+  const draftDiscard = byId("my-discard-draft");
+  const conflictPanel = byId("my-profile-conflict");
+  const conflictFeedback = byId("my-profile-conflict-feedback");
+  const conflictName = byId("my-profile-copy-name");
   const lastProfileKey = accountStore ? `nimble-last-character:account:${accountStore.scope}` : `${storageKey}:last`;
   const { visible: sourceVisible } = window.NimbleSources;
   const saveButton = byId("my-save");
@@ -87,10 +100,14 @@
     playDock.parentElement.style.setProperty("--play-dock-height", `${entry.borderBoxSize[0].blockSize}px`);
   }).observe(playDock, { box: "border-box" });
   let profiles = {};
+  let guestDraft = null;
+  let pendingDraft = null;
+  let pendingDraftSource = null;
   let activeName = "";
   let savedSnapshot = "";
   let writes = Promise.resolve(true);
   let profileBusy = false;
+  let profileConflict = false;
   let picks = {};
   let manaStats = {};
   const sheetRules = window.CharacterSheetRules;
@@ -355,15 +372,34 @@
 
   function refreshProfiles(selected = "") {
     const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b));
-    profileSelect.replaceChildren();
-    if (!selected) {
-      const placeholder = new Option(names.length ? "Select a character" : "No saved characters", "");
-      placeholder.disabled = true;
-      profileSelect.add(placeholder);
-    }
-    for (const name of names) profileSelect.add(new Option(name));
-    profileSelect.value = selected;
-    profileSelect.disabled = profileBusy || !names.length;
+    const focused = profileList.contains(document.activeElement) ? document.activeElement.dataset.profileName : undefined;
+    profileList.replaceChildren(...names.map((name) => {
+      const { level, className, subclass, portrait } = profiles[name];
+      const item = node("li");
+      const button = node("button", "school-button character-profile-card");
+      button.type = "button";
+      button.dataset.profileName = name;
+      button.disabled = profileBusy;
+      if (name === selected) button.setAttribute("aria-current", "true");
+      const avatar = node("span", "character-profile-avatar", name.charAt(0).toUpperCase());
+      avatar.setAttribute("aria-hidden", "true");
+      if (/^data:image\/(?:jpeg|png|webp);base64,/i.test(portrait || "")) {
+        const image = node("img");
+        image.alt = "";
+        image.loading = "lazy";
+        image.addEventListener("error", () => image.remove(), { once: true });
+        image.src = portrait;
+        avatar.append(image);
+      }
+      const details = node("span");
+      details.append(node("strong", "", name),
+        node("small", "", [`Level ${level}`, className, subclass].filter(Boolean).join(" · ")));
+      button.append(avatar, details);
+      item.append(button);
+      return item;
+    }));
+    byId("my-profiles-empty").hidden = Boolean(names.length);
+    if (focused) [...profileList.querySelectorAll("button")].find((button) => button.dataset.profileName === focused)?.focus();
   }
 
   function renderNotePages() {
@@ -407,7 +443,7 @@
     notePagesSelect.focus();
   });
 
-  if (!accountStore) {
+  if (!accountStore && !guestMode) {
     try {
       const saved = localStorage.getItem(storageKey);
       if (saved) profiles = JSON.parse(saved);
@@ -1886,7 +1922,7 @@
       reactions: [
         ["Defend", "Reduce damage from an incoming attack by your Defense. Critical hits ignore Defense.", "ShieldIcon"],
         ["Interpose", "When a creature within Reach 2 is hit, enter its space and take the hit instead. It moves to an adjacent space."],
-        ["Opportunity Attack", "Make a melee attack with disadvantage against an adjacent creature that willingly moves away."],
+        ["Opportunity Attack", "Make a melee attack with disadvantage against an adjacent creature that willingly moves away.", "OpportunityAttack"],
         ["Help", "Explain how you can help an ally reroll. The GM may require a check. Only one Help per roll."]
       ]
     };
@@ -2070,7 +2106,8 @@
     playName.addEventListener("change", () => {
       nameInput.value = playName.value.trim();
       playName.value = nameInput.value;
-      if (activeName && nameInput.value !== activeName && !profileBusy) queueSave(nameInput.value);
+      if (guestMode) autosave();
+      else if (activeName && nameInput.value !== activeName && !profileBusy) queueSave(nameInput.value);
     });
     byId("my-play-form").addEventListener("click", () => {
       const { key } = sheetRules.dashboardForm(character());
@@ -3871,8 +3908,7 @@
     }
   }
 
-  function showProfile(name) {
-    const saved = Object.hasOwn(profiles, name) ? profiles[name] : null;
+  function showProfile(name, saved = Object.hasOwn(profiles, name) ? profiles[name] : null) {
     const legacyNotes = Object.entries(saved?.featureNotes || {}).flatMap(([key, text]) => {
       if (!text) return [];
       const [, , level, feature] = JSON.parse(key);
@@ -3880,10 +3916,10 @@
     });
     closeLevelGuide();
     closeItemEditor();
-    activeName = name;
-    refreshProfiles(name);
+    activeName = guestMode ? "" : name;
+    refreshProfiles(activeName);
     updateProfileControls();
-    if (saved) rememberProfile(name);
+    if (saved && !guestMode) rememberProfile(name);
     nameInput.value = name;
     classSelect.value = saved?.className || "";
     levelSelect.value = String(saved?.level || 1);
@@ -3917,17 +3953,20 @@
     renderOrigins(true);
     render();
     savedSnapshot = saved ? JSON.stringify(currentProfile()) : "";
-    status.textContent = saved ? `Loaded ${name}. Changes save automatically.`
+    status.textContent = guestMode ? guestStatus : saved ? `Loaded ${name}. Changes save automatically.`
       : "Choose Create Character for guided setup, or fill out the sheet manually.";
   }
 
   function updateProfileControls() {
-    saveButton.disabled = profileBusy;
+    saveButton.disabled = guestMode || profileBusy || profileConflict;
     saveButton.textContent = activeName ? "Save now" : "Save manual sheet";
-    createButton.disabled = profileBusy;
-    profileSelect.disabled = profileBusy || !Object.keys(profiles).length;
+    createButton.disabled = profileBusy || profileConflict;
+    for (const button of profileList.querySelectorAll("button")) button.disabled = profileBusy || profileConflict;
+    draftName.disabled = draftClass.disabled = draftDiscard.disabled = profileBusy;
+    draftSave.disabled = profileBusy || profileConflict || !pendingDraft;
     deleteButton.hidden = !activeName;
-    deleteButton.disabled = profileBusy;
+    deleteButton.disabled = profileBusy || profileConflict;
+    for (const control of conflictPanel.elements) control.disabled = profileBusy;
     classSelect.options[0].disabled = Boolean(activeName);
   }
 
@@ -3948,6 +3987,7 @@
         status.textContent = "Create or select a character to save changes to your Tavern account.";
       }
       retry.hidden = true;
+      offerDraftImport();
       return true;
     } catch (error) {
       status.textContent = error.message;
@@ -3968,18 +4008,22 @@
   }
 
   async function persistProfile(name, profile, previousName = null) {
+    const revision = accountStore
+      ? await accountStore.save(name, profile, previousName, previousName ? profiles[previousName]?._revision : null)
+      : null;
     const remaining = { ...profiles };
     if (previousName) delete remaining[previousName];
-    const updated = { ...remaining, [name]: profile };
-    if (accountStore) await accountStore.save(name, profile, previousName);
-    else localStorage.setItem(storageKey, JSON.stringify(updated));
+    const updated = { ...remaining, [name]: accountStore ? { ...profile, _revision: revision } : profile };
+    if (!accountStore) localStorage.setItem(storageKey, JSON.stringify(updated));
     profiles = updated;
   }
 
   function queueSave(requestedName) {
+    if (profileConflict) return Promise.resolve(false);
     const profile = currentProfile();
     const snapshot = JSON.stringify(profile);
     writes = writes.then(async () => {
+      if (profileConflict) return false;
       const previousName = activeName;
       const name = requestedName ?? previousName;
       if (!name || !profile.className) {
@@ -3994,18 +4038,22 @@
 
       status.textContent = `Saving ${name}…`;
       try {
+        const previous = profiles[previousName];
         await persistProfile(name, profile, previousName || null);
         savedSnapshot = snapshot;
         activeName = name;
         if (name !== previousName) {
           rememberProfile(name);
+        }
+        if (name !== previousName || ["level", "className", "subclass", "portrait"].some((key) => previous?.[key] !== profile[key])) {
           refreshProfiles(name);
         }
         updateProfileControls();
         status.textContent = `Saved ${name} to ${accountStore ? "your Tavern account" : "this browser"}.`;
         return true;
       } catch (error) {
-        status.textContent = accountStore ? error.message
+        if (error.profileConflict) pauseForProfileConflict(error);
+        else status.textContent = accountStore ? error.message
           : "This browser does not allow saving profiles. Your changes are still on screen.";
         return false;
       }
@@ -4013,9 +4061,161 @@
     return writes;
   }
 
-  function autosave() {
-    if (activeName) queueSave();
+  function pauseForProfileConflict(error) {
+    profileConflict = true;
+    conflictName.value = `${(nameInput.value.trim() || activeName).slice(0, 75)} copy`;
+    byId("my-profile-conflict-status").textContent = `${error.message} Your unsaved edits are still on this sheet.`;
+    conflictFeedback.textContent = "";
+    conflictPanel.hidden = false;
+    status.textContent = "Autosave paused. Resolve the version conflict to continue.";
+    updateProfileControls();
+    conflictPanel.scrollIntoView({ block: "nearest" });
   }
+
+  async function resolveProfileConflict(copyName = "") {
+    if (!profileConflict || profileBusy) return;
+    setProfileBusy(true);
+    editor.inert = true;
+    conflictFeedback.textContent = copyName ? "Saving your copy…" : "Loading the latest saved characters…";
+    try {
+      await writes;
+      const original = activeName;
+      if (copyName) {
+        if (Object.hasOwn(profiles, copyName)) {
+          conflictFeedback.textContent = "That name already exists. Choose a different name for the copy.";
+          return;
+        }
+        await persistProfile(copyName, currentProfile());
+      } else {
+        profiles = await accountStore.load();
+      }
+      const next = copyName || (Object.hasOwn(profiles, original) ? original : "");
+      profileConflict = false;
+      conflictPanel.hidden = true;
+      showProfile(next);
+      if (copyName) status.textContent = `Saved your edits as ${copyName}. The original was not changed.`;
+      else if (!next) {
+        rememberProfile("");
+        status.textContent = "The original is no longer under that name. Open Saved characters to find the latest account copies.";
+        showSetupPanel("my-character-profiles");
+      }
+    } catch (error) {
+      conflictFeedback.textContent = error.message;
+    } finally {
+      editor.inert = false;
+      setProfileBusy(false);
+      if (!profileConflict) (activeName ? byId("my-sheet-title") : profilesButton).focus();
+      else (copyName ? conflictName : byId("my-profile-reload")).focus();
+    }
+  }
+
+  conflictPanel.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = conflictName.value.trim();
+    if (name) resolveProfileConflict(name);
+    else conflictFeedback.textContent = "Enter a name for the copy.";
+  });
+  byId("my-profile-reload").addEventListener("click", () => {
+    if (profileConflict && !profileBusy && window.confirm("Discard the unsaved edits on this device and reload the account version?")) {
+      resolveProfileConflict();
+    }
+  });
+
+  function autosave() {
+    if (guestMode) saveGuestDraft(nameInput.value.trim(), currentProfile());
+    else if (activeName) queueSave();
+  }
+
+  function saveGuestDraft(name, profile) {
+    guestDraft = { name, profile };
+    try {
+      localStorage.setItem(guestDraftKey, JSON.stringify(guestDraft));
+      if (status.textContent !== guestStatus) status.textContent = guestStatus;
+    } catch (error) {
+      console.warn("Could not save the Nimble draft.", error);
+      status.textContent = "This browser could not store your draft. Your changes are still on screen.";
+    }
+  }
+
+  function offerDraftImport() {
+    try {
+      pendingDraftSource = localStorage.getItem(guestDraftKey);
+      if (pendingDraftSource === null) return;
+      draftImport.hidden = false;
+      const draft = JSON.parse(pendingDraftSource);
+      if (typeof draft?.name !== "string" || !Array.isArray(draft.profile?.notePages)) {
+        throw new Error("Invalid guest draft.");
+      }
+      pendingDraft = draft;
+      draftName.value = draft.name;
+      const needsClass = !Object.hasOwn(classIndex, draft.profile.className);
+      byId("my-import-class-field").hidden = !needsClass;
+      draftClass.replaceChildren(...Array.from(classSelect.options, ({ value, text }) => new Option(text, value)));
+    } catch (error) {
+      console.warn("Could not read the Nimble draft for import.", error);
+      (draftImport.hidden ? status : draftMessage).textContent = "The browser draft could not be read.";
+    }
+  }
+
+  function clearImportedDraft() {
+    if (localStorage.getItem(guestDraftKey) !== pendingDraftSource) {
+      throw new Error("The browser draft changed in another tab. Reload to review the latest draft.");
+    }
+    localStorage.removeItem(guestDraftKey);
+    pendingDraft = pendingDraftSource = null;
+    draftImport.hidden = true;
+  }
+
+  draftImport.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!accountStore || !pendingDraft || profileBusy || profileConflict) return;
+    const name = draftName.value.trim();
+    const profile = pendingDraft.profile;
+    const className = byId("my-import-class-field").hidden ? profile.className : draftClass.value;
+    if (!name || !className) {
+      draftMessage.textContent = !name ? "Enter a name for the new character." : "Choose a class for the draft.";
+      (!name ? draftName : draftClass).focus();
+      return;
+    }
+    setProfileBusy(true);
+    draftMessage.textContent = "Saving your draft…";
+    try {
+      await writes;
+      if (profileConflict) return;
+      if (Object.hasOwn(profiles, name)) {
+        draftMessage.textContent = "That name already exists. Choose a different name for the draft.";
+        return;
+      }
+      await persistProfile(name, { ...profile, className });
+    } catch (error) {
+      draftMessage.textContent = error.message;
+      return;
+    } finally {
+      setProfileBusy(false);
+    }
+    showProfile(name);
+    status.textContent = `Saved ${name} as a new character on your Tavern account.`;
+    try {
+      clearImportedDraft();
+    } catch (error) {
+      console.warn("Could not clear the imported Nimble draft.", error);
+      draftImport.hidden = true;
+      status.textContent += " The browser draft was not removed.";
+    }
+    byId("my-sheet-title").focus();
+  });
+
+  draftDiscard.addEventListener("click", () => {
+    if (!accountStore || profileBusy || pendingDraftSource === null) return;
+    try {
+      clearImportedDraft();
+      status.textContent = "Browser draft discarded. Your saved characters were not changed.";
+      profilesButton.focus();
+    } catch (error) {
+      console.warn("Could not discard the Nimble draft.", error);
+      draftMessage.textContent = `Could not discard the browser draft. ${error.message}`;
+    }
+  });
 
   const createDialog = byId("my-create-dialog");
   const createForm = byId("my-create-form");
@@ -4332,12 +4532,24 @@
       notePages: [{ title: "General", text: "" }],
       extraAbilities: [], picks: {}, featurePicks: {}, manaStats: {}, sheet: newSheet
     };
+    if (guestMode) {
+      if (guestDraft && !window.confirm("Replace the current draft? This browser can keep only one guest draft.")) return;
+      showProfile(name, profile);
+      saveGuestDraft(name, profile);
+      createDialog.close();
+      byId("my-sheet-title").focus();
+      return;
+    }
     creating = true;
     setProfileBusy(true);
     createCancel.disabled = createBack.disabled = createNext.disabled = true;
     createError.textContent = "Saving your character…";
     try {
       await writes;
+      if (profileConflict) {
+        createError.textContent = "Close this dialog and resolve the version conflict before creating a character.";
+        return;
+      }
       if (Object.hasOwn(profiles, name)) {
         createError.textContent = "That name already exists. Choose a different name.";
         createFields.querySelector("input").focus();
@@ -4378,10 +4590,9 @@
     }
   });
 
-  profileSelect.addEventListener("change", async () => {
-    const nextName = profileSelect.value;
-    if (!nextName || nextName === activeName || profileBusy) return;
-    profileSelect.value = activeName;
+  profileList.addEventListener("click", async (event) => {
+    const nextName = event.target.closest("button[data-profile-name]")?.dataset.profileName;
+    if (!nextName || nextName === activeName || profileBusy || profileConflict) return;
     setProfileBusy(true);
     try {
       if (activeName) {
@@ -4399,35 +4610,64 @@
       status.textContent = `Could not load ${nextName}. Select another character or try again.`;
     } finally {
       setProfileBusy(false);
-      profileSelect.focus();
+      ([...profileList.querySelectorAll("button")].find((button) => button.dataset.profileName === nextName) ?? profilesButton).focus();
     }
   });
 
   deleteButton.addEventListener("click", async () => {
-    if (!activeName || !window.confirm(`Delete “${activeName}” and all its notes? This cannot be undone.`)) return;
+    if (profileConflict || !activeName || !window.confirm(`Delete “${activeName}” and all its notes? This cannot be undone.`)) return;
     setProfileBusy(true);
     editor.inert = true;
     try {
       await writes;
+      if (profileConflict) return;
       const name = activeName;
       const next = { ...profiles };
       delete next[name];
-      if (accountStore) await accountStore.remove(name);
+      if (accountStore) await accountStore.remove(name, profiles[name]?._revision);
       else localStorage.setItem(storageKey, JSON.stringify(next));
       profiles = next;
       rememberProfile("");
       showProfile("");
       status.textContent = `Deleted ${name}.`;
     } catch (error) {
-      status.textContent = accountStore ? error.message : "This browser does not allow deleting profiles.";
+      if (error.profileConflict) pauseForProfileConflict(error);
+      else status.textContent = accountStore ? error.message : "This browser does not allow deleting profiles.";
     } finally {
       editor.inert = false;
       setProfileBusy(false);
-      profileSelect.focus();
+      profilesButton.focus();
     }
   });
   updateProfileControls();
-  if (accountStore || !restoreLastProfile()) {
+  if (guestMode) {
+    byId("my-profile-manager").hidden = true;
+    byId("my-guest-profiles").hidden = false;
+    byId("my-notes-save-hint").textContent = "Notes are saved with your draft in this browser.";
+    status.textContent = guestStatus;
+    try {
+      const saved = localStorage.getItem(guestDraftKey);
+      if (saved) guestDraft = JSON.parse(saved);
+      if (guestDraft) showProfile(guestDraft.name, guestDraft.profile);
+    } catch (error) {
+      guestDraft = null;
+      console.warn("Could not restore the Nimble draft.", error);
+      status.textContent = "Your browser draft could not be loaded. You can still use the sheet.";
+    }
+    playName.addEventListener("input", () => {
+      nameInput.value = playName.value;
+      autosave();
+    });
+    noteTitle.addEventListener("input", () => {
+      notePages[activeNotePage].title = noteTitle.value;
+      autosave();
+    });
+    notesInput.addEventListener("input", () => {
+      notePages[activeNotePage].text = notesInput.value;
+      autosave();
+    });
+  }
+  if (!guestDraft && (accountStore || guestMode || !restoreLastProfile())) {
     refreshProfiles();
     updateSubclass();
     renderNotePages();
@@ -4436,16 +4676,65 @@
   }
   if (accountStore) {
     let loading = false;
+    let accountLoaded = false;
+    let checking = false;
+    let editedField;
+    editor.addEventListener("input", (event) => { editedField = event.target; });
+    editor.addEventListener("focusout", (event) => {
+      if (editedField === event.target) editedField = undefined;
+    });
+    async function checkForProfileUpdates() {
+      if (!accountLoaded || checking || profileBusy || profileConflict || !activeName ||
+        location.hash !== "#character" || document.hidden || window.frameElement?.closest("[hidden]")) return;
+      checking = true;
+      try {
+        const pending = writes;
+        await pending;
+        if (profileBusy || profileConflict || writes !== pending || !activeName) return;
+        const name = activeName;
+        const revision = profiles[name]?._revision;
+        const latest = await accountStore.load();
+        if (profileBusy || profileConflict || writes !== pending || activeName !== name ||
+          location.hash !== "#character" || document.hidden || window.frameElement?.closest("[hidden]")) return;
+        const remote = Object.hasOwn(latest, name) ? latest[name] : null;
+        if (remote?._revision === revision && remote) return;
+        if (JSON.stringify(currentProfile()) !== savedSnapshot || nameInput.value.trim() !== name ||
+          editedField?.isConnected || createDialog.open || pendingLevel || !itemEditor.hidden ||
+          !portraitCrop.hidden || extraName.value || extraRules.value) {
+          pauseForProfileConflict(new Error(remote ? "This character was updated elsewhere." : "This character was renamed or deleted elsewhere."));
+          return;
+        }
+        profiles = latest;
+        showProfile(remote ? name : "");
+        if (remote) status.textContent = `Loaded the latest account version of ${name}.`;
+        else {
+          rememberProfile("");
+          showSetupPanel("my-character-profiles");
+          status.textContent = "This character was renamed or deleted elsewhere. Saved characters has been refreshed.";
+        }
+      } catch (error) {
+        console.warn("Could not check for Nimble character updates.", error);
+        if (!profileConflict && !profileBusy) status.textContent = "Could not check for character updates. Your sheet is still open.";
+      } finally {
+        checking = false;
+      }
+    }
     async function loadWhenOpened() {
       if (loading || location.hash !== "#character") return;
       loading = true;
       if (await loadAccountProfiles()) {
+        accountLoaded = true;
         window.removeEventListener("hashchange", loadWhenOpened);
       }
       loading = false;
     }
     byId("my-retry-profiles").addEventListener("click", loadWhenOpened);
     window.addEventListener("hashchange", loadWhenOpened);
+    window.addEventListener("hashchange", checkForProfileUpdates);
+    window.addEventListener("focus", checkForProfileUpdates);
+    window.addEventListener("pageshow", checkForProfileUpdates);
+    window.addEventListener("nimble-sheet-return", checkForProfileUpdates);
+    document.addEventListener("visibilitychange", checkForProfileUpdates);
     loadWhenOpened();
   }
 })();

@@ -134,3 +134,19 @@
 .tavern-reference.dark :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 .tavern-reference.dark .notice.error { color: #ffc9ba; border-color: #bd7970; }
 .tavern-reference.dark :is(.ability-rule, .legend-exert) { border-color: var(--rule); }
+.tavern-guest #my-profiles-button { position: relative; }
+.tavern-guest #my-profiles-button::before {
+	content: "";
+	position: absolute;
+	top: -0.3rem;
+	left: -0.2rem;
+	width: 0.875rem;
+	height: 1.0625rem;
+	background: url('/images/tavern_navbar/lockIcon.png') center / contain no-repeat;
+	border: 0;
+	transform: rotate(20deg);
+	pointer-events: none;
+}
+.tavern-guest.dark #my-profiles-button::before {
+	background-image: url('/images/tavern_navbar/lockIcon_Darkmode.png');
+}

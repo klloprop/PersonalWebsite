@@ -21,7 +21,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	// ---- Protected: authenticated users only ----
 	const publicLibrary =
 		((pathname === '/tavern/library' || pathname === '/tavern/library/') &&
-			!['files', 'characters'].includes(context.url.searchParams.get('view') ?? '')) ||
+			context.url.searchParams.get('view') !== 'files') ||
 		pathname === '/tavern/library/reference.html';
 	const needsAuth =
 		(pathname.startsWith('/tavern/library') && !publicLibrary) ||

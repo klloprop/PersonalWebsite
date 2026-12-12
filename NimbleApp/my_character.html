@@ -19,6 +19,27 @@
         <button type="button" class="school-button" id="my-profiles-button" aria-controls="my-character-profiles" aria-expanded="false">Saved characters</button>
         <button type="button" class="school-button" id="my-notes-button" aria-controls="my-notes-panel" aria-expanded="false">Character Notes</button>
       </div>
+      <form class="character-options" id="my-profile-conflict" aria-labelledby="my-profile-conflict-title" hidden>
+        <strong id="my-profile-conflict-title">Autosave paused</strong>
+        <p class="character-note" id="my-profile-conflict-status" role="alert"></p>
+        <div class="character-fields profile-fields">
+          <label><span>COPY NAME</span><input id="my-profile-copy-name" maxlength="80" required></label>
+          <button type="submit" class="school-button">Save as a separate copy</button>
+          <button type="button" class="school-button" id="my-profile-reload">Reload account version</button>
+        </div>
+        <p class="character-note" id="my-profile-conflict-feedback" role="status"></p>
+      </form>
+      <form class="character-options" id="my-import-draft" aria-labelledby="my-import-draft-title" hidden>
+        <h3 id="my-import-draft-title">Browser draft found</h3>
+        <p class="character-note">Save this draft as a new character on your Tavern account, or discard it from this browser. Existing characters won’t be changed.</p>
+        <div class="character-fields profile-fields">
+          <label><span>CHARACTER NAME</span><input id="my-import-name" maxlength="80" placeholder="Enter a character name"></label>
+          <label id="my-import-class-field" hidden><span>CLASS</span><select id="my-import-class"></select></label>
+          <button type="submit" class="school-button">Save as new character</button>
+          <button type="button" class="school-button" id="my-discard-draft">Discard draft</button>
+        </div>
+        <p id="my-import-draft-status" class="character-note" role="status"></p>
+      </form>
       <section class="character-options" id="my-manual-setup" aria-labelledby="my-manual-setup-button" hidden>
         <div class="character-fields character-setup-fields">
           <label><span>CLASS</span><select id="my-class"><option value="">Choose a class</option></select></label>
@@ -70,11 +91,15 @@
         <div id="my-feature-choices"></div>
       </section>
       <section class="character-options" id="my-character-profiles" aria-labelledby="my-profiles-button" hidden>
-        <div class="character-fields profile-fields">
-          <label><span>SAVED CHARACTERS</span><select id="my-profiles"></select></label>
-          <label><span>CHARACTER NAME</span><input id="my-name" maxlength="80" placeholder="Enter a name to save"></label>
-          <button type="button" class="school-button" id="my-save">Save manual sheet</button>
-          <button type="button" class="school-button" id="my-delete" hidden>Delete character</button>
+        <p id="my-guest-profiles" class="character-note" hidden>Your current draft stays in this browser. <a href="/tavern/login" target="_top">Sign in</a> to save and load multiple characters.</p>
+        <div id="my-profile-manager">
+          <p id="my-profiles-empty" class="character-note" hidden>No saved characters yet.</p>
+          <ul id="my-profiles" class="character-profile-list" aria-label="Saved characters"></ul>
+          <div class="character-fields profile-fields">
+            <label><span>CHARACTER NAME</span><input id="my-name" maxlength="80" placeholder="Enter a name to save"></label>
+            <button type="button" class="school-button" id="my-save">Save manual sheet</button>
+            <button type="button" class="school-button" id="my-delete" hidden>Delete character</button>
+          </div>
         </div>
       </section>
       <section class="character-options" id="my-notes-panel" aria-labelledby="my-notes-button" hidden>
@@ -87,7 +112,7 @@
         <input id="my-note-title" maxlength="80">
         <label for="my-notes">Page notes</label>
         <textarea id="my-notes" rows="8" maxlength="16000"></textarea>
-        <p class="character-note">Notes on a saved character are saved when you leave the field.</p>
+        <p class="character-note" id="my-notes-save-hint">Notes on a saved character are saved when you leave the field.</p>
       </section>
     </section>
     <p id="my-prompt" class="notice">Choose a class and level to see your automatic unlocks. No profile or optional picks are required.</p>

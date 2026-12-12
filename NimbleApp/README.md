@@ -55,17 +55,28 @@ Core Rules. Their ability summaries appear in separate groups with PDF citations
 Academy Dropout also lets you choose a Utility Spell. Use **Add ability** for
 items, boons, and other custom rules, including custom ancestries or backgrounds.
 Existing freeform abilities load under **Other abilities** and can be edited
-and recategorized. Under **Saved characters**, choose a class and name, then
-select **Create character**. Changes to a saved character are automatic;
+and recategorized. **Saved characters** lists profiles as cards with their
+level, class, subclass, and portrait when available. Select a card to load
+it. Changes to a saved character are automatic;
 edited names and note fields save when you leave them. Use **Delete character**
 to remove the selected character and its notes. The standalone edition stores
 profiles in the same browser where local file storage is supported. Selections are tracking aids;
 the app does not enforce every choice limit or prerequisite.
 
+Signed-out Tavern visitors can use the character sheet and keep one draft in
+their browser, including notes and sheet settings. **Saved characters** is
+marked with a lock and offers a sign-in link instead of account controls.
+After signing in, choose whether to save the browser draft as a new account
+character or discard it. A draft never overwrites an existing character.
+
 Opening **My Character** restores the last saved character used in this browser,
 if it still exists. In the Tavern, that preference is separate for each account.
 The Library opens **My Character** on reload when it remembers a character.
 If the account request fails, use **Retry loading characters** without reloading.
+Account saves, renames, and deletes check the character's version before
+writing. Returning to the sheet checks for a newer account copy. If there
+are no local edits, the sheet refreshes; otherwise autosave pauses until
+you reload the account version or save your edits as a separate copy.
 
 The source buttons beside **My Character** control which expansion options are
 offered. **Core** stays on. **Blue's Codex 1.3** adds Engineer and Specter,
@@ -272,6 +283,7 @@ Edit `width` and `height` for size and `top`, `left`, or `inset-inline-*` for
 position. The bandage and wounds also have overrides in the 720px media query.
 The five standard Actions card icons are sized separately in the
 `my-tab-actions` rules in [styles.css](./styles.css).
+The Opportunity Attack card in Reactions uses `OpportunityAttack.png`.
 These icons use PNGs from the Tavern's `public/images/NimbleSheet` folder.
 Increasing their CSS size does not add detail. For sharper artwork at the same
 size, replace the PNGs with higher-resolution originals using the same names,

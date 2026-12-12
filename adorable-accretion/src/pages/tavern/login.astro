@@ -136,8 +136,13 @@ if (Astro.locals.user) {
 				return;
 			}
 
-			// Redirect based on role
-			window.location.href = data.role === 'admin' ? '/tavern/admin' : '/tavern/library';
+			let destination = data.role === 'admin' ? '/tavern/admin' : '/tavern/library';
+			try {
+				if (localStorage.getItem('nimble-tavern-guest-draft-v1')) destination = '/tavern/library?view=characters';
+			} catch (error) {
+				console.warn('Could not check for a Nimble draft.', error);
+			}
+			window.location.href = destination;
 		} catch {
 			errorMsg.textContent = 'Something went wrong. Please try again.';
 			errorMsg.hidden = false;

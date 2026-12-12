@@ -843,7 +843,7 @@ function fileIcon(ext: string): string {
 				<span id="library-nimble-label" class="library-nimble-label">Nimble</span>
 				{nimbleViews.map(({ key, label, hash }) => (
 					<a href={`${libraryPath}?view=${key}`}
-						data-library-view={key === 'characters' && !user ? undefined : key} data-nimble-hash={hash}
+						data-library-view={key} data-nimble-hash={hash}
 						aria-current={showNimble && key === (requestedView?.key ?? 'spells') ? 'page' : undefined}>{label}</a>
 				))}
 			</div>
@@ -854,7 +854,7 @@ function fileIcon(ext: string): string {
 				<div class="library-meta">
 					{user ? <><span>Logged in as <strong>{user.username}</strong></span>
 					<button type="button" class="btn-secondary" data-library-logout>Log Out</button></> :
-						<a href="/tavern/login">Sign in for files and characters</a>}
+						<a href="/tavern/login">Sign in for files and saved characters</a>}
 				</div>
 			</div>
 			<p>This is a complementary tool, please look at and read the gorgeous pdfs and books. This tool may be wrong about certain information and is still being tested.</p>
@@ -1065,6 +1065,7 @@ function fileIcon(ext: string): string {
 					defaultNimbleHash = new URL(nimbleFrame.src).hash ? '#spells' : frameWindow.location.hash || '#spells';
 				}
 				const hash = selected?.dataset.nimbleHash ?? defaultNimbleHash;
+				const returningToNimble = showNimble && nimblePanel.hidden;
 				if (!showNimble && !nimblePanel.hidden) {
 					const focused = nimbleFrame.contentDocument?.activeElement;
 					if (focused && 'blur' in focused && typeof focused.blur === 'function') focused.blur();
@@ -1078,6 +1079,8 @@ function fileIcon(ext: string): string {
 					const oldURL = frameWindow.location.href;
 					frameWindow.history.replaceState(frameWindow.history.state, '', hash);
 					frameWindow.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: frameWindow.location.href }));
+				} else if (returningToNimble && frameReady && hash === '#character') {
+					frameWindow.dispatchEvent(new Event('nimble-sheet-return'));
 				}
 				const active = showNimble
 					? selected ?? links.find((link) => link.dataset.nimbleHash === (hash ?? '#spells'))
