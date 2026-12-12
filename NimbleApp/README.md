@@ -56,7 +56,7 @@ Academy Dropout also lets you choose a Utility Spell. Use **Add ability** for
 items, boons, and other custom rules, including custom ancestries or backgrounds.
 Existing freeform abilities load under **Other abilities** and can be edited
 and recategorized. **Saved characters** lists profiles as cards with their
-level, class, subclass, and portrait when available. Select a card to load
+level, class, subclass, and portrait with its saved framing when available. Select a card to load
 it. Changes to a saved character are automatic;
 edited names and note fields save when you leave them. Use **Delete character**
 to remove the selected character and its notes. The standalone edition stores
@@ -230,8 +230,11 @@ are faded and dotted in **Override & Edit**, where **Reveal** restores them.
 Ability visibility is saved per character.
 In **Override & Edit**, edit an ability's title or rules directly on its card.
 Changes save when you leave the field. **Restore original** clears both overrides.
+Rules support basic Markdown: `**bold**`, `*italic*`, `-` bullets, `1.` numbered
+lists, and `___` on its own line for a divider. HTML is displayed as plain text.
 Nested options such as Beastshift forms, gadgets, and spell commands have
 their own title and rules overrides. These do not change their costs or effects.
+Beastshift rules start with dividers between their original sections.
 A gold glow around the screen and a highlighted **Override & Edit** button
 indicate that editing is on.
 In the Tavern, the Library embed expands while the wizard is open, even when

@@ -978,7 +978,12 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 }
 .ability-inline-title { font-weight: 700; }
 .ability-inline-rules { field-sizing: content; min-height: 3lh; resize: vertical; }
-.ability-custom-rules { white-space: pre-wrap; }
+.ability-markdown-hint { display: none; color: var(--play-caption); }
+.ability-inline-rules:focus + .ability-markdown-hint { display: block; }
+.ability-custom-rules > :is(p, ul, ol) { margin: 0; white-space: pre-wrap; }
+.ability-custom-rules > :is(ul, ol) { padding-inline-start: 1.5em; }
+.ability-custom-rules > :is(p, ul, ol) + :is(p, ul, ol) { margin-block-start: .55em; }
+.ability-custom-rules > hr { margin: 6px 0; border: 0; border-top: 1px solid var(--play-line); }
 html.nimble-editing:not(.tavern-autosize)::after {
   content: "";
   position: fixed;

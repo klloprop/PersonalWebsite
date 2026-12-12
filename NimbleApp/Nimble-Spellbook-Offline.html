@@ -985,7 +985,12 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 }
 .ability-inline-title { font-weight: 700; }
 .ability-inline-rules { field-sizing: content; min-height: 3lh; resize: vertical; }
-.ability-custom-rules { white-space: pre-wrap; }
+.ability-markdown-hint { display: none; color: var(--play-caption); }
+.ability-inline-rules:focus + .ability-markdown-hint { display: block; }
+.ability-custom-rules > :is(p, ul, ol) { margin: 0; white-space: pre-wrap; }
+.ability-custom-rules > :is(ul, ol) { padding-inline-start: 1.5em; }
+.ability-custom-rules > :is(p, ul, ol) + :is(p, ul, ol) { margin-block-start: .55em; }
+.ability-custom-rules > hr { margin: 6px 0; border: 0; border-top: 1px solid var(--play-line); }
 html.nimble-editing:not(.tavern-autosize)::after {
   content: "";
   position: fixed;
@@ -6454,17 +6459,22 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       return;
     }
     try {
-      const original = await decodePortrait(source);
+      const cropped = await croppedPortrait(source, settings, 1024);
       if (source !== portrait || settings !== sheet.portraitCrop) return;
-      const canvas = node("canvas");
-      canvas.width = canvas.height = 1024;
-      paintPortrait(canvas, original, readCrop(settings));
-      image.src = canvas.toDataURL();
+      image.src = cropped;
     } catch (error) {
       if (source !== portrait || settings !== sheet.portraitCrop) return;
       console.warn("Could not display the saved portrait.", error);
       portraitStatus.textContent = "Could not display the saved portrait. Replace it to try again.";
     }
+  }
+
+  async function croppedPortrait(source, settings, size) {
+    const original = await decodePortrait(source);
+    const canvas = node("canvas");
+    canvas.width = canvas.height = size;
+    paintPortrait(canvas, original, readCrop(settings));
+    return canvas.toDataURL();
   }
 
   async function decodePortrait(source) {
@@ -6656,7 +6666,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b));
     const focused = profileList.contains(document.activeElement) ? document.activeElement.dataset.profileName : undefined;
     profileList.replaceChildren(...names.map((name) => {
-      const { level, className, subclass, portrait } = profiles[name];
+      const { level, className, subclass, portrait, sheet } = profiles[name];
       const item = node("li");
       const button = node("button", "school-button character-profile-card");
       button.type = "button";
@@ -6670,8 +6680,15 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         image.alt = "";
         image.loading = "lazy";
         image.addEventListener("error", () => image.remove(), { once: true });
-        image.src = portrait;
-        avatar.append(image);
+        const showImage = (source) => {
+          image.src = source;
+          avatar.append(image);
+        };
+        if (sheet?.portraitCrop) {
+          croppedPortrait(portrait, sheet.portraitCrop, 144).then(showImage, (error) => {
+            console.warn("Could not display the saved character preview.", error);
+          });
+        } else showImage(portrait);
       }
       const details = node("span");
       details.append(node("strong", "", name),
@@ -7572,7 +7589,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       box.append(nestedHeading(heading, "1 action"), node("p", "form-box-meta",
         [size, creatureType, usesCharge ? "1 Direbeast use" : "No Direbeast use"].filter(Boolean).join(" · ")));
       appendFormRules(box, rules);
-      addNestedAbilityEdit(box, button, ["class", "Stormshifter", "", "Beastshift", name], ".form-rule");
+      const markdown = rules.map(([label, text]) => label ? `**${label}**\n${text}` : text).join("\n\n___\n\n");
+      addNestedAbilityEdit(box, button, ["class", "Stormshifter", "", "Beastshift", name], ".form-rule", markdown);
       list.append(box);
     }
     return list;
@@ -8867,18 +8885,70 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const heading = item.querySelector(".ability-name");
     const originalRules = [...item.querySelectorAll(":scope > .feature-description, :scope > .ability-rule > .feature-description")];
     const originalText = rulesText.map(([, text]) => text).filter(Boolean).join("\n\n");
-    addInlineAbilityEdit(item, key, heading, originalRules, originalText, (override) => {
-      const currentRules = override === undefined ? rulesText : [["", override]];
+    addInlineAbilityEdit(item, key, heading, originalRules, originalText, (plainRules) => {
+      const currentRules = plainRules === undefined ? rulesText : [["", plainRules]];
       const tracker = cardTracker(item);
       if (tracker) useTrackers.get(tracker).rulesText = currentRules;
       else addUseTrackers(item, identity, currentRules);
     });
   }
 
-  function addNestedAbilityEdit(box, title, identity, selector) {
+  function addNestedAbilityEdit(box, title, identity, selector, markdown) {
     const rules = [...box.querySelectorAll(`:scope > ${selector}`)];
-    const text = rules.map((rule) => rule.textContent.trim()).filter(Boolean).join("\n\n");
+    const text = markdown ?? rules.map((rule) => rule.textContent.trim()).filter(Boolean).join("\n\n");
     addInlineAbilityEdit(box, `ability:nested:${JSON.stringify(identity)}`, title, rules, text);
+  }
+
+  function appendRuleEmphasis(block, text) {
+    const marks = /\\([*_\\])|(?<!\*)(\*\*?)(?![\s*])(.+?)(?<![\s*])\2(?!\*)|(?<![\w_])(__?)(?![\s_])(.+?)(?<![\s_])\4(?![\w_])/g;
+    let start = 0;
+    for (const match of text.matchAll(marks)) {
+      const [token, escaped, stars, starText, underscores, underscoreText] = match;
+      block.append(text.slice(start, match.index),
+        escaped ?? node((stars ?? underscores).length === 2 ? "strong" : "em", "", starText ?? underscoreText));
+      start = match.index + token.length;
+    }
+    block.append(text.slice(start));
+  }
+
+  function renderRulesMarkdown(display, markdown) {
+    display.replaceChildren();
+    let paragraph;
+    let list;
+    const plainLines = [];
+    for (const line of markdown.split(/\r?\n/)) {
+      if (!line.trim() || /^ {0,3}(?:(?:_\s*){3,}|(?:-\s*){3,}|(?:\*\s*){3,})$/.test(line)) {
+        if (line.trim()) display.append(node("hr"));
+        paragraph = list = undefined;
+        plainLines.push("");
+        continue;
+      }
+      const item = /^ {0,3}(?:[-+*]|(\d{1,9})[.)])[ \t]+(.+)$/.exec(line);
+      let block;
+      if (item) {
+        const tag = item[1] === undefined ? "ul" : "ol";
+        if (list?.localName !== tag) {
+          list = node(tag);
+          if (tag === "ol") list.start = Number(item[1]);
+          display.append(list);
+        }
+        block = node("li");
+        list.append(block);
+        paragraph = undefined;
+      } else {
+        if (!paragraph) {
+          paragraph = node("p");
+          display.append(paragraph);
+        } else paragraph.append("\n");
+        block = paragraph;
+        list = undefined;
+      }
+      const inline = document.createDocumentFragment();
+      appendRuleEmphasis(inline, item ? item[2] : line);
+      plainLines.push(inline.textContent);
+      block.append(inline);
+    }
+    return plainLines.join("\n");
   }
 
   function addInlineAbilityEdit(item, key, heading, originalRules, originalText, updateRules) {
@@ -8891,13 +8961,16 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     heading.classList.add("ability-inline-display");
     heading.after(title);
 
-    const display = node("p", "feature-description ability-inline-display ability-custom-rules");
+    const display = node("div", "feature-description ability-inline-display ability-custom-rules");
     const rulesInput = node("textarea", "ability-inline-edit ability-inline-rules");
+    const hint = node("small", "ability-markdown-hint",
+      "Markdown: **bold**, *italic*, - bullet, 1. numbered, or ___ on its own line for a divider.");
     rulesInput.rows = 3;
     rulesInput.maxLength = 4000;
     rulesInput.setAttribute("aria-label", `Rules for ${originalTitle}`);
-    if (originalRules.length) originalRules[0].before(display, rulesInput);
-    else item.append(display, rulesInput);
+    rulesInput.setAttribute("aria-description", hint.textContent);
+    if (originalRules.length) originalRules[0].before(display, rulesInput, hint);
+    else item.append(display, rulesInput, hint);
     for (const paragraph of originalRules) paragraph.classList.add("ability-inline-display");
 
     const reset = node("button", "school-button ability-inline-edit", "Restore original");
@@ -8907,11 +8980,11 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       const override = sheet[key];
       title.value = heading.textContent = sheet[titleKey] ?? originalTitle;
       rulesInput.value = override ?? originalText;
-      display.textContent = override ?? "";
+      const plainRules = renderRulesMarkdown(display, override ?? "");
       display.hidden = override === undefined;
       for (const paragraph of originalRules) paragraph.hidden = override !== undefined;
       reset.disabled = override === undefined && sheet[titleKey] === undefined;
-      updateRules?.(override);
+      updateRules?.(override === undefined ? undefined : plainRules);
     };
     const commit = (fieldKey, value) => {
       writeSheet(fieldKey, value);
@@ -10327,7 +10400,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         if (name !== previousName) {
           rememberProfile(name);
         }
-        if (name !== previousName || ["level", "className", "subclass", "portrait"].some((key) => previous?.[key] !== profile[key])) {
+        if (name !== previousName || previous?.sheet?.portraitCrop !== profile.sheet.portraitCrop ||
+          ["level", "className", "subclass", "portrait"].some((key) => previous?.[key] !== profile[key])) {
           refreshProfiles(name);
         }
         updateProfileControls();

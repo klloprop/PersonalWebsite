@@ -198,6 +198,22 @@ function fileIcon(ext: string): string {
 			.library-nav a:hover,
 			.library-nav a:focus-visible { border-color: #c4a35a; }
 			.library-nav a[aria-current="page"] { background: #694710; color: #fffaf1; }
+			.library-nav .library-files-locked { position: relative; }
+			.library-files-locked::before {
+				content: "";
+				position: absolute;
+				top: -0.3rem;
+				left: -0.2rem;
+				width: 0.875rem;
+				height: 1.0625rem;
+				border: 0;
+				background: url('/images/tavern_navbar/lockIcon.png') center / contain no-repeat;
+				transform: rotate(20deg);
+				pointer-events: none;
+			}
+			:global(html.dark) .library-files-locked::before {
+				background-image: url('/images/tavern_navbar/lockIcon_Darkmode.png');
+			}
 			:global(html.dark) .library-nav { background: #2a1c0a; border-color: #7a5c2e; }
 			:global(html.dark) .library-nav a { color: #f5e4c4; }
 			:global(html.dark) .library-nav a[aria-current="page"] { background: #775320; }
@@ -838,7 +854,8 @@ function fileIcon(ext: string): string {
 	<body>
 		<Header />
 		<nav class="library-nav" id="library-nav" aria-label="Library views">
-			<a href={`${libraryPath}?view=files`} data-library-view="files" aria-current={showNimble ? undefined : 'page'}>Files</a>
+			<a href={`${libraryPath}?view=files`} class:list={[{ 'library-files-locked': !user }]}
+				data-library-view="files" aria-current={showNimble ? undefined : 'page'}>Files</a>
 			<div class="library-nimble-links" role="group" aria-labelledby="library-nimble-label">
 				<span id="library-nimble-label" class="library-nimble-label">Nimble</span>
 				{nimbleViews.map(({ key, label, hash }) => (
