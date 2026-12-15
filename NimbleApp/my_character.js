@@ -375,11 +375,18 @@
     portraitPicker.focus();
   });
 
+  const classLabelKey = ({ className, subclass }, label) =>
+    `display:${JSON.stringify(label === "class" ? [className] : [className, subclass])}`;
+  const displayedClassLabel = (current, label, values = sheet) =>
+    values?.[classLabelKey(current, label)] || (label === "class" ? current.className : current.subclass);
+  const characterSubtitle = (current, values) => [`Level ${current.level}`,
+    displayedClassLabel(current, "class", values), displayedClassLabel(current, "subclass", values)].filter(Boolean).join(" · ");
+
   function refreshProfiles(selected = "") {
     const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b));
     const focused = profileList.contains(document.activeElement) ? document.activeElement.dataset.profileName : undefined;
     profileList.replaceChildren(...names.map((name) => {
-      const { level, className, subclass, portrait, sheet } = profiles[name];
+      const { portrait, sheet } = profiles[name];
       const item = node("li");
       const button = node("button", "school-button character-profile-card");
       button.type = "button";
@@ -405,7 +412,7 @@
       }
       const details = node("span");
       details.append(node("strong", "", name),
-        node("small", "", [`Level ${level}`, className, subclass].filter(Boolean).join(" · ")));
+        node("small", "", characterSubtitle(profiles[name], sheet ?? {})));
       button.append(avatar, details);
       item.append(button);
       return item;
@@ -1482,7 +1489,7 @@
     const { metrics, stats, skills, hitDie, key, direbeast, initiativeAdvantage } = sheetTotals;
     const keyAttributes = sheetRules.keyStats(current.className);
     if (document.activeElement !== playName) playName.value = nameInput.value;
-    byId("my-sheet-subtitle").textContent = [`Level ${current.level}`, current.className, current.subclass].filter(Boolean).join(" · ");
+    renderClassLabels(current);
     const ancestryName = ancestry?.name ||
       (ancestrySelect.value === "__custom" ? extraAbilities.find(({ kind }) => kind === "Ancestry")?.name || "Custom" : "Not chosen");
     const ancestryField = byId("my-play-ancestry");
@@ -1536,6 +1543,14 @@
       const card = overrideSheet
         ? playField(skill, `skill:${skill}`, skills[skill].total, { bonus: sheetRules.number(sheet[`skill:${skill}`]), min: -9999 })
         : playTotal(skill, skill, skills[skill], { signed: true });
+      const shortName = { Examination: "Exam", Naturecraft: "Natcrft", Perception: "Percep" }[skill];
+      if (shortName) {
+        const label = card.querySelector("span");
+        label.replaceChildren(node("span", "play-skill-full", skill), node("span", "play-skill-short", shortName));
+        label.lastElementChild.setAttribute("aria-hidden", "true");
+        card.title = skill;
+        card.querySelector("input")?.setAttribute("aria-label", skill);
+      }
       card.dataset.stat = sheetRules.skills[skill];
       return card;
     }));
@@ -1674,6 +1689,24 @@
     target.setAttribute("aria-describedby", hint.id);
     return field;
   }
+
+  function renderClassLabels(current) {
+    const subtitle = byId("my-sheet-subtitle");
+    subtitle.textContent = characterSubtitle(current);
+    subtitle.title = [`Original class: ${current.className}`,
+      current.subclass && `Original subclass: ${current.subclass}`].filter(Boolean).join(" · ");
+    subtitle.hidden = overrideSheet;
+    byId("my-play-class-fields").hidden = !overrideSheet;
+    byId("my-play-class-level").textContent = `Level ${current.level}`;
+    for (const [label, original] of [["class", current.className], ["subclass", current.subclass]]) {
+      const input = byId(`my-play-${label}`);
+      input.hidden = !original;
+      input.placeholder = original || "";
+      input.title = original ? `Original ${label}: ${original}` : "";
+      if (input !== document.activeElement) input.value = displayedClassLabel(current, label) || "";
+    }
+  }
+
   function renderConditions() {
     const blue = sheet.conditionRules === "blue";
     const storage = blue ? "blue:conditions" : "conditions";
@@ -1712,9 +1745,23 @@
     }
     badges.replaceChildren(...catalog.map(([name, effect], index) => {
       if (!selected.includes(name) || immune.has(name)) return null;
-      const badge = node("span", "play-condition-badge");
+      const badge = node("button", "play-condition-badge");
+      badge.type = "button";
+      badge.setAttribute("aria-label", `Remove ${name}`);
       badge.append(node("span", "", name));
-      attachSheetHint(badge, `condition-hint-${index}`, effect);
+      const hint = attachSheetHint(badge, `condition-hint-${index}`, effect);
+      badge.setAttribute("aria-describedby", hint.id);
+      badge.addEventListener("click", () => {
+        const focusTarget = badge.nextElementSibling || badge.previousElementSibling;
+        const focusLabel = focusTarget?.getAttribute("aria-label");
+        const focused = document.activeElement === badge;
+        writeSheet(storage, (sheet[storage] || "").split("|").filter((condition) => condition !== name).join("|"));
+        renderConditions();
+        if (focused) {
+          const next = [...badges.children].find((item) => item.getAttribute("aria-label") === focusLabel);
+          (next || byId("my-condition-picker").querySelector("summary")).focus({ preventScroll: true });
+        }
+      });
       return badge;
     }).filter(Boolean));
     for (const input of options.querySelectorAll("input")) {
@@ -2116,6 +2163,15 @@
       writeSheet("ancestryLabel", label === field.placeholder ? "" : label);
       field.value = label || field.placeholder;
     });
+    for (const label of ["class", "subclass"]) {
+      byId(`my-play-${label}`).addEventListener("change", ({ target }) => {
+        const current = character();
+        const name = target.value.trim();
+        writeSheet(classLabelKey(current, label), name === target.placeholder ? "" : name);
+        target.value = displayedClassLabel(current, label);
+        renderClassLabels(current);
+      });
+    }
     playName.addEventListener("change", () => {
       nameInput.value = playName.value.trim();
       playName.value = nameInput.value;
@@ -4113,8 +4169,8 @@
         if (name !== previousName) {
           rememberProfile(name);
         }
-        if (name !== previousName || previous?.sheet?.portraitCrop !== profile.sheet.portraitCrop ||
-          ["level", "className", "subclass", "portrait"].some((key) => previous?.[key] !== profile[key])) {
+        if (name !== previousName || !previous || previous.sheet?.portraitCrop !== profile.sheet.portraitCrop ||
+          previous.portrait !== profile.portrait || characterSubtitle(previous, previous.sheet ?? {}) !== characterSubtitle(profile, profile.sheet)) {
           refreshProfiles(name);
         }
         updateProfileControls();

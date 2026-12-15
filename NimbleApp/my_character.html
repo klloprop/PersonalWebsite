@@ -150,7 +150,15 @@
       <div class="play-dashboard">
         <div class="play-identity">
           <label class="play-cell play-name"><input id="my-play-name" type="text" maxlength="80"><span>Name</span></label>
-          <div class="play-cell"><strong id="my-sheet-subtitle"></strong><span>Level · Class · Subclass</span></div>
+          <div class="play-cell play-class">
+            <strong id="my-sheet-subtitle"></strong>
+            <div class="play-class-fields" id="my-play-class-fields" hidden>
+              <span id="my-play-class-level"></span>
+              <input id="my-play-class" aria-label="Class display name" type="text" maxlength="80">
+              <input id="my-play-subclass" aria-label="Subclass display name" type="text" maxlength="80">
+            </div>
+            <span>Level · Class · Subclass</span>
+          </div>
         </div>
         <div class="play-attribute-section">
           <div id="my-sheet-attributes" class="play-attributes"></div>

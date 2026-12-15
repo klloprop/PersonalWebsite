@@ -237,6 +237,11 @@ their own title and rules overrides. These do not change their costs or effects.
 Beastshift rules start with dividers between their original sections.
 A gold glow around the screen and a highlighted **Override & Edit** button
 indicate that editing is on.
+Edit the class and subclass names in the dashboard's identity box while this
+mode is on. These are display names only; clearing either field restores the
+original name without changing the character's rules. Hover over the class and
+subclass display on the sheet to see their original names.
+Click an active condition badge to remove it, or hover over it to read its effect.
 In the Tavern, the Library embed expands while the wizard is open, even when
 no character is loaded.
 Choose INT languages and applicable ancestry options during

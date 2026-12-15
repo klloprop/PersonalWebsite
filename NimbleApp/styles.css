@@ -411,7 +411,7 @@ h1, h2, h3, p { margin-top: 0; }
   border-radius: 4px; font-size: .8rem; font-weight: bold;
 }
 .feature-choice-flag:empty { display: none; }
-.play-cell, .play-action-card, .hero-sheet button:not(.play-point, .play-wound-dot, .school-button, .glossary-term),
+.play-cell, .play-action-card, .hero-sheet button:not(.play-point, .play-wound-dot, .school-button, .glossary-term, .play-condition-badge),
 #my-condition-picker > summary, #my-play-wounds, .hero-sheet .sheet-panel,
 .hero-sheet .sheet-item, .hero-sheet .sheet-panel .sheet-value {
   background: var(--play-fill); color: var(--play-text); border: 2px solid var(--stat-color, var(--play-line)); border-radius: 6px;
@@ -426,6 +426,8 @@ h1, h2, h3, p { margin-top: 0; }
 }
 label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-content: flex-end; }
 .play-identity .play-name { display: grid; grid-template: 1fr auto 1fr / minmax(0, 1fr); }
+.play-class-fields { display: grid; width: 100%; gap: 3px; }
+.play-class .play-class-fields input { border-color: var(--play-line); }
 .play-name > input { grid-row: 2; }
 .play-cell > :is(span:not(.play-icon, .sheet-breakdown), .sheet-label) { color: var(--play-caption); font: 700 .71rem/1.2 Arial, sans-serif; }
 .play-cell > :is(output, input, strong) { font: 700 clamp(.85rem, 1.65vw, 1.25rem)/1.15 Arial, sans-serif; color: inherit; }
@@ -584,11 +586,16 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   box-shadow: inset 0 0 0 1px var(--stat-color, var(--play-line));
 }
 .play-skills .play-cell > .sheet-breakdown { max-width: min(230px, 100%); }
+.play-skill-short { display: none; }
+@media (width < 1142px) {
+  .play-skill-full { position: absolute; clip-path: inset(50%); }
+  .play-skill-short { display: inline; white-space: nowrap; }
+}
 .play-conditions, #my-condition-badges, .play-rest-buttons, .play-turn, .play-tabs, .play-spell-heading {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
 }
 #my-condition-picker, #my-play-wounds, .play-rest-buttons { position: relative; }
-#my-condition-picker > summary, .hero-sheet button:not(.play-point, .play-wound-dot, .school-button, .glossary-term) {
+#my-condition-picker > summary, .hero-sheet button:not(.play-point, .play-wound-dot, .school-button, .glossary-term, .play-condition-badge) {
   cursor: pointer; padding: 6px 10px; font: 700 .9rem Arial, sans-serif;
 }
 #my-condition-options {
@@ -605,7 +612,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-condition-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px;
   border: 1px solid var(--play-line); border-radius: 6px; background: var(--play-fill);
-  color: var(--play-text); font: 700 .8rem/1.3 Arial, sans-serif; cursor: help;
+  color: var(--play-text); font: 700 .8rem/1.3 Arial, sans-serif; cursor: pointer;
 }
 .play-condition-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--play-line); }
 .play-condition-badge > .sheet-breakdown { inset-inline: 0 auto; transform: none; }
@@ -624,7 +631,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-wound-dot[aria-pressed="true"] + .play-wound-dot[aria-pressed="true"]::before,
 .play-wound-dot[aria-pressed="true"] { background: var(--play-dot-active); }
 .play-wound-dot:has(.play-icon) { width: 34px; height: 34px; }
-.play-wound-dot > .play-icon { display: block; width: 100%; height: 100%; }
+.play-wound-dot > .play-icon { display: block; width: 100%; height: 100%; transform: translateY(3px); }
 .play-wound-label { font-size: .75rem; color: var(--play-caption); }
 .ability-use-controls {
   display: grid; grid-template-columns: minmax(0, 1fr); order: 1; justify-items: end;
@@ -984,13 +991,15 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .ability-custom-rules > :is(ul, ol) { padding-inline-start: 1.5em; }
 .ability-custom-rules > :is(p, ul, ol) + :is(p, ul, ol) { margin-block-start: .55em; }
 .ability-custom-rules > hr { margin: 6px 0; border: 0; border-top: 1px solid var(--play-line); }
+html { --nimble-edit-edge: #9c540a; }
+html.dark { --nimble-edit-edge: #ffc878; }
 html.nimble-editing:not(.tavern-autosize)::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 1000;
   pointer-events: none;
-  box-shadow: inset 0 0 0 2px #ffc878, inset 0 0 30px 7px #f5a94de0;
+  box-shadow: inset 0 0 0 2px var(--nimble-edit-edge), inset 0 0 30px 7px #f5a94de0;
 }
 #my-level-guide { margin-bottom: 12px; }
 #my-level-guide li { margin-block: 6px; }
@@ -1199,7 +1208,7 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   color: #2e1b09;
   background-color: #ffc878;
   border-color: #79450f;
-  box-shadow: 0 0 0 1px #ffc878, 0 0 12px 2px #f5a94da6;
+  box-shadow: 0 0 0 1px var(--nimble-edit-edge), 0 0 12px 2px #f5a94da6;
 }
 :root .page-frame #my-sheet-override[aria-pressed="true"]:hover { background-color: #ffda9d; }
 .form-box:has(.form-choice:focus-visible) {

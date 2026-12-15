@@ -418,7 +418,7 @@ h1, h2, h3, p { margin-top: 0; }
   border-radius: 4px; font-size: .8rem; font-weight: bold;
 }
 .feature-choice-flag:empty { display: none; }
-.play-cell, .play-action-card, .hero-sheet button:not(.play-point, .play-wound-dot, .school-button, .glossary-term),
+.play-cell, .play-action-card, .hero-sheet button:not(.play-point, .play-wound-dot, .school-button, .glossary-term, .play-condition-badge),
 #my-condition-picker > summary, #my-play-wounds, .hero-sheet .sheet-panel,
 .hero-sheet .sheet-item, .hero-sheet .sheet-panel .sheet-value {
   background: var(--play-fill); color: var(--play-text); border: 2px solid var(--stat-color, var(--play-line)); border-radius: 6px;
@@ -433,6 +433,8 @@ h1, h2, h3, p { margin-top: 0; }
 }
 label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-content: flex-end; }
 .play-identity .play-name { display: grid; grid-template: 1fr auto 1fr / minmax(0, 1fr); }
+.play-class-fields { display: grid; width: 100%; gap: 3px; }
+.play-class .play-class-fields input { border-color: var(--play-line); }
 .play-name > input { grid-row: 2; }
 .play-cell > :is(span:not(.play-icon, .sheet-breakdown), .sheet-label) { color: var(--play-caption); font: 700 .71rem/1.2 Arial, sans-serif; }
 .play-cell > :is(output, input, strong) { font: 700 clamp(.85rem, 1.65vw, 1.25rem)/1.15 Arial, sans-serif; color: inherit; }
@@ -591,11 +593,16 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   box-shadow: inset 0 0 0 1px var(--stat-color, var(--play-line));
 }
 .play-skills .play-cell > .sheet-breakdown { max-width: min(230px, 100%); }
+.play-skill-short { display: none; }
+@media (width < 1142px) {
+  .play-skill-full { position: absolute; clip-path: inset(50%); }
+  .play-skill-short { display: inline; white-space: nowrap; }
+}
 .play-conditions, #my-condition-badges, .play-rest-buttons, .play-turn, .play-tabs, .play-spell-heading {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
 }
 #my-condition-picker, #my-play-wounds, .play-rest-buttons { position: relative; }
-#my-condition-picker > summary, .hero-sheet button:not(.play-point, .play-wound-dot, .school-button, .glossary-term) {
+#my-condition-picker > summary, .hero-sheet button:not(.play-point, .play-wound-dot, .school-button, .glossary-term, .play-condition-badge) {
   cursor: pointer; padding: 6px 10px; font: 700 .9rem Arial, sans-serif;
 }
 #my-condition-options {
@@ -612,7 +619,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-condition-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px;
   border: 1px solid var(--play-line); border-radius: 6px; background: var(--play-fill);
-  color: var(--play-text); font: 700 .8rem/1.3 Arial, sans-serif; cursor: help;
+  color: var(--play-text); font: 700 .8rem/1.3 Arial, sans-serif; cursor: pointer;
 }
 .play-condition-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--play-line); }
 .play-condition-badge > .sheet-breakdown { inset-inline: 0 auto; transform: none; }
@@ -631,7 +638,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-wound-dot[aria-pressed="true"] + .play-wound-dot[aria-pressed="true"]::before,
 .play-wound-dot[aria-pressed="true"] { background: var(--play-dot-active); }
 .play-wound-dot:has(.play-icon) { width: 34px; height: 34px; }
-.play-wound-dot > .play-icon { display: block; width: 100%; height: 100%; }
+.play-wound-dot > .play-icon { display: block; width: 100%; height: 100%; transform: translateY(3px); }
 .play-wound-label { font-size: .75rem; color: var(--play-caption); }
 .ability-use-controls {
   display: grid; grid-template-columns: minmax(0, 1fr); order: 1; justify-items: end;
@@ -991,13 +998,15 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .ability-custom-rules > :is(ul, ol) { padding-inline-start: 1.5em; }
 .ability-custom-rules > :is(p, ul, ol) + :is(p, ul, ol) { margin-block-start: .55em; }
 .ability-custom-rules > hr { margin: 6px 0; border: 0; border-top: 1px solid var(--play-line); }
+html { --nimble-edit-edge: #9c540a; }
+html.dark { --nimble-edit-edge: #ffc878; }
 html.nimble-editing:not(.tavern-autosize)::after {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 1000;
   pointer-events: none;
-  box-shadow: inset 0 0 0 2px #ffc878, inset 0 0 30px 7px #f5a94de0;
+  box-shadow: inset 0 0 0 2px var(--nimble-edit-edge), inset 0 0 30px 7px #f5a94de0;
 }
 #my-level-guide { margin-bottom: 12px; }
 #my-level-guide li { margin-block: 6px; }
@@ -1206,7 +1215,7 @@ select { width: 100%; height: 47px; padding: 0 12px; border: 1px solid #c5b4a2; 
   color: #2e1b09;
   background-color: #ffc878;
   border-color: #79450f;
-  box-shadow: 0 0 0 1px #ffc878, 0 0 12px 2px #f5a94da6;
+  box-shadow: 0 0 0 1px var(--nimble-edit-edge), 0 0 12px 2px #f5a94da6;
 }
 :root .page-frame #my-sheet-override[aria-pressed="true"]:hover { background-color: #ffda9d; }
 .form-box:has(.form-choice:focus-visible) {
@@ -1512,7 +1521,15 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       <div class="play-dashboard">
         <div class="play-identity">
           <label class="play-cell play-name"><input id="my-play-name" type="text" maxlength="80"><span>Name</span></label>
-          <div class="play-cell"><strong id="my-sheet-subtitle"></strong><span>Level · Class · Subclass</span></div>
+          <div class="play-cell play-class">
+            <strong id="my-sheet-subtitle"></strong>
+            <div class="play-class-fields" id="my-play-class-fields" hidden>
+              <span id="my-play-class-level"></span>
+              <input id="my-play-class" aria-label="Class display name" type="text" maxlength="80">
+              <input id="my-play-subclass" aria-label="Subclass display name" type="text" maxlength="80">
+            </div>
+            <span>Level · Class · Subclass</span>
+          </div>
         </div>
         <div class="play-attribute-section">
           <div id="my-sheet-attributes" class="play-attributes"></div>
@@ -6662,11 +6679,18 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     portraitPicker.focus();
   });
 
+  const classLabelKey = ({ className, subclass }, label) =>
+    `display:${JSON.stringify(label === "class" ? [className] : [className, subclass])}`;
+  const displayedClassLabel = (current, label, values = sheet) =>
+    values?.[classLabelKey(current, label)] || (label === "class" ? current.className : current.subclass);
+  const characterSubtitle = (current, values) => [`Level ${current.level}`,
+    displayedClassLabel(current, "class", values), displayedClassLabel(current, "subclass", values)].filter(Boolean).join(" · ");
+
   function refreshProfiles(selected = "") {
     const names = Object.keys(profiles).sort((a, b) => a.localeCompare(b));
     const focused = profileList.contains(document.activeElement) ? document.activeElement.dataset.profileName : undefined;
     profileList.replaceChildren(...names.map((name) => {
-      const { level, className, subclass, portrait, sheet } = profiles[name];
+      const { portrait, sheet } = profiles[name];
       const item = node("li");
       const button = node("button", "school-button character-profile-card");
       button.type = "button";
@@ -6692,7 +6716,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       }
       const details = node("span");
       details.append(node("strong", "", name),
-        node("small", "", [`Level ${level}`, className, subclass].filter(Boolean).join(" · ")));
+        node("small", "", characterSubtitle(profiles[name], sheet ?? {})));
       button.append(avatar, details);
       item.append(button);
       return item;
@@ -7769,7 +7793,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const { metrics, stats, skills, hitDie, key, direbeast, initiativeAdvantage } = sheetTotals;
     const keyAttributes = sheetRules.keyStats(current.className);
     if (document.activeElement !== playName) playName.value = nameInput.value;
-    byId("my-sheet-subtitle").textContent = [`Level ${current.level}`, current.className, current.subclass].filter(Boolean).join(" · ");
+    renderClassLabels(current);
     const ancestryName = ancestry?.name ||
       (ancestrySelect.value === "__custom" ? extraAbilities.find(({ kind }) => kind === "Ancestry")?.name || "Custom" : "Not chosen");
     const ancestryField = byId("my-play-ancestry");
@@ -7823,6 +7847,14 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       const card = overrideSheet
         ? playField(skill, `skill:${skill}`, skills[skill].total, { bonus: sheetRules.number(sheet[`skill:${skill}`]), min: -9999 })
         : playTotal(skill, skill, skills[skill], { signed: true });
+      const shortName = { Examination: "Exam", Naturecraft: "Natcrft", Perception: "Percep" }[skill];
+      if (shortName) {
+        const label = card.querySelector("span");
+        label.replaceChildren(node("span", "play-skill-full", skill), node("span", "play-skill-short", shortName));
+        label.lastElementChild.setAttribute("aria-hidden", "true");
+        card.title = skill;
+        card.querySelector("input")?.setAttribute("aria-label", skill);
+      }
       card.dataset.stat = sheetRules.skills[skill];
       return card;
     }));
@@ -7961,6 +7993,24 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     target.setAttribute("aria-describedby", hint.id);
     return field;
   }
+
+  function renderClassLabels(current) {
+    const subtitle = byId("my-sheet-subtitle");
+    subtitle.textContent = characterSubtitle(current);
+    subtitle.title = [`Original class: ${current.className}`,
+      current.subclass && `Original subclass: ${current.subclass}`].filter(Boolean).join(" · ");
+    subtitle.hidden = overrideSheet;
+    byId("my-play-class-fields").hidden = !overrideSheet;
+    byId("my-play-class-level").textContent = `Level ${current.level}`;
+    for (const [label, original] of [["class", current.className], ["subclass", current.subclass]]) {
+      const input = byId(`my-play-${label}`);
+      input.hidden = !original;
+      input.placeholder = original || "";
+      input.title = original ? `Original ${label}: ${original}` : "";
+      if (input !== document.activeElement) input.value = displayedClassLabel(current, label) || "";
+    }
+  }
+
   function renderConditions() {
     const blue = sheet.conditionRules === "blue";
     const storage = blue ? "blue:conditions" : "conditions";
@@ -7999,9 +8049,23 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     }
     badges.replaceChildren(...catalog.map(([name, effect], index) => {
       if (!selected.includes(name) || immune.has(name)) return null;
-      const badge = node("span", "play-condition-badge");
+      const badge = node("button", "play-condition-badge");
+      badge.type = "button";
+      badge.setAttribute("aria-label", `Remove ${name}`);
       badge.append(node("span", "", name));
-      attachSheetHint(badge, `condition-hint-${index}`, effect);
+      const hint = attachSheetHint(badge, `condition-hint-${index}`, effect);
+      badge.setAttribute("aria-describedby", hint.id);
+      badge.addEventListener("click", () => {
+        const focusTarget = badge.nextElementSibling || badge.previousElementSibling;
+        const focusLabel = focusTarget?.getAttribute("aria-label");
+        const focused = document.activeElement === badge;
+        writeSheet(storage, (sheet[storage] || "").split("|").filter((condition) => condition !== name).join("|"));
+        renderConditions();
+        if (focused) {
+          const next = [...badges.children].find((item) => item.getAttribute("aria-label") === focusLabel);
+          (next || byId("my-condition-picker").querySelector("summary")).focus({ preventScroll: true });
+        }
+      });
       return badge;
     }).filter(Boolean));
     for (const input of options.querySelectorAll("input")) {
@@ -8403,6 +8467,15 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       writeSheet("ancestryLabel", label === field.placeholder ? "" : label);
       field.value = label || field.placeholder;
     });
+    for (const label of ["class", "subclass"]) {
+      byId(`my-play-${label}`).addEventListener("change", ({ target }) => {
+        const current = character();
+        const name = target.value.trim();
+        writeSheet(classLabelKey(current, label), name === target.placeholder ? "" : name);
+        target.value = displayedClassLabel(current, label);
+        renderClassLabels(current);
+      });
+    }
     playName.addEventListener("change", () => {
       nameInput.value = playName.value.trim();
       playName.value = nameInput.value;
@@ -10400,8 +10473,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         if (name !== previousName) {
           rememberProfile(name);
         }
-        if (name !== previousName || previous?.sheet?.portraitCrop !== profile.sheet.portraitCrop ||
-          ["level", "className", "subclass", "portrait"].some((key) => previous?.[key] !== profile[key])) {
+        if (name !== previousName || !previous || previous.sheet?.portraitCrop !== profile.sheet.portraitCrop ||
+          previous.portrait !== profile.portrait || characterSubtitle(previous, previous.sheet ?? {}) !== characterSubtitle(profile, profile.sheet)) {
           refreshProfiles(name);
         }
         updateProfileControls();
