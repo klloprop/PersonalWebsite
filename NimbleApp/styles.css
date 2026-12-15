@@ -587,7 +587,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 }
 .play-skills .play-cell > .sheet-breakdown { max-width: min(230px, 100%); }
 .play-skill-short { display: none; }
-@media (width < 1142px) {
+@media (960px < width < 1142px) {
   .play-skill-full { position: absolute; clip-path: inset(50%); }
   .play-skill-short { display: inline; white-space: nowrap; }
 }
