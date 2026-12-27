@@ -292,13 +292,12 @@
     return Math.max(classTier(character), oakOptions.tier(character.subclass, character.level));
   }
 
-  function conduitCastingCost({ level, subclass }, tier, wounds) {
-    if (level >= 7 && subclass === oakClasses.Conduit.unknown && tier <= wounds) return 0;
+  function conduitCastingCost({ level }, tier) {
     return tier * (level >= 20 ? 2 : 3);
   }
 
   function hitDieMinimum({ className, level }, size) {
-    return className === "Conduit" ? Math.min(size, level >= 13 ? 9 : level >= 7 ? 6 : 3) : 1;
+    return className === "Conduit" ? Math.min(size, level >= 13 ? 6 : level >= 6 ? 3 : 1) : 1;
   }
 
   function homebrewerPotionDice(dice, level) {
@@ -328,6 +327,12 @@
     const activeSubclass = level >= 3 ? subclass : "";
     const isCore = coreSchools.includes(spell.school);
     const tier = classTier(character);
+    if (spell.hitDieCost) return className === "Mage" && activeSubclass === homebrew.scarletSage
+      ? spell.name === "Blood Mend" ? "known" : "option" : null;
+    if (className === "Songweaver" && activeSubclass === homebrew.illusionist) {
+      if (spell.school === character.droppedSchool) return null;
+      if (spell.school === "Summon") return !spell.is_utility && spell.tier <= tier ? "known" : null;
+    }
     if (spell.source === "blue") return blueRules.availability(spell, character, tier);
     if (blueRules.usesBlue(character) && spell.source !== "oak" && (isCore || Object.hasOwn(blueRules.classSpells, spell.name))) return null;
     if (spell.className) return className === spell.className && level >= spell.minimumLevel ? "known" : null;
@@ -337,8 +342,7 @@
     if (className === "Virtuoso" && activeSubclass === oakClasses.Virtuoso.lightning && spell.school === "Lightning" &&
       spell.tier === 0 && !spell.is_utility) return "known";
     if (className === "Conduit" && character.conduitSchools?.includes(spell.school)) {
-      if (spell.is_utility) return level >= 11 ? "known" : null;
-      return spell.tier <= tier ? "known" : null;
+      return !spell.is_utility && spell.tier <= tier ? "known" : null;
     }
     if (className === "Shaman" && (spell.school === "Summon" || character.shamanSchools?.includes(spell.school))) {
       if (spell.is_utility) return level >= 14 ? "known" : null;
@@ -443,7 +447,8 @@
     if (subclass === blueRules.wraith && level >= 3) {
       return { stat: "INT", multiplier: 1, bonus: Math.floor(level / 2), unit: "max mana" };
     }
-    if (className === "Conduit") return { text: level < 2 ? "Cantrips only" : "Tiered spells consume HP or temporary HP." };
+    if (className === "Conduit") return level < 2 ? { text: "Cantrips only" }
+      : { stat: "WIL", multiplier: 1, bonus: level, unit: "max mana" };
     if (level >= 3 && className === "Commander" && subclass === "Spellblade (story)") {
       return { stat: "INT", multiplier: 1, bonus: 0, unit: "mana at Initiative" };
     }
@@ -597,6 +602,14 @@
     if (spirit) return [spirit.intro, ...spirit.commands.filter(({ locked }) => !locked)
       .map(({ name, actions, description }) => `${name}: ${actions ? `${actions} action. ` : ""}${description}`),
       ...spirit.options, spirit.flavor, spirit.rushed].join(" ");
+    if (spell.hitDieCost && className === "Mage") {
+      const ignoreArmor = level >= 7 ? " This spell ignores armor." : "";
+      const description = level >= 11
+        ? spell.description.replace(/\b(Range|Reach)(:?\s+)(\d+)\b/gi, (_, label, gap, distance) => `${label}${gap}${2 * Number(distance)}`)
+        : spell.description;
+      return description + ignoreArmor;
+    }
+    if (className === "Conduit" && !spell.is_utility) return `${spell.description} Sorcerous: Add 1 to the spell's Primary Die.`;
     if (!spell.source && spell.school === "Fire" && spell.name === "Enchant Weapon") {
       return spell.description.replace("on crit and gains (1/turn) +KEY damage.",
         "on a crit. Its wielder can apply +KEY bonus damage once per turn.");

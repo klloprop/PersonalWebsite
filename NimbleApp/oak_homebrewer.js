@@ -4,12 +4,12 @@
   const sourceLabel = "Oak's Nimble Expansion";
   const starting = ["INT DEX", 6, 10, "INT WIL", "Rusty Mail", "", "Dagger", "Alchemic Supplies"];
   const flavor = "A field alchemist who studies strange ingredients and adapts each batch to the problem at hand.";
-  const feature = (level, name, description, choice = false, subclass = "", page = 27) =>
+  const feature = (level, name, description, choice = false, subclass = "", page = 26) =>
     ({ level, name, description, choice, subclass, page, sourceLabel });
   const entries = (page, rows) =>
     rows.map(([name, description, details]) => ({ name, description, page, sourceLabel, ...details }));
 
-  const menu = entries(28, [
+  const menu = entries(27, [
     ["Acid Flask", "Range 3. Deal 4d6 acid damage and reduce the target's armor by one step for the next attack.", { range: 3, dice: "4d6" }],
     ["Alchemist Fire", "Range 8. Deal 2d8 fire damage. Against a Smoldering target, double the damage and end Smoldering.", { range: 8, dice: "2d8" }],
     ["Bottled Leap", "Range 3. The target can immediately jump up to its Speed horizontally or vertically for free, disregarding up to its Speed in spaces fallen on that jump.", { range: 3 }],
@@ -18,7 +18,7 @@
     ["Web Bomb", "Range 3. Restrain the target until it escapes.", { range: 3 }],
     ["Weapon Enhancer", "Range 3. The target's next weapon attack disregards disadvantage and deals LVL extra damage.", { range: 3 }]
   ]);
-  const quirks = entries(28, [
+  const quirks = entries(27, [
     ["Battery", "Change the potion's damage to lightning or make the target Charged."],
     ["Blast", "Push the target 4 spaces."],
     ["Blessed", "Change the damage to radiant or grant the target temporary HP equal to INT + DEX."],
@@ -31,24 +31,23 @@
     ["Twisted", "Change the damage to necrotic or Frighten the target through the end of its next turn."],
     ["Volatile", "Roll two d10s and apply the two Quirks indicated by the rolls. On doubles, choose two Quirks instead."]
   ]);
-  const polymorphs = entries(29, [
-    ["Polymorph (Resistance)", "1 action: Polymorph the target and give it Resistance against the next attack before its next turn starts."],
-    ["Polymorph (Vulnerability)", "1 action: Polymorph the target and make it Vulnerable to the next attack against it."]
+  const polymorphs = entries(28, [
+    ["Polymorph", "1 action: Polymorph the target, then choose whether it has Resistance or Vulnerability against the next attack targeting it."]
   ]);
-  const sideEffects = entries(29, [
+  const sideEffects = entries(28, [
     ["Water Breathing", "You can breathe underwater."],
     ["Climbing Speed", "You gain a climbing Speed."],
     ["Darkvision", "You gain Darkvision 4."],
     ["Natural Camouflage", "You can Hide without Cover."]
   ]);
-  const firestarter = entries(29, [
+  const firestarter = entries(28, [
     ["Firestarter", "1 action: Make your next potion inflict Smoldering on its target."]
   ]);
-  const beastForms = entries(30, [
+  const beastForms = entries(29, [
     ["Hulking Beast", "Gain advantage on STR saves, +4 Might and +5 maximum HP. Your Hit Dice become d8s."],
     ["Hasty Monster", "Gain advantage on DEX saves, +2 Finesse and Stealth, and a climbing Speed. When unarmored, your Defense equals DEX + LVL."]
   ]);
-  const mutationBoons = entries(30, [
+  const mutationBoons = entries(29, [
     ["Claw!", "Your unarmed strikes deal 1d6 plus STR or DEX damage. Once per round when damaged, you can make a free melee attack against an adjacent creature. The unarmed die becomes d8 at level 7, d10 at level 11 and d12 at level 15."],
     ["Hunger!", "Drink a potion and spray it in a cone, applying the effect to yourself and creatures in the cone. The cone starts at 3 and grows to 4 at level 7, 6 at level 11 and 8 at level 15."],
     ["Stretch!", "Increase the range of your potions by 2. The level 7, 11 and 15 entries each list +2 Range again."]
@@ -103,7 +102,7 @@
       [15, "Paralyzing Bane", "Enemies you Poison have one source of disadvantage on every save."]
     ],
     [polymorpher]: [
-      [3, "Polymorphs", "Gain both Polymorph Quirks. Each costs 1 action and Polymorphs a target: one gives Resistance against the next attack before its next turn, and the other makes it Vulnerable to the next attack."],
+      [3, "Polymorphs", `Gain the Polymorph Quirk. ${polymorphs[0].description}`],
       [7, "Volatile", "Roll one additional die when you throw a Menu Potion at a Polymorphed creature."],
       [11, "Polymorphed Menu", "Bottled Leap can let its target Fly instead of jumping; Weapon Enhancer also grants advantage on the attack; Web Bomb's DC becomes 13 + KEY."],
       [15, "Animal Jam", "Once per encounter, use a free reaction to Polymorph everyone within Reach 10."]
@@ -138,23 +137,23 @@
   const subclasses = Object.keys(subclassFeatures);
   const features = [...core, ...Object.entries(subclassFeatures).flatMap(([subclass, rows]) =>
     rows.map(([level, name, description]) => {
-      const row = feature(level, name, description, false, subclass, subclass === abomination ? 30 : 29);
+      const row = feature(level, name, description, false, subclass, subclass === abomination ? 29 : 28);
       return name === "Beast Form" ? pick(row, "Beast Form", 1) : row;
     }))
   ];
   for (const [index, level] of [3, 7, 11].entries()) {
     features.push(pick(feature(level, index ? `Side Effects (${index + 1})` : "Side Effects",
-      index ? "Choose one additional Side Effect." : "Choose one Side Effect.", false, polymorpher, 29), "Side Effects", 1));
+      index ? "Choose one additional Side Effect." : "Choose one Side Effect.", false, polymorpher, 28), "Side Effects", 1));
   }
   features.sort((a, b) => a.level - b.level);
 
-  const notes = entries(27, [
-    ["Class profile", "Wildcard (p. 26). Proficient with mail and daggers."],
+  const notes = entries(26, [
+    ["Class profile", "Wildcard (p. 25). Proficient with mail and daggers."],
     ["Crafting stock", "Known ordinary potions are separate from the interchangeable Menu Potion pool. Oak's purchasable examples and their rarities are on page 7.", { page: 7 }],
-    ["Test", "If you experiment with your Alchemic Supplies on a Safe Rest, you can change your available Homebrewer selections.", { page: 28 }],
-    ["Volatile roll", "The Quirk table does not number the two d10 results. If a mapping is needed, agree with the table on how to assign the rolls to the ten other Quirks.", { page: 28 }],
-    ["Refined Menu dice", "The page 27 ladder starts at d6 even though Cluster Bomb starts at d4. Concentrated (p. 28) lists d4 → d6. The table should confirm how to handle Cluster Bomb and die increases past d20."],
-    ["Abomination progression", "Choose Beast Form when the subclass starts at level 3; both forms apply from level 15. Quirks and Quick Quirks are unavailable, but the subclass does not remove Menu Potions. The book repeats +2 Range for Stretch! at levels 3, 7, 11 and 15 without saying whether it stacks.", { page: 30 }]
+    ["Test", "If you experiment with your Alchemic Supplies on a Safe Rest, you can change your available Homebrewer selections.", { page: 27 }],
+    ["Volatile roll", "The Quirk table does not number the two d10 results. If a mapping is needed, agree with the table on how to assign the rolls to the ten other Quirks.", { page: 27 }],
+    ["Refined Menu dice", "The page 26 ladder starts at d6 even though Cluster Bomb starts at d4. Concentrated (p. 27) lists d4 → d6. The table should confirm how to handle Cluster Bomb and die increases past d20."],
+    ["Abomination progression", "Choose Beast Form when the subclass starts at level 3; both forms apply from level 15. Quirks and Quick Quirks are unavailable, but the subclass does not remove Menu Potions. The book repeats +2 Range for Stretch! at levels 3, 7, 11 and 15 without saying whether it stacks.", { page: 29 }]
   ]);
   const api = { subclasses, features, catalogs, flavor, starting, notes };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

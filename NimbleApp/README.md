@@ -82,17 +82,20 @@ The source buttons beside **My Character** control which expansion options are
 offered. **Core** stays on. **Blue's Codex 1.3** adds Engineer and Specter,
 32 subclasses for Core classes, Tyrian ancestries and backgrounds, firearms,
 and 197 public spells across 17 schools and the shared Utility list.
-**Oak's Nimble Expansion** adds equipment, player
+**Oak's Nimble Expansion (25 December 2026)** adds equipment, player
 spells, **Conduit**, **Virtuoso**, **Homebrewer**, **Shaman**, **Sharpshooter**,
-**Champion of Crimson** for Commander, and **Tools of the Spellthief** for
-The Cheat. Oak's spellbook
-includes Astral, Crystal, Sand, Summon, and Water; Summon requires a specific
+**Champion of Crimson** for Commander, **Tools of the Spellthief** for
+The Cheat, **Luminary of Faith** for Shepherd, **Herald of Illusions** for
+Songweaver, and **Scarlet Sage** for Mage. Oak's spellbook
+includes Astral, Crystal, Sand, Smoke, Summon, and Water; Summon requires a specific
 class feature and isn't a Spellthief choice. Enter mana earned
 from the first crit on the sheet and clear the remaining balance at the end of
 combat. Under **Advanced setup**, each character can separately choose Core or
 Blue's spell rules and condition rules. The two condition lists have separate
 trackers. Specters and subclasses that require Blue's spellbook use it
 automatically. Choose schools and learned spells in **Feature Choices**.
+Conduit can pay for tiered spells with mana or HP; the spell payment selector
+does not spend temporary HP. Scarlet Sage's Blood spells use Hit Dice.
 Blue spell cards can track the mana cost of an upcast; choose the specific
 effect, target, save, and any extra costs at the table. The Engineer's
 Toolbelt tracks scraps, but weapon kits with unspecified scrap costs are left
@@ -211,8 +214,9 @@ portraits saved as a square can be edited within that crop;
 replace them with the original to recover detail or pixels outside the crop.
 Common and eligible ancestry languages are listed automatically; add other
 languages manually. The creation wizard uses a responsive grid of selectable
-cards with class flavor and rules, ancestry and background traits, starting arrays, and
-equipment details. Cards grow to fit their text; only the wizard body scrolls.
+cards. Class cards start with the name and flavor; expand **Gameplay details**
+to see starting stats and level-1 rules. Other steps show ancestry and background
+traits, starting arrays, and equipment. Only the wizard body scrolls.
 At level 3, **Compare subclasses** shows flavour from the Core class sheets and
 Blue's Codex wherever the PDFs provide a dedicated passage, both when levelling
 up and in **Feature Choices**. Exploration shows the selected

@@ -192,6 +192,11 @@ h1, h2, h3, p { margin-top: 0; }
   background: var(--card, #fffaf1); cursor: pointer; line-height: 1.45; overflow-wrap: anywhere;
 }
 .create-card input { margin: .25em 0 0; accent-color: var(--red); cursor: pointer; }
+.create-card-group[data-choice="className"] .create-card-grid { align-items: start; }
+.create-card-group[data-choice="className"] .create-card { display: block; padding: 7px 9px; cursor: default; }
+.create-class-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; cursor: pointer; }
+.create-class-details { margin: 4px 0 0 21px; }
+.create-class-details > summary { color: var(--muted); font-size: .85rem; cursor: pointer; }
 .create-card:has(input:focus-visible) { outline: 2px solid var(--focus, var(--red)); outline-offset: 1px; }
 .create-card-description, .create-card-flavor, .create-card-summary, .create-card-rule { display: block; margin-top: 4px; }
 .character-flavor {

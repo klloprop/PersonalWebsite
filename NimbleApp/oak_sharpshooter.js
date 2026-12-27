@@ -2,12 +2,12 @@
   "use strict";
 
   const sourceLabel = "Oak's Nimble Expansion";
-  const feature = (level, name, description, choice = false, subclass = "", page = 36) =>
+  const feature = (level, name, description, choice = false, subclass = "", page = 35) =>
     ({ level, name, description, choice, subclass, page, sourceLabel });
   const catalogChoice = (level, name, description, catalog, count) =>
     ({ ...feature(level, name, description, true), choiceSpec: { kind: "catalog", catalog, count } });
   const option = ([name, description, activation]) =>
-    ({ name, description, page: 37, sourceLabel, ...(activation ? { activation } : {}) });
+    ({ name, description, page: 36, sourceLabel, ...(activation ? { activation } : {}) });
 
   const starting = ["DEX INT", 8, 13, "DEX WIL", "Cheap Hides", "", "Dagger, Crossbow", ""];
   const flavor = "A ranged specialist who rewards careful positioning, bends shots around obstacles, and carries ammunition for unusual situations.";
@@ -15,7 +15,7 @@
     "Leather armor and DEX weapons are your starting proficiencies; DEX saves have advantage and WIL saves have disadvantage.",
     "With GM approval, start with a Musket instead of the Crossbow. Keep the Dagger and Cheap Hides in either case. The Musket has a 2 STR requirement.",
     "The class works without firearms: use a crossbow or describe the projectiles as magical without changing their rules."
-  ].map((description) => ({ name: "Starting equipment", description, page: 36, sourceLabel }));
+  ].map((description) => ({ name: "Starting equipment", description, page: 35, sourceLabel }));
 
   const catalogs = {
     Trickshot: [
@@ -60,7 +60,7 @@
     [19, "Epic Boon", "Choose an Epic Boon from the GM's Guide (p. 23).", true],
     [20, "Legendary Slinger", "+1 to any 2 of your stats. Treat a critical hit as Closequarters; if the attack was already Closequarters, double its damage instead."]
   ].map((row) => feature(...row));
-  core.push(feature(2, "Reload", "When you take time to repair your weapons during a Safe Rest, you may change the Sharpshooter options available to you.", false, "", 37));
+  core.push(feature(2, "Reload", "When you take time to repair your weapons during a Safe Rest, you may change the Sharpshooter options available to you.", false, "", 36));
 
   for (const [index, level] of [2, 4, 6, 8, 10, 13, 16].entries()) {
     core.push(catalogChoice(level, index ? `Trickshot (${index + 1})` : "Trickshot",
@@ -108,7 +108,7 @@
   const subclasses = Object.keys(subclassFeatures);
   const features = [...core, ...Object.entries(subclassFeatures).flatMap(([subclass, entries]) =>
     entries.map(([level, name, description, activation]) => ({
-      ...feature(level, name, description, false, subclass, 38),
+      ...feature(level, name, description, false, subclass, 37),
       ...(activation ? { activation } : {})
     })))
   ].sort((a, b) => a.level - b.level);

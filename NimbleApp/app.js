@@ -17,14 +17,14 @@
   const error = document.getElementById("error");
   const coreSchools = ["Fire", "Ice", "Lightning", "Wind", "Radiant", "Necrotic"];
   const oakSpells = window.NimbleOakSpells;
-  const { sourceLabel } = window.NimbleHomebrew;
+  const { sourceLabel, bloodSpells } = window.NimbleHomebrew;
   const oakClasses = window.NimbleOakClasses;
   const blueRules = window.NimbleBlueRules;
   const { spells: blueSpells, secretSpells: blueSecretSpells, schoolNotes: blueSchoolNotes } = window.NimbleBlueSpells;
   const blueClasses = window.NimbleBlueClasses;
   const blueSubclasses = window.NimbleBlueSubclasses;
   const blueSchools = [...blueRules.schools, "Utility"];
-  const schools = [...new Set([...coreSchools, ...oakSpells.schools, ...blueSchools, "Hexbinder", "Shadowmancer", "Shepherd", "Songweaver", "Muscle Mage"])];
+  const schools = [...new Set([...coreSchools, ...oakSpells.schools, ...blueSchools, "Hexbinder", "Shadowmancer", "Shepherd", "Songweaver", "Muscle Mage", "Blood"])];
   const symbols = { Fire: "✦", Ice: "❄", Lightning: "ϟ", Wind: "✧", Radiant: "☼", Necrotic: "☾",
     Astral: "✶", Crystal: "◇", Sand: "◈", Summon: "✧", Water: "≈" };
   let oakEnabled = false;
@@ -214,7 +214,8 @@
     if (spell.source === "blue") card.classList.add("blue-spell-card");
     const expansion = sourceLabel(spell.source);
     if (expansion) card.dataset.expansion = expansion.toLowerCase();
-    const label = spell.school === "Muscle Mage" ? "MUSCLE SPELL" : spell.is_utility ? "UTILITY CANTRIP" : spell.tier === 0 ? "CANTRIP" : `TIER ${spell.tier}`;
+    const label = spell.hitDieCost ? `${spell.hitDieCost} HIT ${spell.hitDieCost === 1 ? "DIE" : "DICE"}`
+      : spell.school === "Muscle Mage" ? "MUSCLE SPELL" : spell.is_utility ? "UTILITY CANTRIP" : spell.tier === 0 ? "CANTRIP" : `TIER ${spell.tier}`;
     const tags = [label, spell.tags, spell.is_secret ? "SECRET · GM APPROVAL" : null].filter(Boolean).join(" · ");
     const labels = element("div", "spell-card-labels");
     labels.append(element("span", "spell-label", tags));
@@ -258,7 +259,7 @@
     const showSecrets = secrets.checked;
     const availableSpells = [
       ...spells.filter((spell) => showSecrets || !spell.is_secret),
-      ...(oakEnabled ? [...oakSpells.spells, ...oakClasses.Shaman.catalogs.Desummon] : []),
+      ...(oakEnabled ? [...oakSpells.spells, ...oakClasses.Shaman.catalogs.Desummon, ...bloodSpells] : []),
       ...(blueEnabled ? blueSpells : []),
       ...(showSecrets ? [...indexedSecrets, ...(oakEnabled ? oakSpells.secretSpells : []),
         ...(blueEnabled ? blueSecretSpells : [])] : [])
@@ -274,7 +275,7 @@
       if (selectedSchool === "Class spells" && (spell.source === "blue" ? !Object.hasOwn(blueRules.classSpells, spell.name)
         : coreSchools.includes(spell.school) || oakSpells.schools.includes(spell.school))) return false;
       if (selectedSchool && selectedSchool !== "Class spells" && spell.school !== selectedSchool) return false;
-      if (selectedTiers.size && (spell.school === "Muscle Mage" || !selectedTiers.has(spell.tier))) return false;
+      if (selectedTiers.size && (spell.hitDieCost || spell.school === "Muscle Mage" || !selectedTiers.has(spell.tier))) return false;
       const searchable = [spell.name, spell.school, spell.description, spell.source_details, spell.gm_notes].join(" ").toLocaleLowerCase();
       return terms.every((term) => searchable.includes(term));
     });

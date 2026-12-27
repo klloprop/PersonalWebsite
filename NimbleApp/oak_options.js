@@ -4,7 +4,7 @@
   const martial = "Martial (Oak archetype)";
   const spellcaster = "Spellcaster (Oak archetype)";
   const feature = (subclass, level, name, description, choice = false) =>
-    ({ subclass, level, name, description, choice, page: 40, sourceLabel: "Oak's Nimble Expansion" });
+    ({ subclass, level, name, description, choice, page: 43, sourceLabel: "Oak's Nimble Expansion" });
   const features = [
     feature(martial, 3, "Frontliner", "Choose STR weapon proficiency and +10 maximum HP, or DEX weapon proficiency and +2 Speed. Increase armor proficiency one step (cloth, leather, mail, plate). If you already have plate proficiency or have no armor proficiency, gain +5 maximum HP instead.", true),
     feature(martial, 3, "Combat Rush", "At Initiative, set your Combat Rush die to 6. Add its current value to each attack or spell, then lower it by 1. The bonus ends at 0."),
@@ -34,6 +34,7 @@
     Reach: "Add 1 to your spells' Reach.",
     Save: "Use spell save DC 12 + KEY instead of 10 + KEY."
   };
+  const craftingPage = 44;
   const craftCosts = ["1,000–2,500 gp; up to one day (typically levels 2–6)",
     "5,000–10,000 gp; up to one week (typically levels 6–14)", "50,000 gp; up to one month (typically levels 14–20)"];
   const weaponProperties = ["Damage only", "Handling", "Binding", "Loading", "Reach", "Range", "Thrown", "Vicious", "Whirling"];
@@ -75,8 +76,8 @@
     ["Talented Researcher", "Suggested as a level-2 Mage revision: roll with advantage when you have extensive books and time to research."],
     ["Elemental Surge", "Optional Mage revision from level 5: regain WIL + 1d4 mana; the later upgrades add one d4 each."],
     ["Mana Enhancement", "As an alternative to the Elemental Surge revision, a Mage can use maximum mana 5 × INT + LVL from level 6."]
-  ];
-  const api = { martial, spellcaster, subclasses, features, tier, rushDie, frontliner, focusProperties, craftCosts,
+  ].map(([name, description]) => [name, description, 42]);
+  const api = { martial, spellcaster, subclasses, features, tier, rushDie, frontliner, focusProperties, craftCosts, craftingPage,
     weaponProperties, applyWeaponUpgrade, craftedWeapon, rulings };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NimbleOakOptions = api;

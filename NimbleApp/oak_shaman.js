@@ -3,11 +3,11 @@
 
   const sourceLabel = "Oak's Nimble Expansion";
   const starting = ["WIL STR", 6, 10, "WIL INT", "Cheap Hides", "", "Mace", "Ritual Set"];
-  const feature = (level, name, description, choice = false, subclass = "", page = 32) =>
+  const feature = (level, name, description, choice = false, subclass = "", page = 31) =>
     ({ level, name, description, choice, subclass, page, sourceLabel });
-  const choose = (level, name, description, choiceSpec, subclass = "", page = 32) =>
+  const choose = (level, name, description, choiceSpec, subclass = "", page = 31) =>
     ({ ...feature(level, name, description, true, subclass, page), choiceSpec });
-  const entry = (name, description, page = 33) => ({ name, description, page, sourceLabel });
+  const entry = (name, description, page = 32) => ({ name, description, page, sourceLabel });
   const blessingUses = "Apply a known Blessing at most once per round, with KEY uses per encounter. Each Wound you gain adds one use.";
   const manifest = { ...entry("Manifest", "You can swap Shaman choices by communing with nature or spirits during a Safe Rest."), level: 4 };
 
@@ -30,23 +30,20 @@
       ...entry("Desummon", "Target only a Bloodied creature in your Domain that is native to another plane. It repeats WIL saves; resolve the contest when either successes or failures reach three. Failures send it back to its home plane; successes leave it Dazed. Upcast: +1 DC."),
       school: "Summon", tier: 3, casting_time: "2 Actions", tags: "Single target",
       is_utility: false, is_secret: false, className: "Shaman", minimumLevel: 6,
-      source: "oak", source_file: "OaksNimbleExpansion.pdf", pdf_page: 33
+      source: "oak", source_file: "OaksNimbleExpansion1.pdf", pdf_page: 32
     }]
   };
 
   const core = [
-    feature(1, "Indomitable", "Increase your maximum Wounds by 2."),
     choose(1, "Soulcaster", "Learn all Summon cantrips and all cantrips from one other school you choose.",
       { kind: "school", count: 1, grants: ["Summon"] }),
+    feature(1, "Indomitable", "Increase your maximum Wounds by 2."),
     feature(1, "Paranormal", "You can detect hauntings."),
     feature(2, "Spiritual Domain", "You gain a Domain with Reach 3. It can Interpose for anyone inside it: make a WIL save and take Wounds instead of damage (20+: 1 Wound; 10–19: 2; 9 or less: 3). The Domain can also Restrain an enemy inside it using the Grappling rules."),
     feature(2, "Mana and Unlock Tier 1 Spells", "Unlock tier 1 spells in your known schools. Your mana pool is 3 × WIL + LVL and refills on a Safe Rest. You may use any point inside your Domain as a spell's origin."),
     feature(2, "Endless Resolve", "You can maintain concentration on two spells at the same time."),
     feature(3, "Mend", "Recover twice the usual number of Wounds during a Safe Rest."),
     choose(3, "Spirit", "Choose one Utility Spell from each school you know.",
-      { kind: "utility", countPerSchool: 1 }),
-    feature(6, "Dismissal", "Learn Desummon, the Shaman's tier 3 Summon spell (see p. 33)."),
-    choose(6, "Spirit (2)", "Choose a second Utility Spell from each school you know.",
       { kind: "utility", countPerSchool: 1 }),
     feature(7, "Indomitable (2)", "Increase your maximum Wounds by 1, for a total of +3 from Indomitable."),
     feature(14, "Indomitable (3)", "Increase your maximum Wounds by 1, for a total of +4 from Indomitable."),
@@ -68,6 +65,9 @@
   for (let tier = 2; tier <= 9; tier++) {
     core.push(feature(tier * 2, `Tier ${tier} Spells`, `You can cast and upcast spells to tier ${tier}.`));
   }
+  core.push(feature(6, "Dismissal", "Learn Desummon, the Shaman's tier 3 Summon spell (see p. 32)."),
+    choose(6, "Spirit (2)", "Choose a second Utility Spell from each school you know.",
+      { kind: "utility", countPerSchool: 1 }));
   for (const level of [5, 10, 15, 20]) {
     core.push(feature(level, "Upgraded Cantrips", "Apply the next upgrade specified by each cantrip."));
   }
@@ -109,17 +109,17 @@
   const subclasses = Object.keys(subclassFeatures);
   const features = [...core, ...Object.entries(subclassFeatures).flatMap(([subclass, entries]) =>
     entries.map(([level, name, description, choiceSpec]) => choiceSpec
-      ? choose(level, name, description, choiceSpec, subclass, 34)
-      : feature(level, name, description, false, subclass, 34)))
+      ? choose(level, name, description, choiceSpec, subclass, 33)
+      : feature(level, name, description, false, subclass, 33)))
   ].sort((a, b) => a.level - b.level);
 
   const notes = [
-    entry("Proficiencies", "Leather armor; maces, staves, and wands.", 32),
+    entry("Proficiencies", "Leather armor; maces, staves, and wands.", 31),
     entry("Blessings", blessingUses),
     manifest,
     entry("Dismissal / Desummon", "The advancement table calls this Dismissal; the spell entry calls it Desummon. They are treated as one grant. The save wording is read as a race to three successes or three failures; confirm that reading with the GM."),
-    entry("Synergy", "The text names Synergy as its own trigger. The feature here assumes it extends Together's Domain Interpose; confirm that reading with the GM.", 34),
-    entry("Chronologist", "The source calls the casting free but does not specify whether this waives actions, mana, or both.", 34)
+    entry("Synergy", "The text names Synergy as its own trigger. The feature here assumes it extends Together's Domain Interpose; confirm that reading with the GM.", 33),
+    entry("Chronologist", "The source calls the casting free but does not specify whether this waives actions, mana, or both.", 33)
   ];
   const flavor = "A spirit mediator who calls allies from beyond, shelters companions in a magical Domain, and helps restless souls find peace.";
   const api = { subclasses, features, catalogs, flavor, starting, notes };

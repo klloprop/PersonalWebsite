@@ -123,6 +123,51 @@
     [15, "Spellthief (3)", "Unlock tier 4 spells in your school. After Sneak Attack triggers, the next spell costs one fewer action, to a minimum of one."]
   ].map(([level, name, description, choice]) => ({ level, name, description, choice, subclass: spellthief, page: 8, sourceLabel: oak }));
   const isSpellthief = ({ className, subclass, level }) => className === "The Cheat" && subclass === spellthief && level >= 3;
+  const luminary = "Luminary of Faith (story)";
+  const illusionist = "Herald of Illusions (story)";
+  const scarletSage = "Scarlet Sage (story)";
+  const oakStorySubclasses = {
+    Shepherd: { name: luminary, page: 9, rows: [
+      [3, "Divine Scholar", "Your armor proficiency drops to Cloth, and you lose proficiency with STR weapons."],
+      [3, "Prayer", "1 action: Give an ally you can see 1d8 temporary HP."],
+      [3, "Miracle", "STR uses per Safe Rest. Free reaction: Change a crit to a miss or a miss to a crit."],
+      [3, "Sacred Plea", "Once per Safe Rest, meditate for at least 1 minute to ask for divine guidance."],
+      [7, "Nimbus", "A critical Prayer affects every ally."],
+      [7, "Divine Companion", "After healing a creature, you may use Prayer on it for free."],
+      [11, "Sacred Power", "A Miracle on an ally Empowers their next attack by 10; a Miracle on an enemy Weakens it by 10."],
+      [15, "High Celestial", "Sacred Power increases to 20. At Initiative, when first Bloodied, or when reduced to 0 HP, regain a Miracle use. The regained use expires when combat ends."]
+    ] },
+    Songweaver: { name: illusionist, page: 9, rows: [
+      [3, "Dropout", "Choose one of your original schools to give up.", true],
+      [3, "Living Illusions", "Gain the Summon school. At Initiative, you may cast Summon Warrior or Summon Ranger for free; normal mana costs apply to upcasting."],
+      [3, "Illusory Trick", "Create a Tiny visual illusion for 1 minute or until you make another."],
+      [7, "Illusory Tactics", "1 action: Spend an Inspiration use to create either 3 empty spaces of wall (Full Cover) or 9 spaces of difficult terrain within Reach KEY."],
+      [7, "TADAH!", "When an enemy kills your summon, you may cast Vicious Mockery on that enemy for free."],
+      [11, "HELP!", "When first Bloodied, you may cast Summon Support for free and pay mana to upcast it normally."],
+      [15, "Illusionist", "Once per summon, if an enemy kills it, you may summon it again for free at half maximum HP."]
+    ] },
+    Mage: { name: scarletSage, page: 10, rows: [
+      [3, "Scarlet Scholar", "You give up Spellshaper."],
+      [3, "Blood Magic", "Learn Blood Mend and choose two more Blood spells.", true],
+      [3, "Bloodlines", "Recognize blood relations by sight."],
+      [3, "Vitae", "Perform a ritual for at least 10 minutes to appear 10 years older or younger."],
+      [7, "Blood Magic (2)", "Blood spells ignore armor. Choose two more Blood spells.", true],
+      [11, "Blood Magic (3)", "Double the Range and Reach of Blood spells. Choose two more Blood spells.", true],
+      [15, "Blood Magic (4)", "At Initiative, gain WIL + 1d4 Hit Dice until the encounter ends. Choose two more Blood spells.", true]
+    ] }
+  };
+  const bloodSpells = [
+    ["Blood Mend", 1, "1 Action", "Single target", "Reach: 3. A willing target spends a Hit Die and heals the result + INT."],
+    ["Gore", 1, "1 Action", "Single target", "Range: 6. Damage: 3d6 necrotic. The highest die is primary; on hit, heal its result."],
+    ["Vitality Drain", 1, "1 Action", "AoE", "Cone: 3. Damage: 3d6 necrotic. Targets are Poisoned until the end of their next turn."],
+    ["False Life", 2, "0 Actions", "Self", "Castable only while Defending. Concentration: Up to 1 minute. Convert half the HP you lost into temporary HP until concentration ends."],
+    ["Surge Macabre", 2, "1 Action", "Single target", "Reach: 3. Grant +1 maximum action, double Speed, and 4d6 temporary HP through the end of the target's next turn."],
+    ["Bloodbind", 3, "0 Actions", "Special", "Castable only while Defending. The next time this creature attacks you, gain 4d6 temporary HP instead of taking damage."],
+    ["Carnage", 3, "1 Action", "AoE", "Reach: 6. Target a Bloodied creature. It and adjacent creatures take 6d6 necrotic; on hit, Blind through the end of their next turn."],
+    ["Blood Aegis", 4, "1 Action", "Special", "Concentration: Up to 1 minute. Reach: 3. At the end of each turn, heal 1 HP per creature in reach, or give that healing to an ally in reach."],
+    ["Blood Transfer", 4, "1 Action", "Single target", "Reaction when an ally crits: Deal that attack's damage again plus 6d6 to a creature within Reach 6."]
+  ].map(([name, hitDieCost, casting_time, tags, description]) => ({ name, hitDieCost, casting_time, tags, description,
+    tier: 0, school: "Blood", source: "oak", source_file: "OaksNimbleExpansion1.pdf", pdf_page: 10 }));
 
   const oakWeapons = [
     ["Nunchucks", "1d4", "STR", "Bludgeoning", "Reach 1, Light, Whirling", 4],
@@ -198,6 +243,7 @@
   }
 
   const api = { blue, oak, sourceLabel, blueAncestries, blueBackgrounds, blueConditions, oakSubclass, oakFeatures, spellthief, spellthiefFeatures,
+    oakStorySubclasses, luminary, illusionist, scarletSage, bloodSpells,
     isSpellthief, oakEquipment, oakTraits };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NimbleHomebrew = api;

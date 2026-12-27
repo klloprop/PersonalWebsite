@@ -21,6 +21,10 @@
   }
   classIndex.Commander.features.push(...homebrew.oakFeatures);
   classIndex["The Cheat"].features.push(...homebrew.spellthiefFeatures);
+  for (const [className, { name: subclass, rows, page }] of Object.entries(homebrew.oakStorySubclasses)) {
+    classIndex[className].features.push(...rows.map(([level, name, description, choice]) =>
+      ({ level, name, description, choice, subclass, page, sourceLabel: homebrew.oak })));
+  }
   const origins = JSON.parse(byId("offline-origins").textContent);
   const spells = JSON.parse(byId("offline-spells").textContent);
   const oakSpells = window.NimbleOakSpells;
@@ -480,15 +484,18 @@
 
   function subclassOptions(className, selected = "") {
     const core = rules.classes[className] || [];
-    const oak = className === "Commander" ? homebrew.oakSubclass : className === "The Cheat" ? homebrew.spellthief : "";
+    const oak = className === "Commander" ? homebrew.oakSubclass : className === "The Cheat" ? homebrew.spellthief
+      : homebrew.oakStorySubclasses[className]?.name;
     if (!className) return core;
-    return [...core, ...(blueSubclasses[className]?.subclasses || []).filter((name) =>
+    const retired = className === "Conduit" && selected === "Secrets of the Phoenix" ? [selected] : [];
+    return [...core, ...retired, ...(blueSubclasses[className]?.subclasses || []).filter((name) =>
       sourceVisible(homebrew.blue) || selected === name), ...[oak, ...oakOptions.subclasses].filter((name) =>
       name && (sourceVisible(homebrew.oak) || selected === name))];
   }
 
   function subclassSource(className, name) {
-    if (name && (name === homebrew.oakSubclass || name === homebrew.spellthief || oakOptions.subclasses.includes(name))) return homebrew.oak;
+    if (name && (name === homebrew.oakSubclass || name === homebrew.spellthief ||
+      name === homebrew.oakStorySubclasses[className]?.name || oakOptions.subclasses.includes(name))) return homebrew.oak;
     if (blueSubclasses[className]?.subclasses.includes(name)) return homebrew.blue;
     return classSources[className];
   }
@@ -1038,22 +1045,18 @@
     }
     if (current.className === "Oathsworn" && current.level >= 3 && oakOptions.subclasses.includes(current.subclass)) {
       features.push({ level: 3, name: "Aura", description: "Reach 4. Your Sacred Decrees determine how you can use this aura.",
-        subclass: current.subclass, page: 40, sourceLabel: homebrew.oak });
+        subclass: current.subclass, page: 43, sourceLabel: homebrew.oak });
     }
     if (sheet.oakDoubleDown === "yes") features.push({ level: 1, name: "Double Down", category: "Reactions",
-      description: oakOptions.rulings[0][1], page: 39, sourceLabel: homebrew.oak });
+      description: oakOptions.rulings[0][1], page: 42, sourceLabel: homebrew.oak });
     if (current.className === "Mage") {
-      if (sheet.oakScholar === "yes") features.push({ level: 1, name: "Scholar", description: oakOptions.rulings[2][1], page: 39, sourceLabel: homebrew.oak });
+      if (sheet.oakScholar === "yes") features.push({ level: 1, name: "Scholar", description: oakOptions.rulings[2][1], page: 42, sourceLabel: homebrew.oak });
       if (sheet.oakResearch === "yes" && current.level >= 2) {
         features = features.filter(({ name }) => name !== "Talented Researcher");
-        features.push({ level: 2, name: "Talented Researcher", description: oakOptions.rulings[3][1], page: 39, sourceLabel: homebrew.oak });
+        features.push({ level: 2, name: "Talented Researcher", description: oakOptions.rulings[3][1], page: 42, sourceLabel: homebrew.oak });
       }
     }
-    if (current.className === "Conduit" && current.subclass === conduit.unknown && current.level >= 3) {
-      return features.map((row) => row.name === "Distort"
-        ? { ...row, description: row.description.replace("Once per encounter", "1 + KEY uses per encounter") }
-        : row);
-    }
+    if (current.subclass === homebrew.scarletSage && current.level >= 3) features = features.filter(({ name }) => name !== "Spellshaper");
     if (current.className === "Homebrewer" && current.subclass === "Alchemical Abomination (story)" && current.level >= 3) {
       return features.filter(({ name }) => !/^(?:Quick )?Quirks\b/.test(name));
     }
@@ -1107,12 +1110,6 @@
         sheet.direbeastPrepaid = limit.key;
         if (!sheet.beastshift) sheet.beastshift = "yes";
       }
-    }
-    const current = character();
-    if (charged.length && identity?.[0] === "class" && identity[3] === "Distort" &&
-        current.className === "Conduit" && current.subclass === conduit.unknown && current.level >= 7) {
-      const wounds = sheetRules.number(sheet.wounds);
-      if (wounds < sheetTotals.metrics["Max Wounds"].total) sheet.wounds = String(wounds + 1);
     }
   }
 
@@ -1447,7 +1444,7 @@
     return (form && !form.persistent) || manaPool(current)?.encounter ||
       subclass === "Legends (story)" || subclass === oakOptions.martial ||
       (className === "Engineer" && level >= 13) || (className === "Sharpshooter" && level >= 2) ||
-      (className === "Conduit" && level >= 5) || (className === "Shaman" && level >= 4) ||
+      (subclass === homebrew.scarletSage && level >= 15) || (className === "Shaman" && level >= 4) ||
       [...editor.querySelectorAll(".ability-use-trackers")].some((tracker) =>
         abilityLimits(tracker).some(({ reset }) => reset === "encounter"));
   }
@@ -1455,6 +1452,7 @@
   function updateEncounter(current, start) {
     resetAbilityUses("encounter", "round", "turn");
     delete sheet.summonedLegends;
+    delete sheet.scarletHitDice;
     delete sheet.direbeastPrepaid;
     if (!start && sheet.direbeastTempHP === "yes") {
       delete sheet.tempHP;
@@ -1475,8 +1473,8 @@
         sheet.toolbeltScraps = String(Math.min(max, remaining + (current.level >= 17 ? 4 : 2)));
       }
       if (current.className === "Sharpshooter" && current.level >= 2) sheet.quickdraw = "yes";
-      if (current.className === "Conduit" && current.level >= 5) {
-        sheet.tempHP = String(Math.max(current.level, sheetRules.number(sheet.tempHP)));
+      if (current.subclass === homebrew.scarletSage && current.level >= 15) {
+        sheet.scarletHitDice = String(Math.max(0, sheetTotals.stats.WIL.total + 1 + Math.floor(Math.random() * 4)));
       }
     }
     delete sheet.currentActions;
@@ -1582,13 +1580,16 @@
     }
     if (current.className === "Conduit" && current.level >= 2) {
       const source = node("select");
+      source.add(new Option("Mana", "mana"));
       source.add(new Option("HP", "currentHP"));
-      source.add(new Option("Temporary HP", "tempHP"));
-      source.value = sheet.conduitPayment === "tempHP" ? "tempHP" : "currentHP";
+      source.value = sheet.conduitPayment === "currentHP" ? "currentHP" : "mana";
       source.addEventListener("change", () => writeSheet("conduitPayment", source.value));
       const field = node("label", "play-cell", "Pay spell cost with");
       field.append(source);
       resourceCards.push(field);
+    }
+    if (current.subclass === homebrew.scarletSage && current.level >= 15 && sheet.encounter === "yes") {
+      resourceCards.push(playField("Encounter Hit Dice", "scarletHitDice", sheetRules.number(sheet.scarletHitDice)));
     }
     if (current.className === "Engineer") {
       const { max, remaining } = engineerScraps();
@@ -1809,7 +1810,7 @@
       applyUsePayment(cost, payment.charged, identity);
       if (charge?.changes) Object.assign(sheet, charge.changes);
       autosave();
-      if (charge?.changes || identity?.[3] === "Distort" || forms) refreshPlay();
+      if (charge?.changes || forms) refreshPlay();
       else {
         renderActionPoints();
         refreshUseTrackers();
@@ -2259,6 +2260,7 @@
       if (blueRules.usesBlue(character())) delete sheet.lifebindingSpirit;
       delete sheet.currentHP;
       delete sheet.currentHitDice;
+      delete sheet.scarletHitDice;
       delete sheet.menuPotions;
       delete sheet.arsenalUses;
       delete sheet.toolbeltScraps;
@@ -2437,7 +2439,7 @@
       const weapon = kind.value === "weapon" && Object.hasOwn(sheetRules.weapons, base.value);
       const focus = kind.value === "focus";
       crafting.hidden = !(weapon || focus) || (!sourceVisible(homebrew.oak) && !upgrades.length);
-      crafting.replaceChildren(node("legend", "", "Oak crafting upgrades · PDF page 41"));
+      crafting.replaceChildren(node("legend", "", "Oak crafting upgrades · PDF page 44"));
       if (crafting.hidden) return;
       const available = weapon ? oakOptions.weaponProperties : ["Damage only", ...Object.keys(oakOptions.focusProperties)];
       const baseTraits = weapon ? sheetRules.weapons[base.value][2].split(", ") : [];
@@ -2568,7 +2570,7 @@
       }
       appendExpansionEquipmentDetails(card, item);
       if (weaponUpgrades(item).length) {
-        card.append(node("p", "inventory-description", `Oak crafting upgrades: ${weaponUpgrades(item).join(", ")} · PDF page 41`));
+        card.append(node("p", "inventory-description", `Oak crafting upgrades: ${weaponUpgrades(item).join(", ")} · PDF page 44`));
         if (kind === "focus") {
           card.append(node("p", "inventory-description", `Add +${weaponUpgrades(item).length} damage to each target of your damaging spells.`));
           for (const property of focusUpgrades(item)) card.append(node("p", "inventory-description", `${property}: ${oakOptions.focusProperties[property]}`));
@@ -3211,6 +3213,19 @@
       };
       const current = character();
       const mystic = mysticSelection(current);
+      if (spell.hitDieCost) {
+        const temporary = current.level >= 15 && sheet.encounter === "yes" ? Math.max(0, sheetRules.number(sheet.scarletHitDice)) : 0;
+        const remaining = tracked("currentHitDice", sheetTotals.metrics["Hit Dice"].total);
+        if (temporary + remaining < spell.hitDieCost) {
+          feedback(`Not enough Hit Dice to cast ${spell.name} (${spell.hitDieCost} needed).`, event);
+          return;
+        }
+        const spentTemporary = Math.min(temporary, spell.hitDieCost);
+        sheet.scarletHitDice = String(temporary - spentTemporary);
+        commitCast("currentHitDice", remaining - (spell.hitDieCost - spentTemporary));
+        feedback(`Cast ${spell.name}: spent ${spell.hitDieCost} Hit Dice.`, event, true);
+        return;
+      }
       const isMysticSpell = Boolean(mystic.stat && spell.school === mystic.school && spell.tier <= oakOptions.tier(current.subclass, current.level));
       const castTier = upcast ? Number(upcast.value) : spell.tier;
       const baseCost = (playMode === "reactions" ? timing.reactionCost : spell.tier) + castTier - spell.tier;
@@ -3219,22 +3234,22 @@
       ].some(([level, name, tier]) => current.level >= level && spell.tier === tier &&
         featurePicks[JSON.stringify([current.className, current.subclass, level, name])] === spell.name);
       const cost = Math.max(0, baseCost - Number(favored));
-      if (current.className === "Conduit" && baseCost && !isMysticSpell) {
-        const hpCost = rules.conduitCastingCost(current, castTier, sheetRules.number(sheet.wounds));
-        if (baseCost > castTier) {
-          feedback(`${spell.name} requires ${baseCost - castTier} additional mana in this mode. Check with your GM before spending HP.`, event);
+      if (current.className === "Conduit" && castTier > 0 && !isMysticSpell && sheet.conduitPayment === "currentHP") {
+        const hpCost = rules.conduitCastingCost(current, castTier);
+        const remaining = tracked("currentHP", sheetTotals.metrics["Max HP"].total);
+        const extraMana = Math.max(0, cost - castTier);
+        const mana = tracked("currentMana", manaPool(current)?.total ?? 0);
+        if (extraMana > mana) {
+          feedback(`Not enough mana to pay the ${extraMana} additional mana for ${spell.name}.`, event);
           return;
         }
-        const key = sheet.conduitPayment === "tempHP" ? "tempHP" : "currentHP";
-        const unit = key === "tempHP" ? "temporary HP" : "HP";
-        const remaining = key === "tempHP" ? sheetRules.number(sheet.tempHP) : tracked(key, sheetTotals.metrics["Max HP"].total);
         if (hpCost > remaining) {
-          feedback(`Not enough ${unit} to cast ${spell.name} (${hpCost} needed).`, event);
+          feedback(`Not enough HP to cast ${spell.name} (${hpCost} needed).`, event);
           return;
         }
-        if (hpCost) commitCast(key, remaining - hpCost);
-        else commitCast();
-        feedback(`Cast ${spell.name}${hpCost ? `: spent ${hpCost} ${unit}` : " without sacrificing HP"}.`, event, true);
+        if (extraMana) sheet.currentMana = String(mana - extraMana);
+        commitCast("currentHP", remaining - hpCost);
+        feedback(`Cast ${spell.name}: spent ${hpCost} HP${extraMana ? ` and ${extraMana} mana` : ""}.`, event, true);
         return;
       }
       const pool = manaPool(current);
@@ -3373,17 +3388,21 @@
       const { school: mysticSchool } = mysticSelection(current, values);
       const extraSchool = sheet.oakExtraSchool;
       const blueChoices = blueRules.spellChoices(current, rules.classTier(current), values, blueSpells);
+      const songSchool = values[JSON.stringify([className, "", 2, "Wind Spellcasting and…"])];
+      const droppedSchool = values[JSON.stringify([className, subclass, 3, "Dropout"])];
       const spellCharacter = { ...current, spellthiefSchool, conduitSchools, shamanSchools, mysticSchool, extraSchool,
-        mysticTier: oakOptions.tier(subclass, level), blueSchools: blueChoices.schools, blueSpells: blueChoices.spells };
+        droppedSchool, mysticTier: oakOptions.tier(subclass, level), blueSchools: blueChoices.schools, blueSpells: blueChoices.spells };
       const oakEnabled = sourceVisible(homebrew.oak);
       const spellthief = homebrew.isSpellthief(current);
       const visibleOak = oakEnabled || Object.hasOwn(oakClasses, className) || mysticSchool || extraSchool ?
         [...oakSpells.spells, ...oakClasses.Shaman.catalogs.Desummon] : spellthief
-        ? oakSpells.spells.filter(({ school }) => school === spellthiefSchool) : [];
+        ? oakSpells.spells.filter(({ school }) => school === spellthiefSchool) : subclass === homebrew.illusionist
+        ? oakSpells.spells.filter(({ school }) => school === "Summon") : [];
       const entries = [...spells, ...visibleOak, ...(blueRules.usesBlue(current) ? blueSpells : [])].flatMap((spell) => {
           const state = rules.availability(spell, spellCharacter);
         return state ? [{ spell, state }] : [];
       });
+      if (subclass === homebrew.scarletSage && level >= 3) entries.push({ spell: homebrew.bloodSpells[0], state: "known" });
       const selectedOptions = [];
       const upgradeSlots = [];
       const automatic = rules.automaticAbilities(data, current);
@@ -3426,7 +3445,7 @@
             if (!option) continue;
             item.disabled = !option.repeatable && claimed.has(option.name) && claimed.get(option.name) !== storedKey;
             const spell = option.spell;
-            const label = spell ? `${option.name} (${spell.tier ? `tier ${spell.tier}` : spell.is_utility ? "utility spell" : "cantrip"})` : option.name;
+            const label = spell ? `${option.name} (${spell.hitDieCost ? `${spell.hitDieCost} HD` : spell.tier ? `tier ${spell.tier}` : spell.is_utility ? "utility spell" : "cantrip"})` : option.name;
             markOption(item, item.disabled ? `${label} (already learned)` : label,
               spell ? spell.source : subclassSource(className, feature.subclass));
           }
@@ -3492,7 +3511,7 @@
             item.append(node("strong", "ability-name", name));
             if (source) item.append(node("span", "keyword-badge arsenal-badge", source.replace(/ \(\d+\)$/, "")));
             const surgeRevision = className === "Mage" && name === "Elemental Surge" && sheet.oakMageMana === "surge";
-            const summary = (surgeRevision ? [["Oak rework · PDF page 39",
+            const summary = (surgeRevision ? [["Oak rework · PDF page 42",
               `At Initiative, regain WIL + ${current.level >= 17 ? 3 : current.level >= 10 ? 2 : 1}d4 mana. Unspent mana from this feature expires at the end of combat.`]]
               : null) || rules.abilityUpgradeSummary(className, name, features) ||
               (rows[0].subclass || source ? null : rules.featureSummary(current, name, rows));
@@ -3647,9 +3666,11 @@
             node("small", "", ` · ${f.sourceLabel || f.subclass || className} · PDF page ${f.page}`));
           if (listed) item.append(document.createTextNode(" "), node("span", "keyword-badge arsenal-badge", "Ability choice"));
           if (f.description) item.append(node("p", "feature-description", f.description));
-          // Reuse the old level-3 storage key for the first Gambit so saved picks survive.
-          const pickLevel = f.name === "Honorable Gambits" && f.level === 4 ? 3 : f.level;
-          const key = JSON.stringify([className, f.subclass, pickLevel, f.name]);
+          // Keep existing feature-pick keys when a feature moves or is renamed.
+          const pickLevel = f.name === "Honorable Gambits" && f.level === 4 ? 3
+            : className === "Conduit" && f.name === "Oddities (2)" ? 6 : f.level;
+          const key = className === "Conduit" && f.name === "Sorcerous" ? conduitKey
+            : JSON.stringify([className, f.subclass, pickLevel, f.name]);
           if (f.name === "Constant Tinkering" || f.name === "Aetheric Infusions (2)") {
             const pool = rules.upgradeOptions(f, [...automatic, ...optionRows(f.level)], applied);
             const options = new Map(pool.map((option) => [option.name, option]));
@@ -3714,14 +3735,18 @@
               : spec?.kind === "school"
               ? Array.from({ length: spec.count }, () => (spec.options
                 ? spec.options.filter((name) => name !== values[shamanKey]).map((name) => ({ name })) : oakSchoolOptions))
+              : spec?.kind === "utility" && spec.anySchool
+              ? Array.from({ length: spec.count }, () => [...spells, ...visibleOak,
+                ...(sourceVisible(homebrew.blue) ? blueSpells : [])].filter((spell) => spell.is_utility)
+                .map((spell) => ({ name: spell.name, spell })))
               : spec?.kind === "utility"
               ? (level < 14 ? shamanSchools.map((school) => [...spells, ...visibleOak].filter((spell) => spell.is_utility && spell.school === school)
                 .map((spell) => ({ name: spell.name, spell }))) : [])
-              : className === "Conduit" && f.name === "Innate Spellcasting"
-              ? [oakSchoolOptions, oakSchoolOptions]
-              : className === "Conduit" && /^Oddities\b/.test(f.name)
-              ? (level < 11 ? conduitSchools.map((school) => [...spells, ...visibleOak].filter((spell) => spell.is_utility && spell.school === school)
-                .map((spell) => ({ name: spell.name, spell }))) : [])
+              : f.subclass === homebrew.illusionist && f.name === "Dropout"
+              ? [[...new Set(blueRules.usesBlue(current) ? blueChoices.schools : ["Wind", songSchool].filter(Boolean))]
+                .map((name) => ({ name, repeatable: true }))]
+              : f.subclass === homebrew.scarletSage && /^Blood Magic\b/.test(f.name)
+              ? Array.from({ length: 2 }, () => homebrew.bloodSpells.slice(1).map((spell) => ({ name: spell.name, spell })))
               : className === "Conduit" && f.name === "Incomprehensible"
               ? [Object.keys(sheetRules.skills).map((name) => ({ name }))]
               : className === "Virtuoso" && /^Panache\b/.test(f.name)
@@ -3751,8 +3776,9 @@
                 : f.name === "Power Surge (2)" ? [spellOptions((spell) => spell.school === "Wind" && !spell.is_utility && spell.tier <= rules.maxTier({ ...current, level: f.level }))]
                 : f.name === "Elemental Avatar" ? Array.from({ length: 3 }, avatarOptions)
                 : f.name === "Mighty Avatar" ? [avatarOptions()]
-                : /^I Know Just the Song/.test(f.name) ? ["Wind", values[JSON.stringify([className, "", 2, "Wind Spellcasting and…"])]]
-                    .filter(Boolean).map((school) => spellOptions((spell) => spell.school === school && spell.is_utility))
+                : /^I Know Just the Song/.test(f.name) ? ["Wind", songSchool]
+                    .filter((school) => school && (subclass !== homebrew.illusionist || school !== droppedSchool))
+                    .map((school) => spellOptions((spell) => spell.school === school && spell.is_utility))
                 : f.name === "A “People“ Person" ? [availableOptions, availableOptions]
                 : two ? [availableOptions, availableOptions] : [availableOptions];
             for (const [slot, candidates] of pools.entries()) {
@@ -3793,7 +3819,7 @@
               select.add(new Option("Not selected", ""));
               for (const name of options.keys()) select.add(new Option(name, name));
               let custom;
-              if (!f.replacement && !spec && !f.catalog && !f.blueChoice && !spellOnly && !["Spellthief School", "Innate Spellcasting", "Incomprehensible",
+              if (!f.replacement && !spec && !f.catalog && !f.blueChoice && !spellOnly && !["Spellthief School", "Sorcerous", "Dropout", "Incomprehensible",
                 "Frontliner", "Mystic Arts", "Mystic Utility"].includes(f.name)) {
                 select.add(new Option("Other", "__custom"));
                 custom = node("label", "character-feature-note", "Custom choice notes");
@@ -3829,7 +3855,7 @@
                   (className === "Engineer" && f.level === 1 && f.name === "Kit Training (1)") ||
                   (className === "Virtuoso" && f.level === 4 && f.name === "Key Stat Increase") ||
                   /^(?:Wind Spellcasting|Eureka!|Powerful Mind)/.test(f.name) ||
-                  ["Beastmaster Companion", "Spellthief School", "Innate Spellcasting", "Frontliner", "Mystic Arts"].includes(f.name)) {
+                  ["Beastmaster Companion", "Spellthief School", "Sorcerous", "Dropout", "Frontliner", "Mystic Arts"].includes(f.name)) {
                   rerenderPick(storedKey);
                   return;
                 }
@@ -3979,6 +4005,9 @@
         }
       }
       if (subclass.endsWith(" (story)")) output.append(node("p", "character-note", "Story-based subclasses require GM approval."));
+      if (className === "Conduit" && subclass === "Secrets of the Phoenix") {
+        output.append(node("p", "character-note", "Secrets of the Phoenix was retired in Oak's December 2026 update. Choose a current subclass to gain its features."));
+      }
   }
 
   classSelect.addEventListener("change", () => { closeLevelGuide(); closeItemEditor(); updateSubclass(); render(); autosave(); });
@@ -4390,7 +4419,9 @@
     const grid = node("div", "create-card-grid");
     group.append(node("legend", "", label), grid);
     for (const { value, name, flavor, summary, source, rules = [] } of choices) {
-      const card = node("label", "create-card");
+      const compact = key === "className";
+      const card = node(compact ? "div" : "label", "create-card");
+      const label = compact ? node("label", "create-class-choice") : card;
       const input = node("input");
       input.type = "radio";
       input.name = `create-${key}`;
@@ -4406,16 +4437,22 @@
       title.id = `${input.name}-${grid.childElementCount}`;
       input.setAttribute("aria-labelledby", title.id);
       content.append(title);
+      if (compact && flavor) {
+        const intro = node("span", "create-card-flavor character-flavor", flavor);
+        intro.id = `${title.id}-flavor`;
+        input.setAttribute("aria-describedby", intro.id);
+        content.append(intro);
+      }
+      const description = node("span", "create-card-description");
       const expansion = homebrew.sourceLabel(source);
       if (expansion) {
         const badge = node("span", "expansion-badge", expansion);
         badge.dataset.expansion = expansion.toLowerCase();
         badge.id = `${title.id}-source`;
-        input.setAttribute("aria-labelledby", `${title.id} ${badge.id}`);
-        content.append(badge);
+        if (!compact) input.setAttribute("aria-labelledby", `${title.id} ${badge.id}`);
+        (compact ? description : content).append(badge);
       }
-      const description = node("span", "create-card-description");
-      if (flavor) description.append(node("span", "create-card-flavor character-flavor", flavor));
+      if (!compact && flavor) description.append(node("span", "create-card-flavor character-flavor", flavor));
       if (summary) description.append(node("span", "create-card-summary", summary));
       for (const [heading, text] of rules) {
         const paragraph = node("span", "create-card-rule");
@@ -4423,12 +4460,21 @@
         if (text) paragraph.append(document.createTextNode(text));
         description.append(paragraph);
       }
-      if (description.childElementCount) {
+      label.append(input, content);
+      if (compact) {
+        card.append(label);
+        if (description.childElementCount) {
+          const details = node("details", "create-class-details");
+          const toggle = node("summary", "", "Gameplay details");
+          toggle.setAttribute("aria-label", `${name} gameplay details`);
+          details.append(toggle, description);
+          card.append(details);
+        }
+      } else if (description.childElementCount) {
         description.id = `${title.id}-description`;
         input.setAttribute("aria-describedby", description.id);
         content.append(description);
       }
-      card.append(input, content);
       grid.append(card);
     }
     return group;

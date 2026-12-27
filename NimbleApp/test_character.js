@@ -166,7 +166,7 @@ test("the Blue catalog covers the public books and attaches all subclass options
   assert.equal(new Set(spells.map(({ school, name }) => `${school}:${name}`)).size, spells.length);
   assert.ok(spells.every((spell) => spell.source === "blue" && !spell.is_secret && spell.pdf_page >= 11 && spell.pdf_page <= 38));
   assert.equal(blueSpellbook.secretSpells.length, 19);
-  assert.equal(oakSpells.secretSpells.length, 6);
+  assert.ok(oakSpells.secretSpells.some(({ name, school }) => name === "Smoke Stretch" && school === "Smoke"));
   assert.ok([...blueSpellbook.secretSpells, ...oakSpells.secretSpells].every((spell) => spell.is_secret));
   assert.equal(Object.values(blueSubclasses).flatMap(({ subclasses }) => subclasses).length, 32);
   for (const { features, catalogs } of Object.values(blueSubclasses)) {
@@ -366,7 +366,7 @@ test("Conduit and Shaman explain their Safe Rest swaps without offering them as 
     [oakClasses.Shaman, "Bless", "Blessings", "Manifest", "Restore"]
   ]) {
     const rule = data.notes.find(({ name }) => name === note);
-    assert.match(rule.description, /swap.*Safe Rest/);
+    assert.match(rule.description, /Safe Rest/);
     assert.ok(data.features.find(({ name }) => name === feature).description.includes(rule.description));
     const options = data.catalogs[catalog].map(({ name }) => name);
     assert.ok(!options.includes(note));
@@ -381,17 +381,33 @@ test("Conduit gates its two schools, tier access, utility grants, and HP cost", 
   assert.equal(availability(find("Force Crash"), character), "known");
   assert.equal(availability(find("Rain"), character), null);
   assert.equal(availability(find("Spyglass"), character), null);
-  assert.equal(availability(find("Spyglass"), { ...character, level: 11 }), "known");
+  assert.equal(availability(find("Spyglass"), { ...character, level: 11 }), null);
+  assert.deepEqual(features.filter(({ name }) => name.startsWith("Oddities")).map(({ level, choiceSpec }) =>
+    [level, choiceSpec.count, choiceSpec.anySchool]), [[3, 2, true], [7, 2, true], [11, 2, true]]);
   const { conduitCastingCost, hitDieMinimum } = require("./character.js");
-  assert.equal(conduitCastingCost(character, 3, 2), 9);
-  assert.equal(conduitCastingCost(character, 3, 3), 0);
-  assert.equal(conduitCastingCost({ ...character, level: 20 }, 8, 3), 16);
+  assert.deepEqual(castingResource(character), { stat: "WIL", multiplier: 1, bonus: 7, unit: "max mana" });
+  assert.equal(conduitCastingCost(character, 3), 9);
+  assert.equal(conduitCastingCost({ ...character, level: 20 }, 9), 18);
+  assert.equal(hitDieMinimum({ ...character, level: 5 }, 12), 1);
   assert.equal(hitDieMinimum({ ...character, level: 6 }, 12), 3);
-  assert.equal(hitDieMinimum(character, 12), 6);
-  assert.equal(hitDieMinimum({ ...character, level: 13 }, 12), 9);
+  assert.equal(hitDieMinimum({ ...character, level: 13 }, 12), 6);
   assert.equal(hitDieMinimum({ ...character, className: "Mage" }, 6), 1);
   const hp = (level) => sheetRules.derived({ ...character, level }, {}, unlockedFeatures(features, { ...character, level }), {}).metrics["Max HP"].total;
   assert.equal(hp(20) - hp(19), 26);
+});
+
+test("Oak's new subclass spell rules gate Summon and scale Blood spells separately", () => {
+  const { illusionist, bloodSpells } = require("./homebrew.js");
+  const { characterSpellDescription } = require("./character.js");
+  const herald = { className: "Songweaver", subclass: illusionist, level: 3, droppedSchool: "Wind" };
+  const summon = oakSpells.spells.find(({ name }) => name === "Summon Warrior");
+  assert.equal(availability(summon, herald), "known");
+  assert.equal(availability(summon, { ...herald, level: 2 }), null);
+  assert.equal(availability({ name: "Wind cantrip", school: "Wind", tier: 0 }, herald), null);
+  const gore = bloodSpells.find(({ name }) => name === "Gore");
+  assert.equal(gore.hitDieCost, 1);
+  assert.match(characterSpellDescription(gore, "Mage", [], 7), /Range: 6.*ignores armor/);
+  assert.match(characterSpellDescription(gore, "Mage", [], 11), /Range: 12.*ignores armor/);
 });
 
 test("Shaman is granted Summon; Desummon, mana, and extra Wounds use their own progression", () => {

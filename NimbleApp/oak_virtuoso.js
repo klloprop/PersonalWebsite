@@ -2,14 +2,14 @@
   "use strict";
 
   const sourceLabel = "Oak's Nimble Expansion";
-  const showAndTell = { name: "Show and tell", page: 24, level: 4,
+  const showAndTell = { name: "Show and tell", page: 40, level: 4,
     description: "You can swap Virtuoso choices by telling or creating stories during a Safe Rest." };
-  const feature = (level, name, description, choice = false, subclass = "", page = 23) =>
+  const feature = (level, name, description, choice = false, subclass = "", page = 39) =>
     ({ level, name, description, choice, subclass, page, sourceLabel });
   const core = [
     [1, "En Garde!", "Each melee hit adds 1 to your melee Primary Die rolls, up to DEX. A crit resets the bonus. Rushed Attacks do not benefit."],
     [1, "Devil's Tongue", "You can readily get rumors and information from townspeople."],
-    [2, "Stylish", "After a kill or crit you become Stylish. While Stylish, gain +KEY Speed, +KEY Defense, and Empowered KEY. You can end Stylish to make a free Opportunity Attack."],
+    [2, "Stylish", "After a kill or crit you become Stylish. While Stylish, gain +KEY Speed, +KEY Defense, and Empowered KEY. You can end Stylish at any time to make a free Opportunity Attack."],
     [2, "Dramatic Entry", "Become Stylish when you roll Initiative."],
     [5, "Duelist", "Ignore disadvantage on Opportunity Attacks."],
     [9, "Glamorous Tension", "Become Stylish when you become Bloodied or reach 0 HP."],
@@ -39,11 +39,11 @@
     ["Team up!", "Spend Stylish to give adjacent allies advantage on their next attacks."],
     ["Lunge", "Spend Stylish to add KEY to the Reach of your next attack."],
     ["Parkour!", "Spend Stylish to gain a climbing Speed through the end of your next turn."],
-    ["Parry", "When Defending, spend Stylish to add a roll of your weapon's damage dice to your Defense."],
+    ["Parry", "While Defending, spend Stylish to add a roll of your weapon's Primary Die to your Defense."],
     ["Precise Throw", "Spend Stylish to throw a melee weapon with Reach 4, or double its Thrown distance if it has that trait."],
     ["Sweep", "Spend Stylish. On a hit, your next attack makes its target Prone."],
     ["Surprise!", "Spend Stylish to Hide for free; leaving Hiding makes you Stylish again."]
-  ].map(([name, description]) => ({ name, description, page: 24, sourceLabel }));
+  ].map(([name, description]) => ({ name, description, page: 40, sourceLabel }));
 
   const lightning = "Art of the Lightning Dancer";
   const subclassFeatures = {
@@ -80,7 +80,7 @@
   };
   const subclasses = Object.keys(subclassFeatures);
   const features = [...core, ...Object.entries(subclassFeatures).flatMap(([subclass, entries]) =>
-    entries.map(([level, name, text, choice]) => feature(level, name, text, choice, subclass, 25)))
+    entries.map(([level, name, text, choice]) => feature(level, name, text, choice, subclass, 41)))
   ].sort((a, b) => a.level - b.level);
 
   const api = { subclasses, lightning, features, panache, notes: [showAndTell],

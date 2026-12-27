@@ -39,8 +39,8 @@ def add_expansion_flavor(classes: dict, homebrew: Path, blue_subclasses: str) ->
                 raise ValueError(f"Unexpected Blue subclass introduction: {subclass}, PDF page {page}")
             classes[name]["subclassFlavor"][subclass] = paragraph(intro)
 
-    with pymupdf.open(homebrew / "OaksNimbleExpansion.pdf") as oak:
-        for name, page in [("Conduit", 18), ("Virtuoso", 22), ("Homebrewer", 26), ("Shaman", 31), ("Sharpshooter", 35)]:
+    with pymupdf.open(homebrew / "OaksNimbleExpansion1.pdf") as oak:
+        for name, page in [("Conduit", 21), ("Homebrewer", 25), ("Shaman", 30), ("Sharpshooter", 34), ("Virtuoso", 38)]:
             blocks = text_blocks(oak[page - 1])
             heading, _, complexity, *body = blocks
             if heading != [name] or not complexity[0].startswith("Class Complexity:"):
