@@ -4438,7 +4438,8 @@
       input.setAttribute("aria-labelledby", title.id);
       content.append(title);
       if (compact && flavor) {
-        const intro = node("span", "create-card-flavor character-flavor", flavor);
+        const intro = node("span", "create-card-flavor character-flavor");
+        intro.append(node("span", "create-class-flavor", flavor));
         intro.id = `${title.id}-flavor`;
         input.setAttribute("aria-describedby", intro.id);
         content.append(intro);
@@ -4449,8 +4450,8 @@
         const badge = node("span", "expansion-badge", expansion);
         badge.dataset.expansion = expansion.toLowerCase();
         badge.id = `${title.id}-source`;
-        if (!compact) input.setAttribute("aria-labelledby", `${title.id} ${badge.id}`);
-        (compact ? description : content).append(badge);
+        input.setAttribute("aria-labelledby", `${title.id} ${badge.id}`);
+        title.after(badge);
       }
       if (!compact && flavor) description.append(node("span", "create-card-flavor character-flavor", flavor));
       if (summary) description.append(node("span", "create-card-summary", summary));
@@ -4463,13 +4464,21 @@
       label.append(input, content);
       if (compact) {
         card.append(label);
-        if (description.childElementCount) {
-          const details = node("details", "create-class-details");
-          const toggle = node("summary", "", "Gameplay details");
-          toggle.setAttribute("aria-label", `${name} gameplay details`);
-          details.append(toggle, description);
-          card.append(details);
-        }
+        description.id = `${title.id}-description`;
+        description.hidden = true;
+        const toggle = node("button", "school-button create-class-more", "More");
+        toggle.type = "button";
+        toggle.setAttribute("aria-controls", description.id);
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-label", `More about ${name}`);
+        toggle.addEventListener("click", () => {
+          const expanded = description.hidden;
+          description.hidden = !expanded;
+          toggle.textContent = expanded ? "Less" : "More";
+          toggle.setAttribute("aria-expanded", String(expanded));
+          toggle.setAttribute("aria-label", `${toggle.textContent} about ${name}`);
+        });
+        card.append(description, toggle);
       } else if (description.childElementCount) {
         description.id = `${title.id}-description`;
         input.setAttribute("aria-describedby", description.id);

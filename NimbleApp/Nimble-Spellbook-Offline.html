@@ -202,8 +202,21 @@ h1, h2, h3, p { margin-top: 0; }
 .create-card-group[data-choice="className"] .create-card-grid { align-items: start; }
 .create-card-group[data-choice="className"] .create-card { display: block; padding: 7px 9px; cursor: default; }
 .create-class-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; cursor: pointer; }
-.create-class-details { margin: 4px 0 0 21px; }
-.create-class-details > summary { color: var(--muted); font-size: .85rem; cursor: pointer; }
+.create-class-flavor { display: block; }
+.create-card:has(> .create-class-more[aria-expanded="false"]) .create-class-flavor {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
+.create-class-choice + .create-card-description { margin-inline-start: 21px; }
+.create-class-choice + .create-card-description[hidden] { display: none; }
+.create-card > .create-class-more {
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px;
+  width: 100%; min-height: 44px; margin: 4px 0 0; font-weight: 700;
+}
+.create-class-more::after {
+  content: ""; width: 8px; height: 8px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.create-class-more[aria-expanded="true"]::after { transform: rotate(225deg); }
 .create-card:has(input:focus-visible) { outline: 2px solid var(--focus, var(--red)); outline-offset: 1px; }
 .create-card-description, .create-card-flavor, .create-card-summary, .create-card-rule { display: block; margin-top: 4px; }
 .character-flavor {
@@ -10831,7 +10844,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       input.setAttribute("aria-labelledby", title.id);
       content.append(title);
       if (compact && flavor) {
-        const intro = node("span", "create-card-flavor character-flavor", flavor);
+        const intro = node("span", "create-card-flavor character-flavor");
+        intro.append(node("span", "create-class-flavor", flavor));
         intro.id = `${title.id}-flavor`;
         input.setAttribute("aria-describedby", intro.id);
         content.append(intro);
@@ -10842,8 +10856,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         const badge = node("span", "expansion-badge", expansion);
         badge.dataset.expansion = expansion.toLowerCase();
         badge.id = `${title.id}-source`;
-        if (!compact) input.setAttribute("aria-labelledby", `${title.id} ${badge.id}`);
-        (compact ? description : content).append(badge);
+        input.setAttribute("aria-labelledby", `${title.id} ${badge.id}`);
+        title.after(badge);
       }
       if (!compact && flavor) description.append(node("span", "create-card-flavor character-flavor", flavor));
       if (summary) description.append(node("span", "create-card-summary", summary));
@@ -10856,13 +10870,21 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       label.append(input, content);
       if (compact) {
         card.append(label);
-        if (description.childElementCount) {
-          const details = node("details", "create-class-details");
-          const toggle = node("summary", "", "Gameplay details");
-          toggle.setAttribute("aria-label", `${name} gameplay details`);
-          details.append(toggle, description);
-          card.append(details);
-        }
+        description.id = `${title.id}-description`;
+        description.hidden = true;
+        const toggle = node("button", "school-button create-class-more", "More");
+        toggle.type = "button";
+        toggle.setAttribute("aria-controls", description.id);
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-label", `More about ${name}`);
+        toggle.addEventListener("click", () => {
+          const expanded = description.hidden;
+          description.hidden = !expanded;
+          toggle.textContent = expanded ? "Less" : "More";
+          toggle.setAttribute("aria-expanded", String(expanded));
+          toggle.setAttribute("aria-label", `${toggle.textContent} about ${name}`);
+        });
+        card.append(description, toggle);
       } else if (description.childElementCount) {
         description.id = `${title.id}-description`;
         input.setAttribute("aria-describedby", description.id);
