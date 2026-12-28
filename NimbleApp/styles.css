@@ -6,9 +6,17 @@
   --rule: #cbb8a4;
   --paper: #f6f0e5;
   --red: #993e30;
+  --scrollbar-thumb: #8b6914;
+  --image-Interpose: var(--image-Interpose_light);
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-* { box-sizing: border-box; }
+:root.dark {
+  --scrollbar-thumb: #c4a35a;
+  --image-Interpose: var(--image-Interpose_dark);
+}
+
+* { box-sizing: border-box; scrollbar-width: thin; }
 html, body { touch-action: manipulation; }
 body {
   margin: 0;

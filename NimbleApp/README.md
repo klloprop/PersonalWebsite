@@ -296,7 +296,9 @@ Edit `width` and `height` for size and `top`, `left`, or `inset-inline-*` for
 position. The bandage and wounds also have overrides in the 720px media query.
 The five standard Actions card icons are sized separately in the
 `my-tab-actions` rules in [styles.css](./styles.css).
-The Opportunity Attack card in Reactions uses `OpportunityAttack.png`.
+Reactions uses `Interpose_light.png` or `Interpose_dark.png` for Interpose,
+`HelpIcon.png` for Help, and `OpportunityAttack.png` for Opportunity Attack.
+The wizard and other scrollable areas in Nimble use thin, theme-matched gold scrollbars.
 These icons use PNGs from the Tavern's `public/images/NimbleSheet` folder.
 Increasing their CSS size does not add detail. For sharper artwork at the same
 size, replace the PNGs with higher-resolution originals using the same names,
