@@ -323,7 +323,7 @@ level selector still works for imported characters. Conditional effects and
 unmodeled bonuses can be applied manually.
 
 To refresh the offline file after changing the app, class sheets, or spell
-database, install PyMuPDF and run `py -m NimbleApp.build_offline` from the
+database, install the dependencies in `requirements.txt` and run `py -m NimbleApp.build_offline` from the
 repository root. The build reads the Library's `CharacterOptions` PDFs directly.
 Only share the file if you have permission to share the included material.
 

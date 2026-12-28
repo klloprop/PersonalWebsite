@@ -6,7 +6,10 @@ import sqlite3
 from base64 import b64encode
 from contextlib import closing
 from html import escape
+from io import BytesIO
 from pathlib import Path
+
+from PIL import Image
 
 from NimbleApp.class_features import feature_index
 from NimbleApp.expansion_flavor import add_expansion_flavor
@@ -67,8 +70,15 @@ def build() -> str:
     for path in sorted((image_dir / "Class_Icons").glob("*.png")):
         name, theme = path.stem.lower().rsplit("_", 1)
         selector = ":root.dark " if theme == "dark" else ""
-        css += (f'\n{selector}[data-class-emblem="{name}"]'
-                f'{{background-image:url(data:image/png;base64,{b64encode(path.read_bytes()).decode("ascii")});}}')
+        full = b64encode(path.read_bytes()).decode("ascii")
+        with Image.open(path) as image, BytesIO() as buffer:
+            preview = image.convert("RGBA")
+            preview.thumbnail((64, 64), Image.Resampling.LANCZOS)
+            preview.save(buffer, format="PNG")
+            small = b64encode(buffer.getvalue()).decode("ascii")
+        css += (f'\n{selector}[data-class-emblem="{name}"]{{'
+                f'--class-emblem-full:url(data:image/png;base64,{full});'
+                f'--class-emblem-small:url(data:image/png;base64,{small});}}')
     scripts = "\n".join(
         f"<script{ ' id=\"offline-character-script\"' if filename == 'my_character.js' else ''}>\n{(ROOT / filename).read_text(encoding='utf-8')}\n</script>"
         for filename in ("homebrew.js", "oak_spells.js", "oak_conduit.js", "oak_homebrewer.js", "oak_shaman.js", "oak_sharpshooter.js",
