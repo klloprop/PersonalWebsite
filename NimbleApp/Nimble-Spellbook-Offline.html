@@ -201,17 +201,19 @@ h1, h2, h3, p { margin-top: 0; }
 .create-card input { margin: .25em 0 0; accent-color: var(--red); cursor: pointer; }
 .create-card-group[data-choice="className"] .create-card-grid { align-items: start; }
 .create-card-group[data-choice="className"] .create-card { display: block; padding: 7px 9px; cursor: default; }
-.create-class-choice { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; cursor: pointer; }
+.create-class-choice { display: block; position: relative; cursor: pointer; }
+.create-class-choice > input {
+  position: absolute; width: 1px; height: 1px; margin: 0; clip-path: inset(50%);
+}
 .class-emblem {
-  display: inline-block; flex: none; width: 32px; height: 32px;
+  display: inline-block; flex: none;
   vertical-align: middle; background: center / contain no-repeat;
 }
-.create-class-choice .class-emblem { margin-inline-end: 6px; }
+.create-class-choice .class-emblem { width: 64px; height: 64px; margin-inline-end: 6px; }
 .create-class-flavor { display: block; }
 .create-card:has(> .create-class-more[aria-expanded="false"]) .create-class-flavor {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
 }
-.create-class-choice + .create-card-description { margin-inline-start: 21px; }
 .create-class-choice + .create-card-description[hidden] { display: none; }
 .create-card > .create-class-more {
   display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2px;
@@ -248,7 +250,8 @@ h1, h2, h3, p { margin-top: 0; }
   margin-block: 0 6px; background: var(--play-fill); color: var(--play-text); white-space: normal;
   display: flex; align-items: flex-start; gap: 8px;
 }
-.sheet-flavor-body { flex: 1; min-width: 0; }
+.sheet-flavor > .class-emblem { width: 128px; height: 128px; }
+.sheet-flavor-body { flex: 1; min-width: 0; text-align: start; }
 .sheet-flavor p { margin: 0; white-space: pre-line; }
 .sheet-flavor textarea { text-align: inherit; }
 .sheet-flavor-controls { margin-block-start: 4px; }
@@ -1709,7 +1712,6 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         <h2 id="my-play-mode-title" class="play-mode-title">Exploration</h2>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
           <div id="my-sheet-flavor" class="character-flavor sheet-flavor" hidden>
-            <span id="my-flavor-emblem" class="class-emblem" aria-hidden="true" hidden></span>
             <div class="sheet-flavor-body">
               <p id="my-flavor-copy" class="ability-inline-display"></p>
               <textarea id="my-flavor-text" class="ability-inline-edit ability-inline-rules" aria-label="Flavour text" rows="3" maxlength="4000"></textarea>
@@ -1718,6 +1720,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
                 <button type="button" class="school-button" id="my-flavor-toggle" aria-label="Hide flavour">Hide</button>
               </div>
             </div>
+            <span id="my-flavor-emblem" class="class-emblem" aria-hidden="true" hidden></span>
           </div>
           <div id="my-encounter" class="play-encounter-buttons" role="group" aria-label="Encounter" hidden>
             <button id="my-encounter-start" type="button">Start encounter</button>
