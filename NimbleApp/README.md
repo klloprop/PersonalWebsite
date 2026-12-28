@@ -221,7 +221,7 @@ traits, starting arrays, and equipment. Only the wizard body scrolls.
 At level 3, **Compare subclasses** shows flavour from the Core class sheets and
 Blue's Codex wherever the PDFs provide a dedicated passage, both when levelling
 up and in **Feature Choices**. Exploration shows the selected
-subclass's flavour alongside the class emblem, or the class's flavour if none is selected, including the Blue and
+subclass's flavour to the right of the vertically centered class emblem, or the class's flavour if none is selected, including the Blue and
 Oak class introductions. Entries without a dedicated passage stay blank unless
 you add your own.
 In **Override & Edit**, edit flavour directly in its box at the top of
