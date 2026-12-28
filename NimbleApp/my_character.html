@@ -264,11 +264,14 @@
         <h2 id="my-play-mode-title" class="play-mode-title">Exploration</h2>
         <section id="my-play-panel" role="tabpanel" aria-labelledby="my-tab-exploration">
           <div id="my-sheet-flavor" class="character-flavor sheet-flavor" hidden>
-            <p id="my-flavor-copy" class="ability-inline-display"></p>
-            <textarea id="my-flavor-text" class="ability-inline-edit ability-inline-rules" aria-label="Flavour text" rows="3" maxlength="4000"></textarea>
-            <div class="ability-inline-edit sheet-flavor-controls">
-              <button type="button" class="school-button" id="my-flavor-reset" aria-label="Restore original flavour">Restore original</button>
-              <button type="button" class="school-button" id="my-flavor-toggle" aria-label="Hide flavour">Hide</button>
+            <span id="my-flavor-emblem" class="class-emblem" aria-hidden="true" hidden></span>
+            <div class="sheet-flavor-body">
+              <p id="my-flavor-copy" class="ability-inline-display"></p>
+              <textarea id="my-flavor-text" class="ability-inline-edit ability-inline-rules" aria-label="Flavour text" rows="3" maxlength="4000"></textarea>
+              <div class="ability-inline-edit sheet-flavor-controls">
+                <button type="button" class="school-button" id="my-flavor-reset" aria-label="Restore original flavour">Restore original</button>
+                <button type="button" class="school-button" id="my-flavor-toggle" aria-label="Hide flavour">Hide</button>
+              </div>
             </div>
           </div>
           <div id="my-encounter" class="play-encounter-buttons" role="group" aria-label="Encounter" hidden>

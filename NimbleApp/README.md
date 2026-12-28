@@ -214,14 +214,14 @@ portraits saved as a square can be edited within that crop;
 replace them with the original to recover detail or pixels outside the crop.
 Common and eligible ancestry languages are listed automatically; add other
 languages manually. The creation wizard uses a responsive grid of selectable
-cards. Class cards show the name, an Oak or Blue badge where applicable, and
+cards. Class cards show the name, a theme-matched emblem, an Oak or Blue badge where applicable, and
 up to four lines of flavor. Select **More** to see the full flavor, starting
 stats, and level-1 rules. Other steps show ancestry and background
 traits, starting arrays, and equipment. Only the wizard body scrolls.
 At level 3, **Compare subclasses** shows flavour from the Core class sheets and
 Blue's Codex wherever the PDFs provide a dedicated passage, both when levelling
 up and in **Feature Choices**. Exploration shows the selected
-subclass's flavour, or the class's if none is selected, including the Blue and
+subclass's flavour alongside the class emblem, or the class's flavour if none is selected, including the Blue and
 Oak class introductions. Entries without a dedicated passage stay blank unless
 you add your own.
 In **Override & Edit**, edit flavour directly in its box at the top of

@@ -64,6 +64,11 @@ def build() -> str:
         f"--image-{path.stem}:url(data:image/png;base64,{b64encode(path.read_bytes()).decode('ascii')});"
         for path in images
     ) + "}"
+    for path in sorted((image_dir / "Class_Icons").glob("*.png")):
+        name, theme = path.stem.lower().rsplit("_", 1)
+        selector = ":root.dark " if theme == "dark" else ""
+        css += (f'\n{selector}[data-class-emblem="{name}"]'
+                f'{{background-image:url(data:image/png;base64,{b64encode(path.read_bytes()).decode("ascii")});}}')
     scripts = "\n".join(
         f"<script{ ' id=\"offline-character-script\"' if filename == 'my_character.js' else ''}>\n{(ROOT / filename).read_text(encoding='utf-8')}\n</script>"
         for filename in ("homebrew.js", "oak_spells.js", "oak_conduit.js", "oak_homebrewer.js", "oak_shaman.js", "oak_sharpshooter.js",

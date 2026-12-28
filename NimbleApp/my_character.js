@@ -4387,6 +4387,11 @@
   const defaultSheetFlavor = ({ className, subclass }) =>
     subclass ? subclassFlavor(className, subclass) : defaultClassFlavor(className);
 
+  const classEmblemKey = (name) => ({
+    "Manawright (Artificer)": "manawright",
+    "The Cheat": "cheat"
+  }[name] ?? name.toLowerCase());
+
   function renderSheetFlavor(current) {
     const { className, subclass } = current;
     const custom = sheet[flavorKey(current)];
@@ -4400,6 +4405,9 @@
     const toggle = byId("my-flavor-toggle");
     toggle.textContent = hidden ? "Reveal" : "Hide";
     toggle.setAttribute("aria-label", `${toggle.textContent} flavour`);
+    const emblem = byId("my-flavor-emblem");
+    emblem.dataset.classEmblem = classEmblemKey(className);
+    emblem.hidden = !className;
     byId("my-flavor-copy").textContent = text;
     byId("my-sheet-flavor").classList.toggle("sheet-flavor-hidden", hidden);
     updateSheetFlavorVisibility();
@@ -4436,6 +4444,12 @@
       const title = node("strong", "", name);
       title.id = `${input.name}-${grid.childElementCount}`;
       input.setAttribute("aria-labelledby", title.id);
+      if (compact) {
+        const emblem = node("span", "class-emblem");
+        emblem.dataset.classEmblem = classEmblemKey(name);
+        emblem.setAttribute("aria-hidden", "true");
+        content.append(emblem);
+      }
       content.append(title);
       if (compact && flavor) {
         const intro = node("span", "create-card-flavor character-flavor");
