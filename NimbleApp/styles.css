@@ -8,12 +8,14 @@
   --red: #993e30;
   --scrollbar-thumb: #8b6914;
   --image-Interpose: var(--image-Interpose_light);
+  --image-Help: var(--image-HelpIcon);
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
 :root.dark {
   --scrollbar-thumb: #c4a35a;
   --image-Interpose: var(--image-Interpose_dark);
+  --image-Help: var(--image-HelpIcon_dark);
 }
 
 * { box-sizing: border-box; scrollbar-width: thin; }
@@ -726,6 +728,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-point[aria-pressed="true"] + .play-point[aria-pressed="true"]::before { opacity: 1; }
 .play-cards, .play-body .character-feature-list { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .play-action-card { display: flex; gap: 8px; align-items: center; padding: 10px; }
+#my-heroic-actions > .play-action-card > .play-icon { width: 64px; height: 64px; }
 .play-action-card :is(h4, p) { margin: 0; }
 .play-action-card p { margin-top: 2px; font-size: .9rem; }
 .play-action-card:has(> .play-cast-popup) { position: relative; }

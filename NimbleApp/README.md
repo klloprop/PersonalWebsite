@@ -294,10 +294,11 @@ In [styles.css](./styles.css), look for `.play-hp > .play-icon` (HP),
 `.play-dice-hint > .play-icon` (the bandage), and `#my-play-wounds > .play-icon`.
 Edit `width` and `height` for size and `top`, `left`, or `inset-inline-*` for
 position. The bandage and wounds also have overrides in the 720px media query.
-The five standard Actions card icons are sized separately in the
-`my-tab-actions` rules in [styles.css](./styles.css).
+The standard Actions and Reactions card icons are sized together in the
+`my-heroic-actions` rules in [styles.css](./styles.css).
 Reactions uses `Interpose_light.png` or `Interpose_dark.png` for Interpose,
-`HelpIcon.png` for Help, and `OpportunityAttack.png` for Opportunity Attack.
+`HelpIcon.png` or `HelpIcon_dark.png` for Help, and `OpportunityAttack.png`
+for Opportunity Attack.
 The wizard and other scrollable areas in Nimble use thin, theme-matched gold scrollbars.
 These icons use PNGs from the Tavern's `public/images/NimbleSheet` folder.
 Increasing their CSS size does not add detail. For sharper artwork at the same

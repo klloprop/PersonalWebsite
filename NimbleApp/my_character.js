@@ -1984,7 +1984,7 @@
         ["Defend", "Reduce damage from an incoming attack by your Defense. Critical hits ignore Defense.", "ShieldIcon"],
         ["Interpose", "When a creature within Reach 2 is hit, enter its space and take the hit instead. It moves to an adjacent space.", "Interpose"],
         ["Opportunity Attack", "Make a melee attack with disadvantage against an adjacent creature that willingly moves away.", "OpportunityAttack"],
-        ["Help", "Explain how you can help an ally reroll. The GM may require a check. Only one Help per roll.", "HelpIcon"]
+        ["Help", "Explain how you can help an ally reroll. The GM may require a check. Only one Help per roll.", "Help"]
       ]
     };
     function abilityModes({ activation = "", description = "", name = "", category, formRank }) {
