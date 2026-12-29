@@ -2435,13 +2435,20 @@
     }
     kind.value = item?.kind || "item";
     let base = "";
-    const template = node("details", "inventory-templates");
-    const templateSummary = node("summary");
+    const catalog = node("section", "inventory-templates");
+    const catalogTitle = node("h4", "", "Catalog items");
+    catalogTitle.id = "my-item-catalog-title";
+    catalog.setAttribute("aria-labelledby", catalogTitle.id);
     const templateList = node("div", "inventory-template-list");
+    const catalogHint = node("p", "character-note");
+    catalog.append(catalogTitle, catalogHint, templateList);
+    const itemDetails = node("section", "inventory-item-details");
+    const itemTitle = node("h4");
+    itemTitle.id = "my-item-details-title";
+    itemDetails.setAttribute("aria-labelledby", itemTitle.id);
     const proficiencyNotice = node("p", "inventory-proficiency-warning");
     proficiencyNotice.hidden = true;
     proficiencyNotice.setAttribute("role", "status");
-    template.append(templateSummary, templateList);
     const name = node("input");
     name.required = true;
     name.maxLength = 120;
@@ -2518,23 +2525,40 @@
       dice.disabled = diceField.hidden;
       dice.placeholder = diceField.hidden ? "" : catalogValue[0];
     }
-    function renderProficiencyPreview() {
-      const warned = Boolean(base || name.value.trim()) && notProficient(base, name.value.trim());
+    function renderItemPreview() {
+      const itemName = name.value.trim();
+      itemTitle.textContent = itemName || (kind.value === "armor" ? "Custom armor" : `Custom ${itemKinds[kind.value].toLowerCase()}`);
+      const warned = Boolean(base || itemName) && notProficient(base, itemName);
       proficiencyNotice.hidden = !warned;
       proficiencyNotice.textContent = warned ? proficiencyWarning : "";
-      templateSummary.classList.toggle("inventory-template-untrained", warned);
+    }
+    function resetTemplateControls() {
+      defense.value = dice.value = "";
+      upgrades = [];
+      focusSpell = "";
+    }
+    function renderTemplateControls() {
+      for (const choice of templateList.querySelectorAll("button")) {
+        choice.setAttribute("aria-pressed", String(choice.value === base));
+      }
+      updateStats();
+      renderCrafting();
+      renderItemPreview();
     }
     function updateTemplates(selected = "") {
       const options = Object.keys(itemCatalog[kind.value] || {}).filter((key) => key && key !== "Custom" &&
         (key === selected || ((!Object.hasOwn(homebrew.oakEquipment, key) || sourceVisible(homebrew.oak)) &&
           (!Object.hasOwn(sheetRules.firearms, key) || sourceVisible(homebrew.blue) || classSelect.value === "Engineer"))));
       base = options.includes(selected) ? selected : "";
+      catalogHint.textContent = options.length
+        ? "Choose a template or start with a custom item."
+        : "No preset items in this catalog. Enter your own details below.";
       const sourceFor = (key) => Object.hasOwn(sheetRules.firearms, key) ? homebrew.blue
         : Object.hasOwn(homebrew.oakEquipment, key) ? homebrew.oak : "";
       const choices = ["", ...options].map((key) => {
         const option = markOption(node("button", "school-button inventory-template"), key || "Custom", sourceFor(key));
         option.type = "button";
-        option.setAttribute("aria-pressed", String(key === base));
+        option.value = key;
         if (key && notProficient(key, key)) {
           option.classList.add("inventory-template-untrained");
           option.setAttribute("aria-description", proficiencyWarning);
@@ -2543,54 +2567,46 @@
           option.append(reason);
         }
         option.addEventListener("click", () => {
+          if (key === base) return;
           if (key) name.value = key;
+          else if (name.value === base) name.value = "";
           name.setCustomValidity("");
-          defense.value = dice.value = "";
-          upgrades = [];
-          focusSpell = "";
-          template.open = false;
-          updateTemplates(key);
-          templateSummary.focus({ preventScroll: true });
+          base = key;
+          resetTemplateControls();
+          renderTemplateControls();
         });
         return option;
       });
       templateList.replaceChildren(...choices);
-      const source = homebrew.sourceLabel(sourceFor(base));
-      templateSummary.textContent = `Catalog template: ${base || "Custom"}${source ? ` · ${source}` : ""}`;
-      template.hidden = !options.length;
-      updateStats();
-      renderCrafting();
-      renderProficiencyPreview();
+      renderTemplateControls();
     }
     updateTemplates(item?.base || "");
     defense.value = item?.defense ?? "";
     dice.value = item?.dice || "";
     kind.addEventListener("change", () => {
-      template.open = false;
-      defense.value = dice.value = "";
-      upgrades = [];
-      focusSpell = "";
+      if (name.value === base) name.value = "";
+      name.setCustomValidity("");
+      resetTemplateControls();
       updateTemplates();
+      templateList.scrollTop = 0;
     });
     noProficiencyRequired.addEventListener("change", () => updateTemplates(base));
-    template.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !template.open) return;
-      event.preventDefault();
-      template.open = false;
-      templateSummary.focus({ preventScroll: true });
-    });
     name.addEventListener("input", () => {
       name.setCustomValidity("");
-      renderProficiencyPreview();
+      renderItemPreview();
     });
     const save = node("button", "school-button active", item ? "Save item" : "Add item");
+    save.type = "submit";
     const cancel = inventoryButton("Cancel", () => {
       closeItemEditor();
       (byId(`my-item-edit-${index}`) || itemAdd).focus();
     });
-    form.append(sheetGrid(field("Type", kind), template), proficiencyNotice,
+    const actions = node("div", "inventory-editor-actions");
+    actions.append(cancel, save);
+    itemDetails.append(itemTitle, proficiencyNotice,
       sheetGrid(field("Item name", name), defenseField, diceField), crafting,
-      field("Item notes (not calculated)", notes), proficiencyOverride, save, cancel);
+      field("Item notes (not calculated)", notes), proficiencyOverride);
+    form.append(field("Catalog", kind), catalog, itemDetails, actions);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       if (!name.value.trim()) {
@@ -2617,7 +2633,7 @@
     itemEditor.hidden = false;
     itemAdd.setAttribute("aria-expanded", "true");
     form.scrollIntoView({ block: "nearest" });
-    name.focus({ preventScroll: true });
+    (item ? name : kind).focus({ preventScroll: true });
   }
   itemAdd.addEventListener("click", () => openItemEditor(sheetTotals.items.length));
   byId("my-starting-gear").addEventListener("click", () => {

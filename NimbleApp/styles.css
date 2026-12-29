@@ -791,21 +791,31 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .inventory-proficiencies h4 { margin: 0; }
 #my-proficiency-edit { margin-inline-start: auto; min-height: 28px; min-width: 54px; padding: 4px 8px; }
 #my-sheet-proficiencies dd { overflow-wrap: anywhere; }
-.inventory-editor { display: grid; gap: 8px; margin-block: 8px; padding: 10px; border: 1px solid var(--rule); border-radius: 8px; }
-.inventory-editor > button { justify-self: start; }
-.inventory-templates { min-width: 0; align-self: center; }
-.inventory-templates > summary {
-  padding: 7px 9px; border: 1px solid var(--play-line); border-radius: 6px;
-  background: var(--play-fill); color: var(--play-text); cursor: pointer; overflow-wrap: anywhere;
+.inventory-editor {
+  display: grid; gap: 12px; margin-block: 8px; padding: 12px;
+  border: 1px solid var(--play-line); border-radius: 8px;
 }
-.inventory-template-list { display: grid; gap: 4px; max-height: 16rem; overflow: auto; padding: 6px; }
+.inventory-editor > .sheet-control { margin: 0; max-width: 20rem; font-weight: bold; }
+.inventory-templates, .inventory-item-details { display: grid; gap: 6px; min-width: 0; }
+.inventory-templates h4, .inventory-item-details h4, .inventory-templates .character-note { margin: 0; }
+.inventory-item-details { border-block-start: 1px solid var(--play-line); padding-block-start: 10px; }
+.inventory-item-details h4 { font-size: 1.13rem; overflow-wrap: anywhere; }
+.inventory-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.inventory-template-list {
+  display: grid; gap: 4px; max-height: 15rem; overflow: auto; padding: 6px;
+  overscroll-behavior: contain; border: 1px solid var(--rule); border-radius: 6px;
+}
 .inventory-template-list .inventory-template {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px;
-  text-align: start; border-radius: 5px; color: var(--play-text);
+  text-align: start; border-radius: 5px; color: var(--play-text); background-color: var(--play-fill);
+  overflow-wrap: anywhere;
 }
-.inventory-editor .inventory-template-untrained {
+.inventory-template-list .inventory-template-untrained {
   --interaction-surface: var(--attack-damage); --interaction-accent: var(--attack-damage);
-  background: var(--attack-damage);
+  background-color: var(--attack-damage);
+}
+.inventory-template[aria-pressed="true"] {
+  border-color: var(--play-line); box-shadow: inset 3px 0 var(--play-line);
 }
 .inventory-template-reason { font-weight: normal; visibility: hidden; }
 .inventory-template:is(:hover, :focus-visible) .inventory-template-reason { visibility: visible; }
