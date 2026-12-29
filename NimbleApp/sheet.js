@@ -56,7 +56,41 @@
     "Rusty Mail": [6, "DEX", 2], "Chain Shirt": [9, "DEX", 2], "Scale Mail": [12, "DEX", 2], Dragonscale: [15, "DEX", 2],
     "Rusty Plate": [10], "Half Plate": [14], "Full Plate": [18], "Adamantine Plate": [22], Custom: [0]
   };
+  const armorCategories = {
+    "Armor Prototype": "Invention",
+    "Adventurer’s Garb": "Cloth", "Minor Cloth Enchantment": "Cloth", "Major Cloth Enchantment": "Cloth", "Epic Cloth Enchantment": "Cloth",
+    "Cheap Hides": "Leather", "Ox Hide": "Leather", "Hard Leather": "Leather", Wyrmhide: "Leather",
+    "Rusty Mail": "Mail", "Chain Shirt": "Mail", "Scale Mail": "Mail", Dragonscale: "Mail",
+    "Rusty Plate": "Plate", "Half Plate": "Plate", "Full Plate": "Plate", "Adamantine Plate": "Plate"
+  };
+  const classProficiencies = {
+    "Manawright (Artificer)": ["Inventions", "Inventions"],
+    Berserker: ["None", "STR weapons"],
+    Commander: ["Mail, shields", "All weapons"],
+    Hexbinder: ["Cloth", "Blades, wands"],
+    Hunter: ["Leather", "DEX weapons"],
+    Mage: ["Cloth", "Blades, staves, wands"],
+    Oathsworn: ["All armor", "Melee STR weapons"],
+    Psion: ["Cloth", "None"],
+    Revenant: ["All armor", "Two-handed melee weapons"],
+    Shadowmancer: ["Cloth", "Blades, wands"],
+    Shepherd: ["Mail, shields", "STR weapons, wands"],
+    Songweaver: ["Cloth, leather", "DEX weapons, wands"],
+    Stormshifter: ["Cloth or leather", "Staves, wands"],
+    "The Cheat": ["Leather", "DEX weapons"],
+    Zephyr: ["None", "Melee weapons, unarmed strikes"],
+    Engineer: ["Leather, shields", "Firearms, kits, gadgets"],
+    Specter: ["Cloth", "Blades, wands, staves"],
+    Conduit: ["Cloth", "One-handed weapons"],
+    Homebrewer: ["Mail", "Daggers"],
+    Shaman: ["Leather", "Maces, staves, wands"],
+    Sharpshooter: ["Leather", "DEX weapons"],
+    Virtuoso: ["Leather", "DEX weapons"]
+  };
   const shields = { "": 0, "Wooden Buckler": 2, "Iron Shield": 4, "Tower Shield": 6, "Dragon Shield": 8 };
+  const proficiencyImplements = { wand: "Wand", kit: "Weapon kit", gadget: "Gadget" };
+  const itemKinds = { item: "Item", weapon: "Weapon", armor: "Wearable / armor", shield: "Shield", focus: "Spellcasting focus",
+    ...proficiencyImplements };
   const firearms = Object.fromEntries(blueClasses.Engineer.catalogs.Firearms.map((entry) => [entry.name, entry]));
   const weapons = {
     "Unarmed Strike": ["1d4", "STR", "Reach 1"], Dagger: ["1d4", "DEX", "Reach 1, Thrown 4, Light"],
@@ -213,12 +247,74 @@
     return { armor, shield, weapons, inventory };
   }
 
+  function proficiencies(className, sheet) {
+    return classProficiencies[className].map((starting, index) => {
+      const key = index === 0 ? "armorProficiencies" : "weaponProficiencies";
+      const label = index === 0 ? "Armor & shields" : "Weapons & implements";
+      return { key, label, starting, known: sheet[key]?.trim() || starting };
+    });
+  }
+
+  function itemCategory({ kind, base }) {
+    const oak = Object.hasOwn(homebrew.oakEquipment, base) && homebrew.oakEquipment[base];
+    if (oak && oak.kind === kind && oak.type) return oak.type;
+    if (kind === "armor" && Object.hasOwn(armorCategories, base)) return armorCategories[base];
+    if (kind !== "weapon" || !Object.hasOwn(weapons, base)) return "";
+    if (base === "Unarmed Strike") return "Unarmed";
+    if (Object.hasOwn(firearms, base) || /\bMisfire\b/.test(weapons[base][2])) return "Firearm";
+    return /(?:^|, )Range \d/.test(weapons[base][2]) ? "Ranged" : "Melee";
+  }
+
+  const proficiencyToken = (text) => text.trim().toLowerCase()
+    .replace(/\b(?:two|2)[ -]handed\b/g, "two-handed")
+    .replace(/\b(?:one|1)[ -]handed\b/g, "one-handed")
+    .replace(/\barmour\b/g, "armor").replace(/\bstaves\b/g, "staff")
+    .replace(/\bswords\b/g, "sword").replace(/s$/, "");
+
+  function needsProficiencyWarning(item, proficiencies) {
+    const { equipped, noProficiencyRequired, kind, base, name } = item;
+    const implement = Object.hasOwn(proficiencyImplements, kind);
+    if (!equipped || noProficiencyRequired === true || (!implement && !["armor", "shield", "weapon"].includes(kind))) return false;
+    const category = itemCategory(item);
+    const weapon = implement || kind === "weapon" || category === "Dagger";
+    const known = proficiencies.find(({ key }) => key === (weapon ? "weaponProficiencies" : "armorProficiencies")).known;
+    const groups = [base, name];
+    if (implement) {
+      groups.push(kind, proficiencyImplements[kind]);
+    } else if (!weapon) {
+      if (kind === "shield") groups.push("Shield");
+      else groups.push("All armor", category, category && `${category} armor`);
+    } else if (category === "Unarmed") groups.push("Unarmed", "Unarmed strike");
+    else {
+      const template = category === "Dagger" ? "Dagger" : base;
+      const [, stat, traits] = Object.hasOwn(weapons, template) ? weapons[template] : [];
+      const melee = category === "Melee" || category === "Dagger";
+      groups.push("All weapons", melee ? "Melee weapons" : category && `${category} weapons`, category, template);
+      for (const ability of stat?.split("/") || []) {
+        groups.push(`${ability} weapons`);
+        if (melee) groups.push(`Melee ${ability} weapons`);
+      }
+      if (traits) {
+        const twoHanded = /\bTwo-handed\b/i.test(traits) || template === "Longsword";
+        if (twoHanded && melee) groups.push("Two-handed melee weapons", "Two-handed melee");
+        if (!twoHanded) groups.push("One-handed weapons");
+      }
+      const catalogName = template || name;
+      if (/dagger|sword|rapier|sickle|glaive/i.test(catalogName)) groups.push("Blade");
+      const namedGroups = catalogName.match(/\b(?:mace|staff|wand|kit|gadget|hammer)s?\b/gi);
+      if (namedGroups) groups.push(...namedGroups);
+      if (catalogName === "Weapon Prototype") groups.push("Invention");
+    }
+    const allowed = new Set(groups.filter(Boolean).map(proficiencyToken));
+    return !known.split(/[,;\n]|\s+(?:or|and)\s+/i).map(proficiencyToken).some((token) => token !== "none" && allowed.has(token));
+  }
+
   function inventoryItems(sheet) {
     if (sheet.inventoryVersion === "1") {
       return Object.entries(sheet).filter(([key]) => /^item:\d+$/.test(key)).flatMap(([key, value]) => {
         try {
           const item = JSON.parse(value);
-          if (item && typeof item.name === "string" && ["armor", "shield", "weapon", "focus", "item"].includes(item.kind)) return [item];
+          if (item && typeof item.name === "string" && Object.hasOwn(itemKinds, item.kind)) return [item];
         } catch (error) {
           console.warn(`Could not read inventory ${key}.`, error);
           return [];
@@ -239,8 +335,9 @@
   function equipInventoryItem(items, index) {
     const item = items[index];
     if (!item || item.kind === "item") return items;
+    const exclusive = ["armor", "shield", "focus"].includes(item.kind);
     return items.map((other, at) => at === index ? { ...other, equipped: !item.equipped }
-      : !item.equipped && item.kind !== "weapon" && item.kind === other.kind && other.equipped
+      : !item.equipped && exclusive && item.kind === other.kind && other.equipped
         ? { ...other, equipped: false } : other);
   }
 
@@ -582,7 +679,7 @@
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, number, baseArray, startingGear, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, startingGear, proficiencies, itemCategory, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

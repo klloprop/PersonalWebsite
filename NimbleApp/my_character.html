@@ -306,6 +306,13 @@
           <summary>Edit inventory capacity</summary>
           <div id="my-sheet-capacity"></div>
         </details>
+        <h4>Known proficiencies</h4>
+        <dl id="my-sheet-proficiencies" class="sheet-traits"></dl>
+        <details class="character-options sheet-inline-override">
+          <summary>Edit proficiencies</summary>
+          <div id="my-proficiency-fields" class="sheet-grid"></div>
+          <p class="character-note">Starting proficiencies come from your class. Edit them for later features or house rules. Clear a field to use the class default, or enter "None" to override it.</p>
+        </details>
         <h4>Equipped</h4>
         <ul class="sheet-equipment" id="my-sheet-equipped"></ul>
         <div class="sheet-panel-heading">
@@ -328,6 +335,11 @@
         </section>
       </div>
     </section>
+    <dialog id="my-warning-dialog" role="alertdialog" aria-labelledby="my-warning-title" aria-describedby="my-warning-message">
+      <h2 id="my-warning-title"></h2>
+      <p id="my-warning-message"></p>
+      <form method="dialog"><button class="school-button active" autofocus>OK</button></form>
+    </dialog>
     <dialog id="my-create-dialog" aria-labelledby="my-create-title">
       <form id="my-create-form">
         <header><p class="eyebrow" id="my-create-progress"></p><h2 id="my-create-title" tabindex="-1"></h2></header>

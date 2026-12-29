@@ -831,6 +831,69 @@ test("legacy gear round-trips and unequipped armor stops contributing to Defense
   assert.equal(totals().metrics.Defense.total, initial.stats.DEX.total);
 });
 
+test("starting proficiencies are based on class, not on starting or equipped gear", () => {
+  const known = (className, sheet) => sheetRules.proficiencies(className, sheet).map(({ known }) => known);
+  for (const className of Object.keys(sheetRules.classes)) {
+    assert.ok(known(className, {}).every(Boolean), className);
+  }
+  assert.deepEqual(known("Commander", { armor: "Cheap Hides" }), ["Mail, shields", "All weapons"]);
+  assert.deepEqual(known("Engineer", { armorProficiencies: "  ", weaponProficiencies: " None " }),
+    ["Leather, shields", "None"]);
+  assert.deepEqual(known("Virtuoso", { armorProficiencies: "Leather, shields" }), ["Leather, shields", "DEX weapons"]);
+});
+
+test("inventory categories come from the template rather than the displayed name or Defense", () => {
+  const category = (kind, base) => sheetRules.itemCategory({ kind, base, name: "Renamed", defense: 99 });
+  assert.equal(category("armor", "Major Cloth Enchantment"), "Cloth");
+  assert.equal(category("armor", "Rusty Mail"), "Mail");
+  assert.equal(category("armor", "Steel Plate"), "Plate");
+  assert.equal(category("armor", "Custom"), "");
+  assert.equal(category("weapon", "Dagger"), "Melee");
+  assert.equal(category("weapon", "Shortbow"), "Ranged");
+  assert.equal(category("weapon", "Pistol"), "Firearm");
+});
+
+test("proficiency warnings follow the equipped template, character overrides, and item exemptions", () => {
+  const plate = { kind: "armor", base: "Steel Plate", name: "Ceremonial Armor", equipped: true };
+  const warn = (item, className = "Hunter", overrides = {}) =>
+    sheetRules.needsProficiencyWarning(item, sheetRules.proficiencies(className, overrides));
+  assert.equal(warn(plate), true);
+  assert.equal(warn({ ...plate, equipped: false }), false);
+  assert.equal(warn({ ...plate, noProficiencyRequired: true }), false);
+  assert.equal(warn(plate, "Hunter", { armorProficiencies: "Leather; plate armour" }), false);
+  assert.equal(warn(plate, "Oathsworn"), false);
+
+  const shield = { kind: "shield", base: "Wooden Buckler", name: "Wooden Buckler", equipped: true };
+  assert.equal(warn(shield), true);
+  assert.equal(warn(shield, "Commander"), false);
+
+  const dagger = { kind: "weapon", base: "Dagger", name: "Ceremonial Knife", equipped: true };
+  assert.equal(warn(dagger), false);
+  assert.equal(warn(dagger, "Mage"), false);
+  assert.equal(warn(dagger, "Psion"), true);
+  assert.equal(warn(dagger, "Psion", { weaponProficiencies: "Daggers" }), false);
+  assert.equal(warn({ ...dagger, base: "Longsword" }, "Revenant"), false);
+});
+
+test("wands, weapon kits and gadgets can be equipped and use implement proficiencies", () => {
+  const sheet = {};
+  const items = [
+    { kind: "wand", name: "Ember Rod", equipped: true },
+    { kind: "wand", name: "Frost Rod", equipped: false },
+    { kind: "kit", name: "Elixir Gun", equipped: true },
+    { kind: "gadget", name: "Smoke Capsule", equipped: true },
+    { kind: "focus", name: "Arcane Crystal", equipped: true }
+  ];
+  sheetRules.writeInventory(sheet, sheetRules.equipInventoryItem(items, 1));
+  const restored = sheetRules.inventoryItems(sheet);
+  assert.equal(restored.length, 5);
+  const warnings = (className, overrides = {}) => restored.filter((item) =>
+    sheetRules.needsProficiencyWarning(item, sheetRules.proficiencies(className, overrides))).map(({ name }) => name);
+  assert.deepEqual(warnings("Engineer"), ["Ember Rod", "Frost Rod"]);
+  assert.deepEqual(warnings("Mage"), ["Elixir Gun", "Smoke Capsule"]);
+  assert.deepEqual(warnings("Engineer", { weaponProficiencies: "Weapon kits, gadgets, Ember Rod" }), ["Frost Rod"]);
+});
+
 test("custom wearables preserve legacy fixed Defense and flavor-only wearables stay unarmored", () => {
   const sheet = { armor: "Custom", customArmor: "7" };
   const totals = () => sheetRules.derived({ className: "Zephyr", level: 1 }, sheet, [], {});

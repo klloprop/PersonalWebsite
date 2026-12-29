@@ -29,6 +29,18 @@ body {
 button, input, select { font: inherit; }
 button, select, input[type="checkbox"] { cursor: pointer; }
 :focus-visible { outline: 3px solid #aa5841; outline-offset: 3px; }
+@media (forced-colors: none) {
+  :where(.page-frame input[type="checkbox"]) {
+    appearance: none; display: inline-grid; place-items: center; vertical-align: middle; flex: none;
+    width: 1.15em; height: 1.15em; margin: 0 .3em 0 0;
+    background: var(--play-fill, var(--paper)); border: 1px solid var(--play-line, var(--scrollbar-thumb)); border-radius: 4px;
+  }
+  :where(.page-frame input[type="checkbox"]:checked) { background: var(--play-ready, #efb369); border-color: #88612c; }
+  :where(.page-frame input[type="checkbox"]:checked)::before {
+    content: ""; width: .32em; height: .57em; border: solid #352305; border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg);
+  }
+  :where(.page-frame input[type="checkbox"]:disabled) { opacity: .55; cursor: not-allowed; }
+}
 .page-frame {
   max-width: 1440px;
   min-height: 100vh;
@@ -181,6 +193,14 @@ h1, h2, h3, p { margin-top: 0; }
   max-height: var(--create-viewport-height); overflow: hidden;
 }
 #my-create-dialog::backdrop { background: rgb(25 18 13 / 65%); }
+#my-warning-dialog {
+  position: fixed; inset: auto 0; top: calc(var(--nimble-viewport-top, 0px) + var(--nimble-viewport-height, 100dvh) / 2);
+  transform: translateY(-50%); margin: 0 auto; width: min(28rem, calc(100% - 24px));
+  max-height: calc(var(--nimble-viewport-height, 100dvh) - 24px); overflow: auto;
+  padding: 20px; border: 2px solid var(--scrollbar-thumb); border-radius: 10px; color: var(--ink); background: var(--paper);
+}
+#my-warning-dialog::backdrop { background: rgb(25 18 13 / 65%); }
+#my-warning-dialog h2 { font-size: 1.25rem; margin: 0 0 8px; }
 #my-create-form {
   box-sizing: border-box; display: flex; flex-direction: column;
   max-height: calc(var(--create-viewport-height) - 2px); padding: 16px;
@@ -754,6 +774,11 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 }
 #my-sheet-slots input::-webkit-inner-spin-button { appearance: none; }
 .inventory-slot-max { color: var(--play-caption); }
+.inventory-proficiency-warning {
+  margin: 0; padding: 4px 7px; border-inline-start: 3px solid currentColor;
+  color: var(--play-formula-ink); background: var(--play-hint-fill); font-size: .85rem; font-weight: bold;
+}
+#my-sheet-proficiencies dd { overflow-wrap: anywhere; }
 .inventory-editor { display: grid; gap: 8px; margin-block: 8px; padding: 10px; border: 1px solid var(--rule); border-radius: 8px; }
 .inventory-editor > button { justify-self: start; }
 .inventory-item-controls { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 4px; }

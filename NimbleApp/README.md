@@ -264,10 +264,18 @@ The character creator keeps Back, Next, and Cancel visible while its choices
 scroll on desktop and phones. Use **Create Character** to start a new character;
 the **Saved characters** list only switches between existing profiles.
 **Inventory & languages** contains equipment, editable coins
-and used slots, plus known languages. Use **+** to add a catalog or custom item.
+and used slots, plus known languages and class starting proficiencies. Use **Edit proficiencies**
+to record later features or house rules; clear an override to restore the class default.
+These entries are for reference and do not change equipment calculations. Use **+** to add a catalog or custom item.
+Equipped armor, shields, weapons, wands, weapon kits, and gadgets show a warning if they do not match
+your known proficiencies. Weapons also show the warning on their attack cards. To track an implement,
+add it with the **Wand**, **Weapon kit**, or **Gadget** item type and equip it. These item types track
+proficiency; they do not grant spells or class features.
+To exempt an item, turn on **Override & Edit**, edit that item, and check **Does not require proficiency**.
+List custom proficiencies by item name or category, separated by commas.
 Equip and unequip items without losing them, and edit names, supported stats,
 and notes in the item editor. Notes are not used in calculations. Use the
-miscellaneous gear textbox for small items. Item stats and notes appear directly
+miscellaneous gear textbox for small items. Catalog categories, item stats, and notes appear directly
 on the inventory cards. Weapon attacks and ability costs appear on the play tabs.
 The Spells header shows the maximum spell tier next to the mana pool, if applicable.
 

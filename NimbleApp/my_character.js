@@ -277,6 +277,18 @@
     throw new Error("Could not fit the portrait within the save limit.");
   }
 
+  const warningDialog = byId("my-warning-dialog");
+  warningDialog.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    warningDialog.close();
+  });
+  function showCharacterWarning(title, message) {
+    byId("my-warning-title").textContent = title;
+    byId("my-warning-message").textContent = message;
+    if (!warningDialog.open) warningDialog.showModal();
+  }
+
   portraitPicker.addEventListener("click", () => {
     if (!portrait) portraitFile.click();
     else portraitPicker.setAttribute("aria-expanded", String(portraitPicker.getAttribute("aria-expanded") !== "true"));
@@ -291,7 +303,7 @@
     } catch (error) {
       if (request !== cropRequest) return;
       console.warn("Could not edit the saved portrait.", error);
-      portraitStatus.textContent = "Could not open the saved portrait. Try replacing it.";
+      showCharacterWarning("Could not open the portrait", "Try replacing the saved image.");
     }
   });
   portraitFile.addEventListener("change", async () => {
@@ -300,8 +312,12 @@
     if (!file) return;
     closePortraitCrop();
     const request = cropRequest;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024) {
-      portraitStatus.textContent = "Choose a PNG, JPEG, or WebP no larger than 10 MB.";
+    if (file.size > 10 * 1024 * 1024) {
+      showCharacterWarning("Image exceeds the 10 MB limit", "Choose a smaller image to upload.");
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      showCharacterWarning("Unsupported image format", "Choose a PNG, JPEG, or WebP image.");
       return;
     }
     try {
@@ -318,7 +334,7 @@
     } catch (error) {
       if (request !== cropRequest) return;
       console.warn("Could not prepare the portrait.", error);
-      portraitStatus.textContent = "Could not prepare that image. Try another PNG, JPEG, or WebP.";
+      showCharacterWarning("Could not prepare the portrait", "Try another PNG, JPEG, or WebP image.");
     }
   });
   portraitZoom.addEventListener("input", () => { cropPosition.zoom = portraitZoom.valueAsNumber; drawPortrait(); });
@@ -2107,6 +2123,7 @@
       if (playMode !== "actions") return;
       const weapons = sheetTotals.items.filter(({ kind, equipped }) => kind === "weapon" && equipped);
       if (!weapons.some(({ base }) => base === "Unarmed Strike")) weapons.push({ name: "Unarmed Strike", base: "Unarmed Strike" });
+      const proficiencies = sheetRules.proficiencies(character().className, sheet);
       for (const weapon of weapons) {
         const card = node("article", "play-action-card play-weapon");
         const attack = weaponAttack(weapon);
@@ -2115,6 +2132,7 @@
         const cost = node("span", "play-cost", "1 action");
         header.append(node("h4", "", stats ? `${weapon.name} (${stats})` : weapon.name), cost);
         card.append(header);
+        appendProficiencyWarning(card, weapon, proficiencies);
         if (attack) {
           const damage = node("div", "play-attack-row play-damage-line");
           damage.append(node("span", "play-attack-label", attack.damageType ? `${attack.damageType} damage` : "Damage"));
@@ -2349,7 +2367,7 @@
     }
     const entry = homebrew.oakEquipment[item.base];
     if (entry?.kind !== (item.kind || "weapon") || !entry) return;
-    const parts = [entry.type, entry.price, entry.strength && `Requires ${entry.strength} STR`, entry.speed && `${entry.speed} Speed`];
+    const parts = [entry.price, entry.strength && `Requires ${entry.strength} STR`, entry.speed && `${entry.speed} Speed`];
     card.append(node("p", "inventory-description", parts.filter(Boolean).join(" · ")));
     if (entry.strength && sheetTotals.stats.STR.total < entry.strength) {
       card.append(node("p", "character-note", "Your STR is below this item's requirement."));
@@ -2368,9 +2386,15 @@
 
   const itemEditor = byId("my-item-editor");
   const itemAdd = byId("my-item-add");
-  const itemKinds = { item: "Item", weapon: "Weapon", armor: "Wearable / armor", shield: "Shield", focus: "Spellcasting focus" };
+  const { itemKinds } = sheetRules;
   const itemCatalog = { weapon: sheetRules.weapons, armor: sheetRules.armor, shield: sheetRules.shields,
-    focus: {}, item: Object.fromEntries(Object.entries(homebrew.oakEquipment).filter(([, { kind }]) => kind === "item")) };
+    item: Object.fromEntries(Object.entries(homebrew.oakEquipment).filter(([, { kind }]) => kind === "item")) };
+
+  function appendProficiencyWarning(card, item, proficiencies) {
+    if (sheetRules.needsProficiencyWarning(item, proficiencies)) {
+      card.append(node("p", "inventory-proficiency-warning", "Not proficient with this item."));
+    }
+  }
 
   function inventoryButton(label, action, name) {
     const button = node("button", "school-button", label);
@@ -2425,6 +2449,12 @@
     notes.rows = 3;
     notes.maxLength = 500;
     notes.value = item?.notes || "";
+    const noProficiencyRequired = node("input");
+    noProficiencyRequired.type = "checkbox";
+    noProficiencyRequired.checked = item?.noProficiencyRequired === true;
+    const proficiencyOverride = node("label", "sheet-inline-override");
+    proficiencyOverride.hidden = !overrideSheet;
+    proficiencyOverride.append(noProficiencyRequired, "Does not require proficiency");
     const template = field("Catalog template", base);
     const defenseField = field("Base Defense", defense);
     const diceField = field("Damage dice (e.g. 1d8)", dice);
@@ -2469,7 +2499,7 @@
       }
     }
     function updateStats() {
-      const catalogValue = itemCatalog[kind.value][base.value];
+      const catalogValue = itemCatalog[kind.value]?.[base.value];
       defenseField.hidden = !["armor", "shield"].includes(kind.value);
       defense.disabled = defenseField.hidden;
       defense.placeholder = String((kind.value === "armor" ? catalogValue?.[0] : catalogValue) ?? "");
@@ -2478,13 +2508,13 @@
       dice.placeholder = diceField.hidden ? "" : catalogValue[0];
     }
     function updateTemplates(selected = "") {
-      const options = Object.keys(itemCatalog[kind.value]).filter((key) => key && key !== "Custom" &&
+      const options = Object.keys(itemCatalog[kind.value] || {}).filter((key) => key && key !== "Custom" &&
         (key === selected || ((!Object.hasOwn(homebrew.oakEquipment, key) || sourceVisible(homebrew.oak)) &&
           (!Object.hasOwn(sheetRules.firearms, key) || sourceVisible(homebrew.blue) || classSelect.value === "Engineer"))));
       base.replaceChildren(new Option("Custom", ""), ...options.map((key) => sourceOption(key,
         Object.hasOwn(sheetRules.firearms, key) ? homebrew.blue : Object.hasOwn(homebrew.oakEquipment, key) ? homebrew.oak : "")));
       base.value = selected === "Custom" ? "" : selected;
-      template.hidden = kind.value === "focus" || (kind.value === "item" && !options.length);
+      template.hidden = !options.length;
       updateStats();
       renderCrafting();
     }
@@ -2506,10 +2536,8 @@
       closeItemEditor();
       (byId(`my-item-edit-${index}`) || itemAdd).focus();
     });
-    const status = node("p", "character-note");
-    status.setAttribute("role", "status");
     form.append(sheetGrid(field("Type", kind), template, field("Item name", name), defenseField, diceField),
-      crafting, field("Item notes (not calculated)", notes), save, cancel, status);
+      crafting, field("Item notes (not calculated)", notes), proficiencyOverride, save, cancel);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       if (!name.value.trim()) {
@@ -2519,11 +2547,12 @@
       }
       const items = [...sheetTotals.items];
       if (!item && items.length >= 60) {
-        status.textContent = "The inventory can hold up to 60 individual items. Use miscellaneous gear for small items.";
+        showCharacterWarning("Inventory is full", "The inventory can hold up to 60 individual items. Use miscellaneous gear for small items.");
         return;
       }
       const updated = { kind: kind.value, name: name.value.trim(), base: base.value,
         equipped: Boolean(item?.equipped && item.kind === kind.value), notes: notes.value.trim() };
+      if (overrideSheet ? noProficiencyRequired.checked : item?.noProficiencyRequired === true) updated.noProficiencyRequired = true;
       if (!defense.disabled && defense.value !== "") updated.defense = defense.valueAsNumber;
       if (!dice.disabled && dice.value) updated.dice = dice.value;
       if (upgrades.length) updated.upgrades = upgrades;
@@ -2546,15 +2575,38 @@
     saveItems(sheetRules.inventoryItems(gear), -1);
   });
 
+  function renderProficiencies(className) {
+    const proficiencies = sheetRules.proficiencies(className, sheet);
+    const fields = byId("my-proficiency-fields");
+    if (!fields.childElementCount) {
+      fields.append(...proficiencies.map(({ key, label }) => sheetInput(label, key, {
+        type: "text", onChange: (value) => writeSheet(key, value.trim())
+      })));
+    }
+    byId("my-sheet-proficiencies").replaceChildren(...proficiencies.map(({ key, label, starting, known }) => {
+      const input = fields.querySelector(`[data-sheet-field="${key}"]`);
+      input.placeholder = starting;
+      if (input !== document.activeElement) input.value = sheet[key] ?? "";
+      const pair = node("div");
+      pair.append(node("dt", "sheet-label", label), node("dd", "", known));
+      return pair;
+    }));
+    return proficiencies;
+  }
+
   function renderSheetEquipment(current, features, ancestry, refreshOnly) {
     const { stats, metrics, items } = sheetTotals;
+    const proficiencies = renderProficiencies(current.className);
     const equipped = [];
     const carried = [];
     for (const [index, item] of items.entries()) {
       const { name, kind, base, notes } = item;
       const card = node("li", `sheet-item${item.equipped ? "" : " inventory-carried"}`);
-      card.append(node("span", "sheet-label", `${itemKinds[kind]} · ${item.equipped ? "Equipped" : "Carried"}`),
+      const category = sheetRules.itemCategory(item);
+      card.append(node("span", "sheet-label", [itemKinds[kind], category, item.equipped ? "Equipped" : "Carried"]
+        .filter((label, index, labels) => label && labels.indexOf(label) === index).join(" · ")),
         node("strong", "", name));
+      appendProficiencyWarning(card, item, proficiencies);
       const attack = kind === "weapon" ? weaponAttack(item) : null;
       if (attack) {
         card.append(node("p", "inventory-description",
