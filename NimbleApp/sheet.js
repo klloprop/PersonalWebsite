@@ -272,10 +272,13 @@
     .replace(/\bswords\b/g, "sword").replace(/s$/, "");
 
   function needsProficiencyWarning(item, proficiencies) {
-    const { equipped, noProficiencyRequired, kind, base, name } = item;
+    return Boolean(item.equipped) && lacksItemProficiency(item, proficiencies);
+  }
+
+  function lacksItemProficiency({ noProficiencyRequired, kind, base, name }, proficiencies) {
     const implement = Object.hasOwn(proficiencyImplements, kind);
-    if (!equipped || noProficiencyRequired === true || (!implement && !["armor", "shield", "weapon"].includes(kind))) return false;
-    const category = itemCategory(item);
+    if (noProficiencyRequired === true || (!implement && !["armor", "shield", "weapon"].includes(kind))) return false;
+    const category = itemCategory({ kind, base });
     const weapon = implement || kind === "weapon" || category === "Dagger";
     const known = proficiencies.find(({ key }) => key === (weapon ? "weaponProficiencies" : "armorProficiencies")).known;
     const groups = [base, name];
@@ -679,7 +682,7 @@
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, startingGear, proficiencies, itemCategory, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, startingGear, proficiencies, itemCategory, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

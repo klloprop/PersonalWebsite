@@ -894,6 +894,15 @@ test("wands, weapon kits and gadgets can be equipped and use implement proficien
   assert.deepEqual(warnings("Engineer", { weaponProficiencies: "Weapon kits, gadgets, Ember Rod" }), ["Frost Rod"]);
 });
 
+test("catalog previews check proficiency before equipping but leave ordinary items unmarked", () => {
+  const known = sheetRules.proficiencies("Hunter", {});
+  const armor = { kind: "armor", base: "Rusty Plate", name: "Rusty Plate", equipped: false };
+  assert.equal(sheetRules.lacksItemProficiency(armor, known), true);
+  assert.equal(sheetRules.needsProficiencyWarning(armor, known), false);
+  assert.equal(sheetRules.lacksItemProficiency({ ...armor, noProficiencyRequired: true }, known), false);
+  assert.equal(sheetRules.lacksItemProficiency({ kind: "item", base: "", name: "Rations" }, known), false);
+});
+
 test("custom wearables preserve legacy fixed Defense and flavor-only wearables stay unarmored", () => {
   const sheet = { armor: "Custom", customArmor: "7" };
   const totals = () => sheetRules.derived({ className: "Zephyr", level: 1 }, sheet, [], {});

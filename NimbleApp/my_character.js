@@ -2389,10 +2389,11 @@
   const { itemKinds } = sheetRules;
   const itemCatalog = { weapon: sheetRules.weapons, armor: sheetRules.armor, shield: sheetRules.shields,
     item: Object.fromEntries(Object.entries(homebrew.oakEquipment).filter(([, { kind }]) => kind === "item")) };
+  const proficiencyWarning = "Not proficient with this item.";
 
   function appendProficiencyWarning(card, item, proficiencies) {
     if (sheetRules.needsProficiencyWarning(item, proficiencies)) {
-      card.append(node("p", "inventory-proficiency-warning", "Not proficient with this item."));
+      card.append(node("p", "inventory-proficiency-warning", proficiencyWarning));
     }
   }
 
@@ -2433,7 +2434,14 @@
       if (value !== "focus" || sourceVisible(homebrew.oak) || item?.kind === value) kind.add(new Option(label, value));
     }
     kind.value = item?.kind || "item";
-    const base = node("select");
+    let base = "";
+    const template = node("details", "inventory-templates");
+    const templateSummary = node("summary");
+    const templateList = node("div", "inventory-template-list");
+    const proficiencyNotice = node("p", "inventory-proficiency-warning");
+    proficiencyNotice.hidden = true;
+    proficiencyNotice.setAttribute("role", "status");
+    template.append(templateSummary, templateList);
     const name = node("input");
     name.required = true;
     name.maxLength = 120;
@@ -2455,7 +2463,10 @@
     const proficiencyOverride = node("label", "sheet-inline-override");
     proficiencyOverride.hidden = !overrideSheet;
     proficiencyOverride.append(noProficiencyRequired, "Does not require proficiency");
-    const template = field("Catalog template", base);
+    const proficiencies = sheetRules.proficiencies(classSelect.value, sheet);
+    const exempt = () => overrideSheet ? noProficiencyRequired.checked : item?.noProficiencyRequired === true;
+    const notProficient = (base, name) =>
+      sheetRules.lacksItemProficiency({ kind: kind.value, base, name, noProficiencyRequired: exempt() }, proficiencies);
     const defenseField = field("Base Defense", defense);
     const diceField = field("Damage dice (e.g. 1d8)", dice);
     const crafting = node("fieldset", "character-options");
@@ -2466,13 +2477,13 @@
     let upgrades = weaponUpgrades(item);
     let focusSpell = item?.focusSpell || "";
     function renderCrafting(focusIndex) {
-      const weapon = kind.value === "weapon" && Object.hasOwn(sheetRules.weapons, base.value);
+      const weapon = kind.value === "weapon" && Object.hasOwn(sheetRules.weapons, base);
       const focus = kind.value === "focus";
       crafting.hidden = !(weapon || focus) || (!sourceVisible(homebrew.oak) && !upgrades.length);
       crafting.replaceChildren(node("legend", "", "Oak crafting upgrades · PDF page 44"));
       if (crafting.hidden) return;
       const available = weapon ? oakOptions.weaponProperties : ["Damage only", ...Object.keys(oakOptions.focusProperties)];
-      const baseTraits = weapon ? sheetRules.weapons[base.value][2].split(", ") : [];
+      const baseTraits = weapon ? sheetRules.weapons[base][2].split(", ") : [];
       for (let index = 0; index < Math.min(3, upgrades.length + 1); index++) {
         const select = node("select");
         const previous = upgrades.slice(0, index);
@@ -2499,7 +2510,7 @@
       }
     }
     function updateStats() {
-      const catalogValue = itemCatalog[kind.value]?.[base.value];
+      const catalogValue = itemCatalog[kind.value]?.[base];
       defenseField.hidden = !["armor", "shield"].includes(kind.value);
       defense.disabled = defenseField.hidden;
       defense.placeholder = String((kind.value === "armor" ? catalogValue?.[0] : catalogValue) ?? "");
@@ -2507,37 +2518,79 @@
       dice.disabled = diceField.hidden;
       dice.placeholder = diceField.hidden ? "" : catalogValue[0];
     }
+    function renderProficiencyPreview() {
+      const warned = Boolean(base || name.value.trim()) && notProficient(base, name.value.trim());
+      proficiencyNotice.hidden = !warned;
+      proficiencyNotice.textContent = warned ? proficiencyWarning : "";
+      templateSummary.classList.toggle("inventory-template-untrained", warned);
+    }
     function updateTemplates(selected = "") {
       const options = Object.keys(itemCatalog[kind.value] || {}).filter((key) => key && key !== "Custom" &&
         (key === selected || ((!Object.hasOwn(homebrew.oakEquipment, key) || sourceVisible(homebrew.oak)) &&
           (!Object.hasOwn(sheetRules.firearms, key) || sourceVisible(homebrew.blue) || classSelect.value === "Engineer"))));
-      base.replaceChildren(new Option("Custom", ""), ...options.map((key) => sourceOption(key,
-        Object.hasOwn(sheetRules.firearms, key) ? homebrew.blue : Object.hasOwn(homebrew.oakEquipment, key) ? homebrew.oak : "")));
-      base.value = selected === "Custom" ? "" : selected;
+      base = options.includes(selected) ? selected : "";
+      const sourceFor = (key) => Object.hasOwn(sheetRules.firearms, key) ? homebrew.blue
+        : Object.hasOwn(homebrew.oakEquipment, key) ? homebrew.oak : "";
+      const choices = ["", ...options].map((key) => {
+        const option = markOption(node("button", "school-button inventory-template"), key || "Custom", sourceFor(key));
+        option.type = "button";
+        option.setAttribute("aria-pressed", String(key === base));
+        if (key && notProficient(key, key)) {
+          option.classList.add("inventory-template-untrained");
+          option.setAttribute("aria-description", proficiencyWarning);
+          const reason = node("small", "inventory-template-reason", proficiencyWarning);
+          reason.setAttribute("aria-hidden", "true");
+          option.append(reason);
+        }
+        option.addEventListener("click", () => {
+          if (key) name.value = key;
+          name.setCustomValidity("");
+          defense.value = dice.value = "";
+          upgrades = [];
+          focusSpell = "";
+          template.open = false;
+          updateTemplates(key);
+          templateSummary.focus({ preventScroll: true });
+        });
+        return option;
+      });
+      templateList.replaceChildren(...choices);
+      const source = homebrew.sourceLabel(sourceFor(base));
+      templateSummary.textContent = `Catalog template: ${base || "Custom"}${source ? ` · ${source}` : ""}`;
       template.hidden = !options.length;
       updateStats();
       renderCrafting();
+      renderProficiencyPreview();
     }
     updateTemplates(item?.base || "");
     defense.value = item?.defense ?? "";
     dice.value = item?.dice || "";
-    kind.addEventListener("change", () => { defense.value = dice.value = ""; upgrades = []; focusSpell = ""; updateTemplates(); });
-    base.addEventListener("change", () => {
-      if (base.value) name.value = base.value;
+    kind.addEventListener("change", () => {
+      template.open = false;
       defense.value = dice.value = "";
       upgrades = [];
       focusSpell = "";
-      updateStats();
-      renderCrafting();
+      updateTemplates();
     });
-    name.addEventListener("input", () => name.setCustomValidity(""));
+    noProficiencyRequired.addEventListener("change", () => updateTemplates(base));
+    template.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !template.open) return;
+      event.preventDefault();
+      template.open = false;
+      templateSummary.focus({ preventScroll: true });
+    });
+    name.addEventListener("input", () => {
+      name.setCustomValidity("");
+      renderProficiencyPreview();
+    });
     const save = node("button", "school-button active", item ? "Save item" : "Add item");
     const cancel = inventoryButton("Cancel", () => {
       closeItemEditor();
       (byId(`my-item-edit-${index}`) || itemAdd).focus();
     });
-    form.append(sheetGrid(field("Type", kind), template, field("Item name", name), defenseField, diceField),
-      crafting, field("Item notes (not calculated)", notes), proficiencyOverride, save, cancel);
+    form.append(sheetGrid(field("Type", kind), template), proficiencyNotice,
+      sheetGrid(field("Item name", name), defenseField, diceField), crafting,
+      field("Item notes (not calculated)", notes), proficiencyOverride, save, cancel);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       if (!name.value.trim()) {
@@ -2550,9 +2603,9 @@
         showCharacterWarning("Inventory is full", "The inventory can hold up to 60 individual items. Use miscellaneous gear for small items.");
         return;
       }
-      const updated = { kind: kind.value, name: name.value.trim(), base: base.value,
+      const updated = { kind: kind.value, name: name.value.trim(), base,
         equipped: Boolean(item?.equipped && item.kind === kind.value), notes: notes.value.trim() };
-      if (overrideSheet ? noProficiencyRequired.checked : item?.noProficiencyRequired === true) updated.noProficiencyRequired = true;
+      if (exempt()) updated.noProficiencyRequired = true;
       if (!defense.disabled && defense.value !== "") updated.defense = defense.valueAsNumber;
       if (!dice.disabled && dice.value) updated.dice = dice.value;
       if (upgrades.length) updated.upgrades = upgrades;
@@ -2573,6 +2626,17 @@
     const gear = sheetRules.startingGear(character().className);
     sheet.inventory = gear.inventory;
     saveItems(sheetRules.inventoryItems(gear), -1);
+  });
+
+  const proficiencyEdit = byId("my-proficiency-edit");
+  proficiencyEdit.addEventListener("click", () => {
+    const panel = byId("my-proficiency-editor");
+    const opening = panel.hidden;
+    panel.hidden = !opening;
+    proficiencyEdit.setAttribute("aria-expanded", String(opening));
+    proficiencyEdit.setAttribute("aria-label", opening ? "Done editing proficiencies" : "Edit proficiencies");
+    proficiencyEdit.textContent = opening ? "Done" : "Edit";
+    if (opening) panel.querySelector("input").focus({ preventScroll: true });
   });
 
   function renderProficiencies(className) {

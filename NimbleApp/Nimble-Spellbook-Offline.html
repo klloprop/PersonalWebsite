@@ -725,7 +725,16 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .play-rest-buttons { margin-top: 6px; justify-content: center; }
 #my-field-options { margin-top: 7px; display: grid; gap: 6px; }
 #my-field-options input[type="number"] { width: 100%; }
-.play-rest > label:not([hidden]) { display: block; margin-top: 6px; }
+.play-rest > .play-background-toggle { margin-top: 6px; }
+.play-background-toggle {
+  display: flex; align-items: center; gap: 8px; padding: 7px 9px;
+  border: 1px solid var(--play-line); border-radius: 7px;
+  background: var(--play-fill); color: var(--play-text); cursor: pointer;
+  font: .85rem/1.35 Arial, sans-serif; text-align: start;
+}
+.play-background-toggle > input { margin: 0; }
+.play-background-toggle strong, .play-background-toggle > span > span { display: block; }
+.play-background-toggle > span > span { color: var(--play-caption); }
 .play-body { max-width: 850px; margin: 24px auto; font-family: Arial, sans-serif; }
 .play-mode-title { display: none; }
 .play-tabs { justify-content: center; margin-bottom: 14px; }
@@ -785,9 +794,28 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   margin: 0; padding: 4px 7px; border-inline-start: 3px solid currentColor;
   color: var(--play-formula-ink); background: var(--play-hint-fill); font-size: .85rem; font-weight: bold;
 }
+.inventory-proficiencies { display: grid; gap: 8px; padding-block: 10px; border-block: 1px solid var(--play-line); }
+.inventory-proficiencies h4 { margin: 0; }
+#my-proficiency-edit { margin-inline-start: auto; min-height: 28px; min-width: 54px; padding: 4px 8px; }
 #my-sheet-proficiencies dd { overflow-wrap: anywhere; }
 .inventory-editor { display: grid; gap: 8px; margin-block: 8px; padding: 10px; border: 1px solid var(--rule); border-radius: 8px; }
 .inventory-editor > button { justify-self: start; }
+.inventory-templates { min-width: 0; align-self: center; }
+.inventory-templates > summary {
+  padding: 7px 9px; border: 1px solid var(--play-line); border-radius: 6px;
+  background: var(--play-fill); color: var(--play-text); cursor: pointer; overflow-wrap: anywhere;
+}
+.inventory-template-list { display: grid; gap: 4px; max-height: 16rem; overflow: auto; padding: 6px; }
+.inventory-template-list .inventory-template {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px;
+  text-align: start; border-radius: 5px; color: var(--play-text);
+}
+.inventory-editor .inventory-template-untrained {
+  --interaction-surface: var(--attack-damage); --interaction-accent: var(--attack-damage);
+  background: var(--attack-damage);
+}
+.inventory-template-reason { font-weight: normal; visibility: hidden; }
+.inventory-template:is(:hover, :focus-visible) .inventory-template-reason { visibility: visible; }
 .inventory-item-controls { display: flex; flex-wrap: wrap; gap: 4px; margin-block-start: 4px; }
 .sheet-item :is(.inventory-description, .inventory-notes) { margin: 0; font-size: .9rem; }
 .inventory-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -1723,10 +1751,19 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
               </span>
             </span>
           </div>
-          <label id="my-protected-ally-field" hidden><input type="checkbox" id="my-protected-ally"> Devoted Protector: designated ally is nearby</label>
-          <label id="my-rest-water-field" hidden><input type="checkbox" id="my-rest-water"> Home at Sea: resting aboard a ship or near water</label>
+          <label class="play-background-toggle" id="my-protected-ally-field" hidden>
+            <input type="checkbox" id="my-protected-ally">
+            <span><strong>Devoted Protector</strong><span>Your designated ally is nearby.</span></span>
+          </label>
+          <label class="play-background-toggle" id="my-rest-water-field" hidden>
+            <input type="checkbox" id="my-rest-water">
+            <span><strong>Home at Sea</strong><span>You're resting aboard a ship or near water.</span></span>
+          </label>
           <form id="my-field-options" hidden>
-            <label id="my-rest-wild-field" hidden><input type="checkbox" id="my-rest-wild"> Wild One: resting in the wild</label>
+            <label class="play-background-toggle" id="my-rest-wild-field" hidden>
+              <input type="checkbox" id="my-rest-wild">
+              <span><strong>Wild One</strong><span>You're resting in the wild.</span></span>
+            </label>
             <label>Rest method <select id="my-field-method"><option value="roll">Catch Breath (10 min)</option><option value="max">Make Camp (8 hours)</option></select></label>
             <label>Hit Dice to spend <input type="number" id="my-field-dice" min="1" value="1" required></label>
             <button type="submit">Apply Field Rest</button>
@@ -1795,13 +1832,18 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
           <summary>Edit inventory capacity</summary>
           <div id="my-sheet-capacity"></div>
         </details>
-        <h4>Known proficiencies</h4>
-        <dl id="my-sheet-proficiencies" class="sheet-traits"></dl>
-        <details class="character-options sheet-inline-override">
-          <summary>Edit proficiencies</summary>
-          <div id="my-proficiency-fields" class="sheet-grid"></div>
-          <p class="character-note">Starting proficiencies come from your class. Edit them for later features or house rules. Clear a field to use the class default, or enter "None" to override it.</p>
-        </details>
+        <section class="inventory-proficiencies" aria-labelledby="my-proficiencies-title">
+          <div class="sheet-panel-heading">
+            <h4 id="my-proficiencies-title">Known proficiencies</h4>
+            <button type="button" id="my-proficiency-edit" class="school-button" aria-label="Edit proficiencies"
+              aria-expanded="false" aria-controls="my-proficiency-editor">Edit</button>
+          </div>
+          <dl id="my-sheet-proficiencies" class="sheet-traits"></dl>
+          <div id="my-proficiency-editor" class="character-options" hidden>
+            <div id="my-proficiency-fields" class="sheet-grid"></div>
+            <p class="character-note">Clear a field to use the class default, or enter "None" to override it.</p>
+          </div>
+        </section>
         <h4>Equipped</h4>
         <ul class="sheet-equipment" id="my-sheet-equipped"></ul>
         <div class="sheet-panel-heading">
@@ -5495,10 +5537,13 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     .replace(/\bswords\b/g, "sword").replace(/s$/, "");
 
   function needsProficiencyWarning(item, proficiencies) {
-    const { equipped, noProficiencyRequired, kind, base, name } = item;
+    return Boolean(item.equipped) && lacksItemProficiency(item, proficiencies);
+  }
+
+  function lacksItemProficiency({ noProficiencyRequired, kind, base, name }, proficiencies) {
     const implement = Object.hasOwn(proficiencyImplements, kind);
-    if (!equipped || noProficiencyRequired === true || (!implement && !["armor", "shield", "weapon"].includes(kind))) return false;
-    const category = itemCategory(item);
+    if (noProficiencyRequired === true || (!implement && !["armor", "shield", "weapon"].includes(kind))) return false;
+    const category = itemCategory({ kind, base });
     const weapon = implement || kind === "weapon" || category === "Dagger";
     const known = proficiencies.find(({ key }) => key === (weapon ? "weaponProficiencies" : "armorProficiencies")).known;
     const groups = [base, name];
@@ -5902,7 +5947,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, startingGear, proficiencies, itemCategory, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, startingGear, proficiencies, itemCategory, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -9007,10 +9052,11 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   const { itemKinds } = sheetRules;
   const itemCatalog = { weapon: sheetRules.weapons, armor: sheetRules.armor, shield: sheetRules.shields,
     item: Object.fromEntries(Object.entries(homebrew.oakEquipment).filter(([, { kind }]) => kind === "item")) };
+  const proficiencyWarning = "Not proficient with this item.";
 
   function appendProficiencyWarning(card, item, proficiencies) {
     if (sheetRules.needsProficiencyWarning(item, proficiencies)) {
-      card.append(node("p", "inventory-proficiency-warning", "Not proficient with this item."));
+      card.append(node("p", "inventory-proficiency-warning", proficiencyWarning));
     }
   }
 
@@ -9051,7 +9097,14 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       if (value !== "focus" || sourceVisible(homebrew.oak) || item?.kind === value) kind.add(new Option(label, value));
     }
     kind.value = item?.kind || "item";
-    const base = node("select");
+    let base = "";
+    const template = node("details", "inventory-templates");
+    const templateSummary = node("summary");
+    const templateList = node("div", "inventory-template-list");
+    const proficiencyNotice = node("p", "inventory-proficiency-warning");
+    proficiencyNotice.hidden = true;
+    proficiencyNotice.setAttribute("role", "status");
+    template.append(templateSummary, templateList);
     const name = node("input");
     name.required = true;
     name.maxLength = 120;
@@ -9073,7 +9126,10 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const proficiencyOverride = node("label", "sheet-inline-override");
     proficiencyOverride.hidden = !overrideSheet;
     proficiencyOverride.append(noProficiencyRequired, "Does not require proficiency");
-    const template = field("Catalog template", base);
+    const proficiencies = sheetRules.proficiencies(classSelect.value, sheet);
+    const exempt = () => overrideSheet ? noProficiencyRequired.checked : item?.noProficiencyRequired === true;
+    const notProficient = (base, name) =>
+      sheetRules.lacksItemProficiency({ kind: kind.value, base, name, noProficiencyRequired: exempt() }, proficiencies);
     const defenseField = field("Base Defense", defense);
     const diceField = field("Damage dice (e.g. 1d8)", dice);
     const crafting = node("fieldset", "character-options");
@@ -9084,13 +9140,13 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     let upgrades = weaponUpgrades(item);
     let focusSpell = item?.focusSpell || "";
     function renderCrafting(focusIndex) {
-      const weapon = kind.value === "weapon" && Object.hasOwn(sheetRules.weapons, base.value);
+      const weapon = kind.value === "weapon" && Object.hasOwn(sheetRules.weapons, base);
       const focus = kind.value === "focus";
       crafting.hidden = !(weapon || focus) || (!sourceVisible(homebrew.oak) && !upgrades.length);
       crafting.replaceChildren(node("legend", "", "Oak crafting upgrades · PDF page 44"));
       if (crafting.hidden) return;
       const available = weapon ? oakOptions.weaponProperties : ["Damage only", ...Object.keys(oakOptions.focusProperties)];
-      const baseTraits = weapon ? sheetRules.weapons[base.value][2].split(", ") : [];
+      const baseTraits = weapon ? sheetRules.weapons[base][2].split(", ") : [];
       for (let index = 0; index < Math.min(3, upgrades.length + 1); index++) {
         const select = node("select");
         const previous = upgrades.slice(0, index);
@@ -9117,7 +9173,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       }
     }
     function updateStats() {
-      const catalogValue = itemCatalog[kind.value]?.[base.value];
+      const catalogValue = itemCatalog[kind.value]?.[base];
       defenseField.hidden = !["armor", "shield"].includes(kind.value);
       defense.disabled = defenseField.hidden;
       defense.placeholder = String((kind.value === "armor" ? catalogValue?.[0] : catalogValue) ?? "");
@@ -9125,37 +9181,79 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       dice.disabled = diceField.hidden;
       dice.placeholder = diceField.hidden ? "" : catalogValue[0];
     }
+    function renderProficiencyPreview() {
+      const warned = Boolean(base || name.value.trim()) && notProficient(base, name.value.trim());
+      proficiencyNotice.hidden = !warned;
+      proficiencyNotice.textContent = warned ? proficiencyWarning : "";
+      templateSummary.classList.toggle("inventory-template-untrained", warned);
+    }
     function updateTemplates(selected = "") {
       const options = Object.keys(itemCatalog[kind.value] || {}).filter((key) => key && key !== "Custom" &&
         (key === selected || ((!Object.hasOwn(homebrew.oakEquipment, key) || sourceVisible(homebrew.oak)) &&
           (!Object.hasOwn(sheetRules.firearms, key) || sourceVisible(homebrew.blue) || classSelect.value === "Engineer"))));
-      base.replaceChildren(new Option("Custom", ""), ...options.map((key) => sourceOption(key,
-        Object.hasOwn(sheetRules.firearms, key) ? homebrew.blue : Object.hasOwn(homebrew.oakEquipment, key) ? homebrew.oak : "")));
-      base.value = selected === "Custom" ? "" : selected;
+      base = options.includes(selected) ? selected : "";
+      const sourceFor = (key) => Object.hasOwn(sheetRules.firearms, key) ? homebrew.blue
+        : Object.hasOwn(homebrew.oakEquipment, key) ? homebrew.oak : "";
+      const choices = ["", ...options].map((key) => {
+        const option = markOption(node("button", "school-button inventory-template"), key || "Custom", sourceFor(key));
+        option.type = "button";
+        option.setAttribute("aria-pressed", String(key === base));
+        if (key && notProficient(key, key)) {
+          option.classList.add("inventory-template-untrained");
+          option.setAttribute("aria-description", proficiencyWarning);
+          const reason = node("small", "inventory-template-reason", proficiencyWarning);
+          reason.setAttribute("aria-hidden", "true");
+          option.append(reason);
+        }
+        option.addEventListener("click", () => {
+          if (key) name.value = key;
+          name.setCustomValidity("");
+          defense.value = dice.value = "";
+          upgrades = [];
+          focusSpell = "";
+          template.open = false;
+          updateTemplates(key);
+          templateSummary.focus({ preventScroll: true });
+        });
+        return option;
+      });
+      templateList.replaceChildren(...choices);
+      const source = homebrew.sourceLabel(sourceFor(base));
+      templateSummary.textContent = `Catalog template: ${base || "Custom"}${source ? ` · ${source}` : ""}`;
       template.hidden = !options.length;
       updateStats();
       renderCrafting();
+      renderProficiencyPreview();
     }
     updateTemplates(item?.base || "");
     defense.value = item?.defense ?? "";
     dice.value = item?.dice || "";
-    kind.addEventListener("change", () => { defense.value = dice.value = ""; upgrades = []; focusSpell = ""; updateTemplates(); });
-    base.addEventListener("change", () => {
-      if (base.value) name.value = base.value;
+    kind.addEventListener("change", () => {
+      template.open = false;
       defense.value = dice.value = "";
       upgrades = [];
       focusSpell = "";
-      updateStats();
-      renderCrafting();
+      updateTemplates();
     });
-    name.addEventListener("input", () => name.setCustomValidity(""));
+    noProficiencyRequired.addEventListener("change", () => updateTemplates(base));
+    template.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !template.open) return;
+      event.preventDefault();
+      template.open = false;
+      templateSummary.focus({ preventScroll: true });
+    });
+    name.addEventListener("input", () => {
+      name.setCustomValidity("");
+      renderProficiencyPreview();
+    });
     const save = node("button", "school-button active", item ? "Save item" : "Add item");
     const cancel = inventoryButton("Cancel", () => {
       closeItemEditor();
       (byId(`my-item-edit-${index}`) || itemAdd).focus();
     });
-    form.append(sheetGrid(field("Type", kind), template, field("Item name", name), defenseField, diceField),
-      crafting, field("Item notes (not calculated)", notes), proficiencyOverride, save, cancel);
+    form.append(sheetGrid(field("Type", kind), template), proficiencyNotice,
+      sheetGrid(field("Item name", name), defenseField, diceField), crafting,
+      field("Item notes (not calculated)", notes), proficiencyOverride, save, cancel);
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       if (!name.value.trim()) {
@@ -9168,9 +9266,9 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         showCharacterWarning("Inventory is full", "The inventory can hold up to 60 individual items. Use miscellaneous gear for small items.");
         return;
       }
-      const updated = { kind: kind.value, name: name.value.trim(), base: base.value,
+      const updated = { kind: kind.value, name: name.value.trim(), base,
         equipped: Boolean(item?.equipped && item.kind === kind.value), notes: notes.value.trim() };
-      if (overrideSheet ? noProficiencyRequired.checked : item?.noProficiencyRequired === true) updated.noProficiencyRequired = true;
+      if (exempt()) updated.noProficiencyRequired = true;
       if (!defense.disabled && defense.value !== "") updated.defense = defense.valueAsNumber;
       if (!dice.disabled && dice.value) updated.dice = dice.value;
       if (upgrades.length) updated.upgrades = upgrades;
@@ -9191,6 +9289,17 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     const gear = sheetRules.startingGear(character().className);
     sheet.inventory = gear.inventory;
     saveItems(sheetRules.inventoryItems(gear), -1);
+  });
+
+  const proficiencyEdit = byId("my-proficiency-edit");
+  proficiencyEdit.addEventListener("click", () => {
+    const panel = byId("my-proficiency-editor");
+    const opening = panel.hidden;
+    panel.hidden = !opening;
+    proficiencyEdit.setAttribute("aria-expanded", String(opening));
+    proficiencyEdit.setAttribute("aria-label", opening ? "Done editing proficiencies" : "Edit proficiencies");
+    proficiencyEdit.textContent = opening ? "Done" : "Edit";
+    if (opening) panel.querySelector("input").focus({ preventScroll: true });
   });
 
   function renderProficiencies(className) {
