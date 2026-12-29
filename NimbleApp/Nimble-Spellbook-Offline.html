@@ -798,6 +798,7 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .inventory-proficiencies h4 { margin: 0; }
 #my-proficiency-edit { margin-inline-start: auto; min-height: 28px; min-width: 54px; padding: 4px 8px; }
 #my-sheet-proficiencies dd { overflow-wrap: anywhere; }
+#my-item-add { min-width: 44px; min-height: 44px; padding: 10px 14px; margin-block: 6px; font-size: 1.125rem; }
 .inventory-editor {
   display: grid; gap: 12px; margin-block: 8px; padding: 12px;
   border: 1px solid var(--play-line); border-radius: 8px;
@@ -809,12 +810,13 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
 .inventory-item-details h4 { font-size: 1.13rem; overflow-wrap: anywhere; }
 .inventory-editor-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .inventory-template-list {
-  display: grid; gap: 4px; max-height: 15rem; overflow: auto; padding: 6px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 15rem; overflow: auto; padding: 6px;
   overscroll-behavior: contain; border: 1px solid var(--rule); border-radius: 6px;
 }
 .inventory-template-list .inventory-template {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px;
-  text-align: start; border-radius: 5px; color: var(--play-text); background-color: var(--play-fill);
+  min-width: 0; padding-inline: 8px; text-align: start; border-radius: 5px;
+  color: var(--play-text); background-color: var(--play-fill);
   overflow-wrap: anywhere;
 }
 .inventory-template-list .inventory-template-untrained {

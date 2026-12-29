@@ -273,7 +273,7 @@ add it with the **Wand**, **Weapon kit**, or **Gadget** item type and equip it. 
 proficiency; they do not grant spells or class features.
 To exempt an item, turn on **Override & Edit**, edit that item, and check **Does not require proficiency**.
 List custom proficiencies by item name or category, separated by commas.
-When adding an item, choose the **Catalog** to browse its templates. The list stays visible above
+When adding an item, choose the **Catalog** to browse its two-column grid. The grid stays visible above
 the selected item's editor. Red choices indicate missing proficiency; hover or focus a red row to
 see why. You can still select and add the item.
 Equip and unequip items without losing them, and edit names, supported stats,
