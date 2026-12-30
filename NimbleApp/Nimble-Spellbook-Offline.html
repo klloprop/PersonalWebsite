@@ -6047,7 +6047,11 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 
   function isCombatPassive(activation, description, modes) {
     if (!modes.has("exploration") || /\b(?:action|reaction)\b/i.test(activation)) return false;
-    return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
+    const text = `${activation} ${description}`;
+    return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(text) ||
+      /\b(?:per|each|every|next|last|previous|first|following|this|same|your|their|its|\d+)\s+(?:turns?|rounds?)\b/i.test(text) ||
+      /\b(?:start|beginning|end|rest) of (?:(?:the|an?|this|your|their|its|next|each)\s+){0,2}(?:turn|round|encounter)\b/i.test(text) ||
+      /\b(?:per|each|every|this|same)\s+encounter\b|\b(?:for|during)\s+(?:an?|the)\s+(?:turn|round)\b/i.test(text);
   }
 
   const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, changeSetupClass, startingGear, proficiencies, itemCategory, meleeProficiencyWeapons, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
@@ -8784,8 +8788,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       ]
     };
     function abilityModes({ activation = "", description = "", name = "", category, formRank }) {
-      if (formRank) return activation ? ["exploration", /reaction/i.test(activation) ? "reactions" : "actions"] : ["exploration"];
-      const modes = new Set();
+      if (formRank && activation) return ["exploration", /reaction/i.test(activation) ? "reactions" : "actions"];
+      const modes = new Set(formRank ? ["exploration"] : []);
       if (/reaction|when(?:ever)? you defend/i.test(activation) ||
           /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?(?:free |[0-9]+[ -]actions?:?\s*)?reaction\b|when(?:ever)? you Defend\b/i.test(description)) modes.add("reactions");
       if (/^(?:free |heroic )?(?:\d+ )?actions?\b/i.test(activation) ||

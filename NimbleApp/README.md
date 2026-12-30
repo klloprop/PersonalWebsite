@@ -271,6 +271,8 @@ the character creator is open. The standalone app keeps its own bottom bar.
 The character creator keeps Back, Next, and Cancel visible while its choices
 scroll on desktop and phones. Use **Create Character** to start a new character;
 the **Saved characters** list only switches between existing profiles.
+Abilities with combat timing, such as once per turn or once per round, are
+also available in the combat tabs; explicit reactions stay in **Reactions**.
 **Inventory & languages** contains equipment, editable coins
 and used slots, plus known languages and proficiencies from the class and supported active features.
 Use **Edit** beside **Known proficiencies** for house rules or grants the app does not track;

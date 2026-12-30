@@ -741,7 +741,11 @@
 
   function isCombatPassive(activation, description, modes) {
     if (!modes.has("exploration") || /\b(?:action|reaction)\b/i.test(activation)) return false;
-    return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
+    const text = `${activation} ${description}`;
+    return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(text) ||
+      /\b(?:per|each|every|next|last|previous|first|following|this|same|your|their|its|\d+)\s+(?:turns?|rounds?)\b/i.test(text) ||
+      /\b(?:start|beginning|end|rest) of (?:(?:the|an?|this|your|their|its|next|each)\s+){0,2}(?:turn|round|encounter)\b/i.test(text) ||
+      /\b(?:per|each|every|this|same)\s+encounter\b|\b(?:for|during)\s+(?:an?|the)\s+(?:turn|round)\b/i.test(text);
   }
 
   const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, changeSetupClass, startingGear, proficiencies, itemCategory, meleeProficiencyWeapons, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };

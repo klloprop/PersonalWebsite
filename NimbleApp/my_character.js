@@ -2018,8 +2018,8 @@
       ]
     };
     function abilityModes({ activation = "", description = "", name = "", category, formRank }) {
-      if (formRank) return activation ? ["exploration", /reaction/i.test(activation) ? "reactions" : "actions"] : ["exploration"];
-      const modes = new Set();
+      if (formRank && activation) return ["exploration", /reaction/i.test(activation) ? "reactions" : "actions"];
+      const modes = new Set(formRank ? ["exploration"] : []);
       if (/reaction|when(?:ever)? you defend/i.test(activation) ||
           /(?:^|[.!?]\s+)(?:\([^)]*\)\s*)?(?:free |[0-9]+[ -]actions?:?\s*)?reaction\b|when(?:ever)? you Defend\b/i.test(description)) modes.add("reactions");
       if (/^(?:free |heroic )?(?:\d+ )?actions?\b/i.test(activation) ||

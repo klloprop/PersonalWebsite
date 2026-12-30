@@ -518,6 +518,10 @@ test("combat passives can appear in both combat tabs without promoting explorati
   assert.equal(sheetRules.isCombatPassive("", "Gain advantage on ranged attacks.", exploration), true);
   assert.equal(sheetRules.isCombatPassive("", "Advantage on checks to find food and water.", exploration), false);
   assert.equal(sheetRules.isCombatPassive("", "Discern the events of a past encounter by studying tracks.", exploration), false);
+  assert.equal(sheetRules.isCombatPassive("", "Once per turn, consume a potion without spending an action.", exploration), true);
+  assert.equal(sheetRules.isCombatPassive("", "The effect lasts until the end of the round.", exploration), true);
+  assert.equal(sheetRules.isCombatPassive("", "Once per encounter, replenish your supplies.", exploration), true);
+  assert.equal(sheetRules.isCombatPassive("", "Turn into a bird with round eyes.", exploration), false);
   assert.equal(sheetRules.isCombatPassive("Reaction", "Reduce damage from an attack.", new Set(["reactions"])), false);
 });
 
