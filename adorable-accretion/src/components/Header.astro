@@ -26,7 +26,7 @@ const siteTitle = pathname === '/' ? "Lucy's Space" : pathname.startsWith('/stud
 ---
 
 <header class={sectionClass}>
-	<nav style={sectionClass === 'tavern' ? 'visibility:hidden' : undefined}>
+	<nav>
 		<div class="nav-left">
 			{pathname !== '/' && !pathname.startsWith('/tavern') && (
 				<h2><a href="/">
@@ -114,7 +114,7 @@ const siteTitle = pathname === '/' ? "Lucy's Space" : pathname.startsWith('/stud
 		</div>
 	</nav>
 
-	{/* ── Mobile Tavern Navigation (outside <nav> to bypass visibility:hidden) ── */}
+	{/* ── Mobile Tavern Navigation ── */}
 	{collapsed && expanded && (
 		<div class="tavern-mobile-bar" id="tavern-mobile-bar">
 			<a href="/" class="tavern-mobile-home-sign">

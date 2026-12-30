@@ -56,8 +56,7 @@ const { title, description, image = FallbackImage } = Astro.props;
 </script>
 <style is:inline>
 	/* Critical tavern layout — header box and background are inlined so the
-	   page reserves space and paints the gradient before any external CSS loads.
-	   Nav *content* is kept invisible until scoped styles arrive (data-tavern-ready). */
+	   page reserves space and paints the gradient before any external CSS loads. */
 	html[data-section="tavern"] header {
 		position: fixed; top: 0; left: 0; right: 0;
 		z-index: 1000; overflow: hidden; height: 10rem;
@@ -67,6 +66,7 @@ const { title, description, image = FallbackImage } = Astro.props;
 	html.dark[data-section="tavern"] header {
 		background: linear-gradient(180deg, #633e04, #311e0e);
 	}
+	html[data-tavern-enter] header.tavern nav { visibility: hidden; }
 	html[data-section="tavern"] body { padding-top: 10rem; }
 	@media (max-width: 1500px) {
 		html[data-section="tavern"] header { height: 8rem; }
@@ -85,33 +85,18 @@ const { title, description, image = FallbackImage } = Astro.props;
 	}
 </style>
 <script is:inline>
-	// Tavern navbar reveal & drop-in animation
+	// Only animate when entering the Tavern from outside it.
 	document.addEventListener('DOMContentLoaded', function() {
 		var html = document.documentElement;
-		if (html.getAttribute('data-section') !== 'tavern') return;
-
-		var nav = document.querySelector('header nav');
+		if (!html.hasAttribute('data-tavern-enter')) return;
+		var nav = document.querySelector('header.tavern nav');
 		if (!nav) return;
-		var isEntry = html.hasAttribute('data-tavern-enter');
-
-		if (!isEntry) {
-			// Tavern-to-tavern navigation: reveal nav once styles are settled
-			requestAnimationFrame(function() {
-				requestAnimationFrame(function() {
-					nav.style.visibility = '';
-				});
-			});
-			return;
-		}
-
-		// First entry into tavern — start animations while hidden, then reveal
-		html.removeAttribute('data-tavern-enter');
 
 		// Wait for styles to settle
 		requestAnimationFrame(function() {
 			requestAnimationFrame(function() {
-				var signs = document.querySelectorAll('.tavern-sign-link:not(.tavern-sign-mobile-home)');
-				var darkSign = document.querySelector('.tavern-dark-sign');
+				var signs = nav.querySelectorAll('.tavern-sign-link:not(.tavern-sign-mobile-home)');
+				var darkSign = nav.querySelector('.tavern-dark-sign');
 				// fill:'backwards' makes the first keyframe apply immediately,
 				// even during each sign's stagger delay — no flash at resting position
 				var timing = { duration: 2000, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' };
@@ -140,7 +125,7 @@ const { title, description, image = FallbackImage } = Astro.props;
 
 				// Reveal immediately — fill:'backwards' ensures all signs
 				// are already at translateY(-200%) even during their delays
-				nav.style.visibility = '';
+				html.removeAttribute('data-tavern-enter');
 			});
 		});
 	});
