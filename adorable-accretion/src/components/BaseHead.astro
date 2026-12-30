@@ -76,6 +76,13 @@ const { title, description, image = FallbackImage } = Astro.props;
 		html[data-section="tavern"] header { height: 6.5rem; }
 		html[data-section="tavern"] body { padding-top: 6.5rem; }
 	}
+	@media (max-width: 720px) {
+		html[data-section="tavern"] header { height: 5.5rem; overflow: visible; }
+	}
+	@media (max-width: 500px) {
+		html[data-section="tavern"] header { height: 5rem; }
+		html[data-section="tavern"] body { padding-top: 6rem; }
+	}
 </style>
 <script is:inline>
 	// Tavern navbar reveal & drop-in animation
@@ -150,16 +157,20 @@ const { title, description, image = FallbackImage } = Astro.props;
 <meta name="generator" content={Astro.generator} />
 
 <!-- Font preloads -->
-<link rel="preload" href="/fonts/atkinson-regular.woff" as="font" type="font/woff" crossorigin />
-<link rel="preload" href="/fonts/atkinson-bold.woff" as="font" type="font/woff" crossorigin />
+{Astro.url.pathname !== '/' && (
+	<>
+		<link rel="preload" href="/fonts/atkinson-regular.woff" as="font" type="font/woff" crossorigin />
+		<link rel="preload" href="/fonts/atkinson-bold.woff" as="font" type="font/woff" crossorigin />
+	</>
+)}
 
 {isTavern && (
 	<>
 		<link rel="preload" href="/images/tavern_navbar/HomeSign.webp" as="image" type="image/webp" />
-		<link rel="preload" href="/images/tavern_navbar/SchedulingSign.webp" as="image" type="image/webp" />
-		<link rel="preload" href="/images/tavern_navbar/WikiSign.webp" as="image" type="image/webp" />
-		<link rel="preload" href="/images/tavern_navbar/LibrarySign.webp" as="image" type="image/webp" />
-		<link rel="preload" href="/images/tavern_navbar/AboutSign.webp" as="image" type="image/webp" />
+		<link rel="preload" href="/images/tavern_navbar/SchedulingSign.webp" as="image" type="image/webp" media="(width > 720px)" />
+		<link rel="preload" href="/images/tavern_navbar/WikiSign.webp" as="image" type="image/webp" media="(width > 720px)" />
+		<link rel="preload" href="/images/tavern_navbar/LibrarySign.webp" as="image" type="image/webp" media="(width > 720px)" />
+		<link rel="preload" href="/images/tavern_navbar/AboutSign.webp" as="image" type="image/webp" media="(width > 720px)" />
 		<link rel="preload" href="/images/tavern_navbar/DarkmodeSign.webp" as="image" type="image/webp" />
 	</>
 )}

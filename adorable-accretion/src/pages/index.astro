@@ -8,20 +8,78 @@
  * Mobile: stacked vertically, Tavern on top.
  */
 import BaseHead from '../components/BaseHead.astro';
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
 import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import collage from '../../public/images/landing/PolaroidGroup.webp';
+import polaroid from '../../public/images/landing/TopPolaroid.webp';
+import chains from '../../public/images/landing/chains.webp';
+import tavernSign from '../../public/images/landing/BigSignWChains.webp';
+
+async function landingSrcset(src: ImageMetadata, original: string, widths: number[]) {
+	const variants = await Promise.all(widths.map(async (width) => {
+		const image = await getImage({ src, width, format: 'webp', quality: 'high' });
+		return `${image.src} ${width}w`;
+	}));
+	return [...variants, `/images/landing/${original}.webp ${src.width}w`].join(', ');
+}
+
+// Match the rendered widths in the landing page's media queries.
+const sizes = (phone: number, small: number, tablet: number, short: number, medium: number, desktop: number) => [
+	`(max-width: 500px) ${phone}px`,
+	`(max-width: 1000px) and (max-height: 900px) ${phone}px`,
+	`(max-width: 600px) ${small}px`,
+	`(max-width: 1100px) ${tablet}px`,
+	`(max-height: 900px) ${short}px`,
+	`(max-height: 1100px) ${medium}px`,
+	`${desktop}px`,
+].join(', ');
+
+const [collageSet, polaroidSet, chainsSet, signSet] = await Promise.all([
+	landingSrcset(collage, 'PolaroidGroup', [350, 550, 650, 900, 1300, 1800]),
+	landingSrcset(polaroid, 'TopPolaroid', [200, 300, 350, 450, 700, 900]),
+	landingSrcset(chains, 'chains', [300, 600, 700, 900, 1200]),
+	landingSrcset(tavernSign, 'BigSignWChains', [200, 350, 400, 600, 800]),
+]);
+const collageSizes = sizes(350, 550, 650, 600, 700, 900);
+const polaroidSizes = sizes(200, 300, 350, 300, 350, 450);
+const chainsSizes = sizes(300, 600, 700, 600, 800, 900);
+const signSizes = sizes(200, 350, 400, 380, 500, 600);
 ---
 
 <!doctype html>
 <html lang="en">
 	<head>
 		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
-		<link rel="preload" href="/images/landing/PolaroidGroup.webp" as="image" type="image/webp" />
-		<link rel="preload" href="/images/landing/TopPolaroid.webp" as="image" type="image/webp" />
-		<link rel="preload" href="/images/landing/BigSignWChains.webp" as="image" type="image/webp" />
-		<link rel="preload" href="/images/landing/chains.webp" as="image" type="image/webp" />
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preload" as="image" type="image/webp" imagesrcset={collageSet} imagesizes={collageSizes} fetchpriority="high" />
+		<link rel="preload" as="image" type="image/webp" imagesrcset={signSet} imagesizes={signSizes} fetchpriority="high" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link href="https://fonts.googleapis.com/css2?family=Indie+Flower&family=Trade+Winds&display=swap" rel="stylesheet" />
+		<style is:inline>
+			@font-face {
+				font-family: 'Indie Flower';
+				font-style: normal;
+				font-weight: 400;
+				font-display: swap;
+				src: url(https://fonts.gstatic.com/s/indieflower/v24/m8JVjfNVeKWVnh3QMuKkFcZVZ0uH5dI.woff2) format('woff2');
+				unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+			}
+			@font-face {
+				font-family: 'Indie Flower';
+				font-style: normal;
+				font-weight: 400;
+				font-display: swap;
+				src: url(https://fonts.gstatic.com/s/indieflower/v24/m8JVjfNVeKWVnh3QMuKkFcZVaUuH.woff2) format('woff2');
+				unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+			}
+			@font-face {
+				font-family: 'Trade Winds';
+				font-style: normal;
+				font-weight: 400;
+				font-display: swap;
+				src: url(https://fonts.gstatic.com/s/tradewinds/v18/AYCPpXPpYNIIT7h8-QenM0Jt5vM.woff2) format('woff2');
+				unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+			}
+		</style>
 		<style>
 			/* ===== LAYOUT ===== */
 			html, body {
@@ -497,15 +555,15 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 				<!-- Polaroid group background (without top polaroid) -->
 				<div class="studio-bg">
 					<picture>
-						<source srcset="/images/landing/PolaroidGroup.webp" type="image/webp" />
-						<img src="/images/landing/PolaroidGroup.png" alt="Studio polaroid collage" width="2093" height="2581" loading="lazy" />
+						<source srcset={collageSet} sizes={collageSizes} type="image/webp" />
+						<img src="/images/landing/PolaroidGroup.png" alt="Studio polaroid collage" width="2093" height="2581" fetchpriority="high" />
 					</picture>
 				</div>
 				<!-- Top polaroid as clickable button -->
 				<a href="/studio/blog" class="studio-button">
 					<picture>
-						<source srcset="/images/landing/TopPolaroid.webp" type="image/webp" />
-						<img src="/images/landing/TopPolaroid.png" alt="To the Studio!" width="1133" height="1548" fetchpriority="high" />
+						<source srcset={polaroidSet} sizes={polaroidSizes} type="image/webp" />
+						<img src="/images/landing/TopPolaroid.png" alt="To the Studio!" width="1133" height="1548" />
 					</picture>
 					<h2 class="studio-title">To the<br>Studio!</h2>
 					<p class="studio-desc">
@@ -520,15 +578,15 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 				<!-- Chains background -->
 				<div class="tavern-chains">
 					<picture>
-						<source srcset="/images/landing/chains.webp" type="image/webp" />
-						<img src="/images/landing/chains.png" alt="" width="1606" height="2461" loading="lazy" />
+						<source srcset={chainsSet} sizes={chainsSizes} type="image/webp" />
+						<img src="/images/landing/chains.png" alt="" width="1606" height="2461" />
 					</picture>
 				</div>
 				<!-- Sign image -->
 				<div class="tavern-bg">
 					<picture>
-						<source srcset="/images/landing/BigSignWChains.webp" type="image/webp" />
-						<img src="/images/landing/BigSignWChains.png" alt="Tavern sign" width="1235" height="4569" loading="lazy" />
+						<source srcset={signSet} sizes={signSizes} type="image/webp" />
+						<img src="/images/landing/BigSignWChains.png" alt="Tavern sign" width="1235" height="4569" fetchpriority="high" />
 					</picture>
 				</div>
 				<!-- Top sign as clickable button -->

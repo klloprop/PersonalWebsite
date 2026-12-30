@@ -11,9 +11,16 @@
  * Section-specific gradient backgrounds are applied via global.css.
  */
 import HeaderLink from './HeaderLink.astro';
+import { getImage } from 'astro:assets';
+import collapsedMenu from '../../public/images/tavern_navbar/HamburgerMenuCollapsed.webp';
+import expandedMenu from '../../public/images/tavern_navbar/HamburgerMenu.webp';
 
 const pathname = Astro.url.pathname;
 const sectionClass = pathname.startsWith('/studio') ? 'studio' : pathname.startsWith('/tavern') ? 'tavern' : '';
+const [collapsed, expanded] = sectionClass === 'tavern' ? await Promise.all([
+	getImage({ src: collapsedMenu, widths: [192, 384, 576], width: 384, format: 'webp', quality: 'high' }),
+	getImage({ src: expandedMenu, widths: [320, 480, 640, expandedMenu.width], width: 480, format: 'webp', quality: 'high' }),
+]) : [];
 
 const siteTitle = pathname === '/' ? "Lucy's Space" : pathname.startsWith('/studio') ? "Lucy's Studio" : pathname.startsWith('/tavern') ? "Lucy's Tavern" : "Lucy's Blog";
 ---
@@ -108,14 +115,15 @@ const siteTitle = pathname === '/' ? "Lucy's Space" : pathname.startsWith('/stud
 	</nav>
 
 	{/* ── Mobile Tavern Navigation (outside <nav> to bypass visibility:hidden) ── */}
-	{pathname.startsWith('/tavern') && (
+	{collapsed && expanded && (
 		<div class="tavern-mobile-bar" id="tavern-mobile-bar">
 			<a href="/" class="tavern-mobile-home-sign">
 				<img src="/images/tavern_navbar/HomeSign.webp" alt="" class="sign-img" />
 				<span class="sign-text">Lucy's<br>Tavern</span>
 			</a>
 			<button class="tavern-mobile-trigger" id="tavern-mobile-trigger" aria-label="Toggle tavern menu">
-				<img src="/images/tavern_navbar/HamburgerMenuCollapsed.webp" alt="" class="hamburger-collapsed-img" />
+				<img src={collapsed.src} srcset={collapsed.srcSet.attribute} sizes="(max-width: 500px) 10.62rem, 12.03rem"
+					width={collapsedMenu.width} height={collapsedMenu.height} fetchpriority="high" alt="" class="hamburger-collapsed-img" />
 				<span class="hamburger-text">Menu</span>
 			</button>
 			<div class="tavern-mobile-bar-right">
@@ -139,7 +147,8 @@ const siteTitle = pathname === '/' ? "Lucy's Space" : pathname.startsWith('/stud
 
 		<div class="tavern-mobile-overlay" id="tavern-mobile-overlay">
 			<div class="tavern-mobile-menu" id="tavern-mobile-menu">
-				<img src="/images/tavern_navbar/HamburgerMenu.webp" alt="" class="hamburger-expanded-img" />
+				<img src={expanded.src} srcset={expanded.srcSet.attribute} sizes="(max-width: 457px) 70vw, 320px"
+					width={expandedMenu.width} height={expandedMenu.height} loading="lazy" alt="" class="hamburger-expanded-img" />
 				<div class="tavern-mobile-menu-links">
 					<a href="/tavern/scheduling" class:list={["tavern-mobile-link", { active: pathname.startsWith('/tavern/scheduling') }]}>Scheduling</a>
 					<a href="/tavern/wiki" class:list={["tavern-mobile-link", { active: pathname.startsWith('/tavern/wiki') }]}>Wiki</a>

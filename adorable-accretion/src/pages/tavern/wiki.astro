@@ -38,11 +38,13 @@ import {
 const viewerRole: ViewerRole = Astro.locals.user?.role === 'admin' ? 'admin' : 'user';
 Astro.response.headers.set('Cache-Control', 'private, no-store, max-age=0');
 
-const allEntries = await getCollection('wiki');
-const collectionInfos = await listWikiCollectionInfos();
-const visibilityOverrides = await getWikiCollectionVisibilityOverrides();
+const [allEntries, collectionInfos, visibilityOverrides, entryOverrides] = await Promise.all([
+	getCollection('wiki'),
+	listWikiCollectionInfos(),
+	getWikiCollectionVisibilityOverrides(),
+	getWikiEntryVisibilityOverrides(),
+]);
 const effectiveVisibility = computeEffectiveCollectionVisibility(collectionInfos, visibilityOverrides);
-const entryOverrides = await getWikiEntryVisibilityOverrides();
 function sanitizeEntryVisibility(value: unknown): 'user' | 'admin' {
 	return value === 'admin' ? 'admin' : 'user';
 }

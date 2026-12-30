@@ -1,0 +1,13 @@
+{
+  "headers": [
+    {
+      "source": "/nimble-artwork/:hash([a-f0-9]{64}).png",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
+}

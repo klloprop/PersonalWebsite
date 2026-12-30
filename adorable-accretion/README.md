@@ -80,6 +80,15 @@ src/
 | `npm run build`     | Build production site to `./dist/`            |
 | `npm run preview`   | Preview build locally before deploying        |
 
+The landing page builds responsive WebP variants from the original artwork.
+When changing the landing image widths in CSS, update the matching `sizes`
+values in `src/pages/index.astro` so browsers select the right variant.
+
+The Tavern's hosted Nimble reference serves artwork as fingerprinted static
+assets. They are extracted from the checked-in offline bundle at build time,
+so the hosted and offline versions use the same artwork. The downloadable
+offline bundle still contains its images.
+
 ## Environment Variables
 
 For the scheduling availability feature (SSR):
