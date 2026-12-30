@@ -2051,7 +2051,11 @@
           continue;
         }
         const matching = rows.filter((_, index) => modesByRow[index].includes(mode));
-        const costs = new Set(matching.map((row) => sheetRules.abilityCost(row, mode)).filter(Boolean));
+        const costs = new Set(matching.map((row) => {
+          const cost = sheetRules.abilityCost(row, mode);
+          return !cost && mode === "actions" && /^Trickshot(?: \(\d+\))?$/.test(row.source)
+            ? sheetRules.abilityCost(row, "reactions") : cost;
+        }).filter(Boolean));
         badge.dataset[mode] = [...costs].join(" / ");
       }
       const title = item.firstElementChild;
@@ -3756,7 +3760,8 @@
             const learnedBoon = rows.some(({ source }) => /\bBoons?(?: \(\d+\))?$/.test(source));
             tagPlayAbility(item, rows, undefined, false, {
               forms: showFormBoxes, explicit: Boolean(gadget), resource, resourceCost,
-              additionalMode: blessing ? "actions" : learnedBoon || rows.some(({ extendsChoice }) => extendsChoice) ? "exploration" : undefined
+              additionalMode: blessing || sharedPool === "trickshotUses" ? "actions"
+                : learnedBoon || rows.some(({ extendsChoice }) => extendsChoice) ? "exploration" : undefined
             });
             const useRules = consolidated ?? rows.map(({ name: rowName, description, activation }) =>
                 [rowName === name ? "" : rowName, [activation, description].filter(Boolean).join(". ")]);
