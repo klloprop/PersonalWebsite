@@ -107,14 +107,14 @@ def build() -> str:
           <a href="#conditions">Conditions</a>
           <a href="#character">My Character</a>
         </nav>
-        <div class="reference-sources" role="group" aria-label="Content sources">
-          <button type="button" class="school-button active" aria-pressed="true" disabled>Core</button>
-          <button type="button" class="school-button" id="my-source-blue" aria-pressed="false">Blue's Codex</button>
-          <button type="button" class="school-button" id="my-source-oak" aria-pressed="false">Oak's Nimble Expansion</button>
-        </div>
+      </div>
+      <p class="notice">This app is free to use for anyone who already owns the content, is trying the system out, or cannot afford to buy it right now. If you enjoy Nimble and are able, please support the game by purchasing the official content at <a href="https://www.nimblerpg.com/">nimbleRPG.com</a>.</p>
+      <div class="reference-sources" role="group" aria-label="Content sources">
+        <button type="button" class="school-button active" aria-pressed="true" disabled>Core</button>
+        <button type="button" class="school-button" id="my-source-blue" aria-pressed="false">Blue's Codex</button>
+        <button type="button" class="school-button" id="my-source-oak" aria-pressed="false">Oak's Nimble Expansion</button>
       </div>
       <p class="notice error" id="reference-source-error" role="alert" hidden></p>
-      <p class="notice">This app is free to use for anyone who already owns the content, is trying the system out, or cannot afford to buy it right now. If you enjoy Nimble and are able, please support the game by purchasing the official content at <a href="https://www.nimblerpg.com/">nimbleRPG.com</a>.</p>
       <div id="offline-spell-view">{spells_markup}</div>
       <div id="offline-condition-view" hidden>{conditions_markup}</div>
       <!-- character-view-start --><div id="offline-character-view" hidden>{character_markup}</div><!-- character-view-end -->

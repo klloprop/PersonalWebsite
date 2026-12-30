@@ -62,7 +62,7 @@ h1, h2, h3, p { margin-top: 0; }
 .section-intro h1 { margin: 0; font-size: clamp(30px, 4vw, 43px); letter-spacing: -.04em; }
 .offline-reference:not(.tavern-autosize) { scrollbar-gutter: stable; }
 .reference-nav-row { display: flex; max-width: 1160px; margin: 0 auto; padding: 10px 0; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.reference-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.reference-sources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 1160px; margin: 0 auto 10px; }
 .reference-nav-row .page-nav a { display: inline-flex; min-height: 34px; align-items: center; }
 .reference-embedded .library > .section-intro { margin-bottom: 0; }
 .reference-embedded .section-intro h1 {
@@ -915,7 +915,6 @@ label.play-cell, .play-cell:has(> strong) { flex-direction: column; justify-cont
   gap: 8px; list-style: none; padding: 0; margin: 10px 0 0;
   clear: both;
 }
-.hero-sheet .shared-ability-options { margin: 0 8px 8px; }
 .hero-sheet .beastshift-options { overflow-wrap: anywhere; }
 .hero-sheet .shared-pool-status { margin: 8px; }
 .nested-spell-options .form-choice::after { content: none; }
@@ -1353,16 +1352,11 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 @media (max-width: 600px) {
   .page-frame { padding: 12px 16px 0; }
   .reference-nav-row { display: grid; }
-  .reference-nav-row :is(.page-nav, .reference-sources) {
+  .reference-nav-row .page-nav, .reference-sources {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-inline-start: 0;
   }
-  .reference-sources {
-    border-block-start: 1px solid var(--rule);
-    padding-block-start: 8px;
-  }
-  .reference-nav-row :is(.page-nav a, .reference-sources .school-button) {
+  :is(.reference-nav-row .page-nav a, .reference-sources .school-button) {
     display: flex;
     align-items: center;
     justify-content: center;

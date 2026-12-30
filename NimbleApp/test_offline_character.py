@@ -16,6 +16,7 @@ class OfflineCharacterTests(unittest.TestCase):
         header, views = html.split('<div id="offline-spell-view">', 1)
         self.assertEqual(re.findall(r'<a href="(#.*?)">', header), ["#spells", "#conditions", "#character"])
         self.assertEqual(re.findall(r'id="(my-source-(?:blue|oak))"', header), ["my-source-blue", "my-source-oak"])
+        self.assertLess(header.index("This app is free to use for anyone"), header.index('aria-label="Content sources"'))
         self.assertNotIn('class="page-nav"', views)
         core = {name: entry for name, entry in features.items() if "file" in entry}
         self.assertEqual(len(core), 15)

@@ -57,7 +57,7 @@ items, boons, and other custom rules, including custom ancestries or backgrounds
 Existing freeform abilities load under **Other abilities** and can be edited
 and recategorized. **Saved characters** lists profiles as cards with their
 level, class, subclass, and portrait with its saved framing when available. Select a card to load
-it. Changes to a saved character are automatic;
+it and close the list. Changes to a saved character are automatic;
 edited names and note fields save when you leave them. Use **Delete character**
 to remove the selected character and its notes. The standalone edition stores
 profiles in the same browser where local file storage is supported. Selections are tracking aids;

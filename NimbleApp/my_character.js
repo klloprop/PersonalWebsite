@@ -1870,7 +1870,7 @@
       const clickable = !forms && !explicit && options.length === 1;
       shortcut.hidden = !clickable;
       if (clickable) shortcut.textContent = `Use ${card.querySelector(".ability-name")?.textContent || name}${options[0].cost ? `: ${sheetRules.actionCostLabel(options[0].cost)}` : ""}`;
-      if (!forms && !explicit && options.length > 1) badge.replaceChildren(...options.flatMap((option, index) => {
+        if (!forms && !explicit && options.length > 1) badge.replaceChildren(...options.flatMap((option, index) => {
         const cost = sheetRules.actionCostLabel(option.cost);
         const label = option.label ? `${option.label} · ${cost}` : cost;
         const control = node("button", "play-cost-option", label);
@@ -1878,7 +1878,7 @@
         control.setAttribute("aria-label", `Use ${name}: ${label}`);
         control.addEventListener("click", () => use(option));
         return index ? [" / ", control] : [control];
-      }));
+      }), ...(badge.dataset.resourceCost ? [` · ${badge.dataset.resourceCost}`] : []));
       if (options.length > 1 && !forms && !explicit) badge.hidden = false;
       card.classList.toggle("play-action-clickable", clickable);
       status.textContent = "";
@@ -2044,6 +2044,7 @@
       item.dataset.playMode = [...new Set(modesByRow.flat())].join(" ");
       item.classList.add("play-ability");
       const badge = node("span", "play-cost");
+      if (options?.resourceCost) badge.dataset.resourceCost = options.resourceCost;
       for (const mode of ["exploration", "actions", "reactions"]) {
         if (infoModes?.includes(mode)) {
           badge.dataset[mode] = "Combat rule";
@@ -2068,7 +2069,7 @@
         if (visibilityButton) visibilityButton.hidden = !overrideSheet;
         const cost = card.querySelector(".play-cost");
         if (cost) {
-          cost.textContent = cost.dataset[playMode] || "";
+          cost.textContent = [cost.dataset[playMode], cost.dataset.resourceCost].filter(Boolean).join(" · ");
           cost.hidden = !cost.textContent;
         }
         updateActionControls.get(card)?.();
@@ -3654,7 +3655,7 @@
           if (!items.length) continue;
           const section = node("section", "ability-category");
           const grouped = Object.hasOwn(sharedOptions, category);
-          const list = node("ul", grouped ? "form-boxes nested-spell-options shared-ability-options" : "character-feature-list");
+          const list = node("ul", "character-feature-list");
           for (const { name, rows } of items) {
             const source = rows.find((row) => row.source)?.source;
             const item = node("li", source ? "arsenal-feature" : "");
@@ -3678,6 +3679,10 @@
             const spendsScraps = className === "Engineer" && toolbeltCosts && !["Gadget Rules", "Turret Rules"].includes(name);
             const gadget = spendsScraps && toolbeltCosts.enhancedToolbeltCost;
             const gadgetText = gadget ? toolbeltCosts.description.match(/^(.*?)\s+Enhanced:\s+(.*?)\s+Passive:\s+(.*)$/s) : null;
+            const resourceCost = {
+              menuPotions: "1 Potion", blessingUses: "1 Blessing use", trickshotUses: "1 Trickshot charge", arsenalUses: "1 Arsenal use"
+            }[sharedPool] || (spendsScraps && !gadget
+              ? `${toolbeltCosts.toolbeltCost} ${toolbeltCosts.toolbeltCost === 1 ? "scrap" : "scraps"}` : "");
             const resource = sharedPool ? () => {
               const [label, key, max] = oakResources(character()).find(([, key]) => key === sharedPool);
               const remaining = tracked(key, max);
@@ -3730,28 +3735,6 @@
               appendOptionRules(options, data.catalogs[row.catalog]);
               item.append(options);
             }
-            if (sharedPool) {
-              const button = node("button", grouped ? "form-choice" : "school-button", blessing ? "Apply · 1 Blessing use"
-                : sharedPool === "menuPotions" ? "Throw · 1 Potion" : "Spend 1 use");
-              button.type = "button";
-              button.setAttribute("aria-label", `Spend 1 use of ${name}`);
-              const use = (event) => useByCard.get(item)(undefined, event);
-              button.addEventListener("click", use);
-              if (grouped) item.addEventListener("click", (event) => {
-                if (!event.target.closest("details") && cardClick(event)) use(event);
-              });
-              item.append(button);
-            }
-            if (spendsScraps && !gadget) {
-              const { toolbeltCost, enhancedToolbeltCost } = toolbeltCosts;
-              for (const [cost, enhanced] of [[toolbeltCost, false], [enhancedToolbeltCost, true]]) {
-                if (!cost) continue;
-                const button = node("button", "school-button", `Spend ${cost} ${cost === 1 ? "scrap" : "scraps"}${enhanced ? " (enhanced)" : ""}`);
-                button.type = "button";
-                button.addEventListener("click", (event) => useByCard.get(item)(undefined, event, enhanced));
-                item.append(button);
-              }
-            }
             const key = `ability:class:${JSON.stringify([className, rows[0].subclass, name])}`;
             if (gadget) {
               const boxes = node("ul", "form-boxes nested-spell-options");
@@ -3770,10 +3753,9 @@
                 item.append(passive);
               }
             }
-            if (grouped) item.classList.add("form-box");
             const learnedBoon = rows.some(({ source }) => /\bBoons?(?: \(\d+\))?$/.test(source));
             tagPlayAbility(item, rows, undefined, false, {
-              forms: showFormBoxes, explicit: Boolean(gadget || grouped), resource,
+              forms: showFormBoxes, explicit: Boolean(gadget), resource, resourceCost,
               additionalMode: blessing ? "actions" : learnedBoon || rows.some(({ extendsChoice }) => extendsChoice) ? "exploration" : undefined
             });
             const useRules = consolidated ?? rows.map(({ name: rowName, description, activation }) =>
@@ -4952,6 +4934,7 @@
   profileList.addEventListener("click", async (event) => {
     const nextName = event.target.closest("button[data-profile-name]")?.dataset.profileName;
     if (!nextName || nextName === activeName || profileBusy || profileConflict) return;
+    let loaded = false;
     setProfileBusy(true);
     try {
       if (activeName) {
@@ -4964,12 +4947,15 @@
         if (!saved) return;
       }
       showProfile(nextName);
+      showSetupPanel("");
+      loaded = true;
     } catch (error) {
       console.error("Could not switch Nimble characters.", error);
       status.textContent = `Could not load ${nextName}. Select another character or try again.`;
     } finally {
       setProfileBusy(false);
-      ([...profileList.querySelectorAll("button")].find((button) => button.dataset.profileName === nextName) ?? profilesButton).focus();
+      (loaded ? profilesButton : [...profileList.querySelectorAll("button")]
+        .find((button) => button.dataset.profileName === nextName) ?? profilesButton).focus();
     }
   });
 
