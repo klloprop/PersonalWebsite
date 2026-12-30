@@ -321,6 +321,31 @@
     if (spell.school === "Muscle Mage") return "Berserker";
   }
 
+  const coreSchoolChoices = {
+    Songweaver: { "Wind Spellcasting and…": ["Fire", "Ice", "Lightning", "Radiant", "Necrotic"] },
+    Stormshifter: { "Deepening Study": ["Ice", "Radiant"], Wildfire: ["Lightning", "Wind"], "Deadly Nature": ["Lightning", "Wind"] }
+  };
+
+  function coreSchoolOptions(className, featureName) {
+    return coreSchoolChoices[className]?.[featureName] || [];
+  }
+
+  function coreSchoolPicks({ className, level, subclass, spellRules }, picks) {
+    const current = { className, level, subclass, spellRules };
+    if (blueRules.usesBlue(current)) return {};
+    const pick = (at, name, path = "") => {
+      const value = picks[JSON.stringify([className, path, at, name])];
+      return level >= at && coreSchoolOptions(className, name).includes(value) ? value : undefined;
+    };
+    if (className === "Songweaver") return { songSchool: pick(2, "Wind Spellcasting and…") };
+    if (className === "Stormshifter") return {
+      stormSchool: subclass === "Sky & Storm" ? pick(3, "Deepening Study", subclass) : undefined,
+      replacedStormSchool: subclass === "Cinder & Ash" ? pick(3, "Wildfire", subclass)
+        : subclass === "Venom & Web" ? pick(3, "Deadly Nature", subclass) : undefined
+    };
+    return {};
+  }
+
   function availability(spell, character) {
     if (!character.className) return "available";
     const { className, subclass, level } = character;
@@ -367,8 +392,17 @@
       if (activeSubclass === "Red Dragon") schools.push("Fire");
     } else if (className === "Shepherd") {
       schools = activeSubclass === "The Forge (story)" ? ["Radiant", "Fire"] : ["Radiant", "Necrotic"];
-    } else if (className === "Songweaver") schools = ["Wind"];
-    else if (className === "Stormshifter") schools = ["Lightning", "Wind"];
+    } else if (className === "Songweaver") {
+      schools = ["Wind"];
+      if (level >= 2 && character.songSchool) schools.push(character.songSchool);
+    } else if (className === "Stormshifter") {
+      schools = ["Lightning", "Wind"];
+      if (activeSubclass === "Sky & Storm" && character.stormSchool) schools.push(character.stormSchool);
+      if (["Cinder & Ash", "Venom & Web"].includes(activeSubclass)) {
+        schools = schools.filter((school) => school !== character.replacedStormSchool);
+        schools.push(activeSubclass === "Cinder & Ash" ? "Fire" : "Necrotic");
+      }
+    }
 
     if (isCore && !spell.is_utility && schools.includes(spell.school) && spell.tier <= tier) status = "known";
     if (isCore && spell.is_utility) {
@@ -377,7 +411,7 @@
       if (className === "Shadowmancer" && spell.school === "Necrotic" && level >= 6) status = level >= 14 ? "known" : "option";
       if (className === "Shadowmancer" && level >= 7 && schools.includes(spell.school) && spell.school !== "Necrotic") status = "option";
       if (className === "Shepherd" && level >= 3 && schools.includes(spell.school)) status = level >= 11 ? "known" : "option";
-      if (className === "Songweaver" && level >= 3 && spell.school === "Wind") status = level >= 14 ? "known" : "option";
+      if (className === "Songweaver" && level >= 3 && schools.includes(spell.school)) status = level >= 14 ? "known" : "option";
       if (className === "Stormshifter" && level >= 4 && schools.includes(spell.school)) status = "option";
     }
 
@@ -393,12 +427,12 @@
       if (["True Strike", "Heal", "Warding Bond"].includes(spell.name)) status = null;
       if (["Entice", "Shadow Trap", "Dread Visage"].includes(spell.name) && spell.tier <= tier && !spell.is_utility) status = "known";
     }
-    if (className === "Songweaver" && level >= 2 && isCore && spell.school !== "Wind" && spell.tier <= tier && (!spell.is_utility || level >= 3)) status = "option";
+    if (className === "Songweaver" && level >= 2 && !character.songSchool && isCore &&
+      spell.school !== "Wind" && spell.tier <= tier && (!spell.is_utility || level >= 3)) status = "option";
     if (className === "Stormshifter" && isCore && spell.tier <= tier && (!spell.is_utility || level >= 4)) {
-      if (activeSubclass === "Sky & Storm" && ["Ice", "Radiant"].includes(spell.school)) status = "option";
-      if (activeSubclass === "Cinder & Ash" && spell.school === "Fire") status = spell.is_utility ? "option" : "known";
-      if (activeSubclass === "Venom & Web" && spell.school === "Necrotic") status = spell.is_utility ? "option" : "known";
-      if (["Cinder & Ash", "Venom & Web"].includes(activeSubclass) && ["Lightning", "Wind"].includes(spell.school)) status = "option";
+      if (activeSubclass === "Sky & Storm" && !character.stormSchool && ["Ice", "Radiant"].includes(spell.school)) status = "option";
+      if (["Cinder & Ash", "Venom & Web"].includes(activeSubclass) && !character.replacedStormSchool &&
+        ["Lightning", "Wind"].includes(spell.school)) status = "option";
     }
     if (className === "Stormshifter" && activeSubclass === "Cinder & Ash" && !spell.is_secret) {
       if ((spell.name === "Enchant Weapon" || (level >= 7 && spell.name === "Pyroclasm")) && status !== "known") status = "conditional";
@@ -763,7 +797,7 @@
     }
   }
 
-  const api = { classes, availability, spellClass, explanation, castingResource, conduitCastingCost, hitDieMinimum, homebrewerPotionDice, deadeye, featureCategory, classTier, maxTier, featureChains,
+  const api = { classes, availability, coreSchoolOptions, coreSchoolPicks, spellClass, explanation, castingResource, conduitCastingCost, hitDieMinimum, homebrewerPotionDice, deadeye, featureCategory, classTier, maxTier, featureChains,
     featureSummary, direbeastForms, rageSummary, unlockedFeatures, resolveFeaturePicks, companionOptions, epicBoons,
     artificerCatalog, automaticAbilities, upgradeOptions, shieldstormGrant, secondaryResource, hasOngoingChoiceRules,
     abilityUpgradeSummary, characterSpellDescription, lifebindingSpirit, arcaneCommandOptions };

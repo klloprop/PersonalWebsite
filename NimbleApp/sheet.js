@@ -124,6 +124,26 @@
     return Object.fromEntries(order.map((stat, index) => [stat, arrays[array][index]]));
   }
 
+  function changeSetupClass(sheet, previous, next) {
+    if (!previous || !next || previous === next) return;
+    const preset = sheet.baseArray ?? Object.keys(arrays).find((name) => Object.entries(baseArray(previous, name))
+      .every(([stat, value]) => number(sheet[`base:${stat}`], NaN) === value));
+    if (Object.hasOwn(arrays, preset)) {
+      sheet.baseArray = preset;
+      for (const [stat, value] of Object.entries(baseArray(next, preset))) sheet[`base:${stat}`] = String(value);
+    }
+    for (const key of ["armorProficiencies", "weaponProficiencies", "capstoneFirst", "capstoneSecond", "frontlinerArmor", "currentMana",
+      ...stats.map((stat) => `save:${stat}`)]) {
+      const priorKey = `classSetup:${previous}:${key}`;
+      const nextKey = `classSetup:${next}:${key}`;
+      if (Object.hasOwn(sheet, key)) sheet[priorKey] = sheet[key];
+      else delete sheet[priorKey];
+      if (Object.hasOwn(sheet, nextKey)) sheet[key] = sheet[nextKey];
+      else delete sheet[key];
+      delete sheet[nextKey];
+    }
+  }
+
   function keyStats(className) {
     return classes[className][0].split(" ");
   }
@@ -247,8 +267,45 @@
     return { armor, shield, weapons, inventory };
   }
 
-  function proficiencies(className, sheet) {
-    return classProficiencies[className].map((starting, index) => {
+  function armorTraining(className, features) {
+    let [armor] = classProficiencies[className];
+    const has = (name) => features.some((feature) => feature.name === name);
+    if (has("Divine Scholar")) armor = "Cloth";
+    if (has("Scrapper's Armory")) armor += ", Mail";
+    if (has("Iron Armory")) armor += ", Plate, shields";
+    if (className === "Virtuoso" && has("Guardian")) armor += ", shields";
+    return armor;
+  }
+
+  const armorTiers = ["Cloth", "Leather", "Mail", "Plate"];
+  const armorTier = (armor) => armorTiers.findLastIndex((tier) => new RegExp(`\\b${tier}\\b`, "i").test(armor));
+  const frontlinerArmorHP = (armor, sheet) => sheet.frontlinerArmor === "hp" || /^(None|All armor)$/.test(armor) ||
+    armorTier(armor) === armorTiers.length - 1;
+
+  function proficiencies(className, sheet, features = [], picks = {}) {
+    let armor = armorTraining(className, features);
+    let [, weapon] = classProficiencies[className];
+    const has = (name) => features.some((feature) => feature.name === name);
+    const add = (current, extra) => current === "None" ? extra : `${current}, ${extra}`;
+    const frontliner = picks[JSON.stringify([className, oakOptions.martial, 3, "Frontliner"])];
+    if (has("Divine Scholar")) weapon = "Wands";
+    if (has("Scrapper's Armory")) weapon = add(weapon, "Hammers, maces");
+    const ironArmory = features.find(({ name }) => name === "Iron Armory");
+    if (ironArmory) {
+      const key = JSON.stringify([className, ironArmory.subclass, ironArmory.level, ironArmory.name]);
+      for (const name of new Set([picks[key], picks[`${key}:1`]])) {
+        if (meleeProficiencyWeapons().includes(name)) weapon = add(weapon, name);
+      }
+    }
+    if (has("Skirmisher") && className === "Sharpshooter") weapon = add(weapon, "Melee weapons");
+    if (has("Crossbow Specialist")) weapon = add(weapon, "Crossbow, Handheld Ballista");
+    if (has("Frontliner")) {
+      if (frontliner === oakOptions.frontliner[0]) weapon = add(weapon, "STR weapons");
+      if (frontliner === oakOptions.frontliner[1]) weapon = add(weapon, "DEX weapons");
+      const tier = armorTier(armor);
+      if (tier >= 0 && !frontlinerArmorHP(armor, sheet)) armor = add(armor, armorTiers[tier + 1]);
+    }
+    return [armor, weapon].map((starting, index) => {
       const key = index === 0 ? "armorProficiencies" : "weaponProficiencies";
       const label = index === 0 ? "Armor & shields" : "Weapons & implements";
       return { key, label, starting, known: sheet[key]?.trim() || starting };
@@ -263,6 +320,10 @@
     if (base === "Unarmed Strike") return "Unarmed";
     if (Object.hasOwn(firearms, base) || /\bMisfire\b/.test(weapons[base][2])) return "Firearm";
     return /(?:^|, )Range \d/.test(weapons[base][2]) ? "Ranged" : "Melee";
+  }
+
+  function meleeProficiencyWeapons() {
+    return Object.keys(weapons).filter((base) => itemCategory({ kind: "weapon", base }) === "Melee").sort();
   }
 
   const proficiencyToken = (text) => text.trim().toLowerCase()
@@ -306,6 +367,7 @@
       if (/dagger|sword|rapier|sickle|glaive/i.test(catalogName)) groups.push("Blade");
       const namedGroups = catalogName.match(/\b(?:mace|staff|wand|kit|gadget|hammer)s?\b/gi);
       if (namedGroups) groups.push(...namedGroups);
+      if (catalogName === "Greatmaul") groups.push("Hammer");
       if (catalogName === "Weapon Prototype") groups.push("Invention");
     }
     const allowed = new Set(groups.filter(Boolean).map(proficiencyToken));
@@ -525,7 +587,7 @@
         "Max HP": measure("Max HP", [["Starting HP", startingHP], ...hpSteps,
           ...(has("Conduit Supreme") ? [["Conduit Supreme", 20]] : []), ...(beast.hulking ? [["Hulking Beast", 5]] : []),
           ...(frontlinerChoice === oakOptions.frontliner[0] ? [["Frontliner", 10]] : []),
-          ...(frontliner && sheet.frontlinerArmor === "hp" ? [["Frontliner armor alternative", 5]] : [])]),
+          ...(frontliner && frontlinerArmorHP(armorTraining(className, features), sheet) ? [["Frontliner armor alternative", 5]] : [])]),
         "Hit Dice": measure("Hit Dice", [["Level", level], ...(has("Potent Bloom") ? [["Potent Bloom (KEY)", key]] : []),
           ...(className === "Shaman" && has("Compassion") ? [["Compassion", 2]] : [])]),
         "Max Wounds": measure("Max Wounds", [["Base", 6],
@@ -682,7 +744,7 @@
     return /\b(?:combat|attacks?|damage|crits?|critical hits?|defense|initiative|temporar(?:y|ily) HP|temp HP|resistan(?:t|ce)|vulnerab(?:le|ility)|saving throws?)\b/i.test(description);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, startingGear, proficiencies, itemCategory, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, changeSetupClass, startingGear, proficiencies, itemCategory, meleeProficiencyWeapons, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -842,6 +842,55 @@ test("starting proficiencies are based on class, not on starting or equipped gea
   assert.deepEqual(known("Virtuoso", { armorProficiencies: "Leather, shields" }), ["Leather, shields", "DEX weapons"]);
 });
 
+test("changing class updates a starting array and its INT languages, but keeps custom sheet data", () => {
+  const sheet = Object.fromEntries(Object.entries(sheetRules.baseArray("Mage", "Standard"))
+    .map(([stat, value]) => [`base:${stat}`, String(value)]));
+  Object.assign(sheet, { "save:INT": "Normal", armorProficiencies: "Plate", "language:1": "Goblin",
+    languages: "Dwarvish", weapons: "Staff", "hp:2": "7", "levelSkill:2": "Lore" });
+  const totals = (className, level) => sheetRules.derived({ className, level, ancestry: "Elf" }, sheet, [], {});
+  const languages = (className) => sheetRules.knownLanguages(sheet.languages, "Elf", totals(className, 1).stats.INT.total, sheet);
+  assert.equal(languages("Mage"), "Common, Dwarvish, Elvish, Goblin");
+  sheetRules.changeSetupClass(sheet, "Mage", "Berserker");
+  assert.equal(Number(sheet["base:STR"]), sheetRules.baseArray("Berserker", "Standard").STR);
+  assert.equal(languages("Berserker"), "Common, Dwarvish, Elvish");
+  assert.equal(sheetRules.proficiencies("Berserker", sheet)[0].known, "None");
+  assert.equal(sheet["save:INT"], undefined);
+  assert.equal(sheet.weapons, "Staff");
+  assert.equal(totals("Berserker", 2).metrics["Max HP"].total - totals("Berserker", 1).metrics["Max HP"].total, 7);
+  assert.equal(totals("Berserker", 2).skills.Lore.total - totals("Berserker", 1).skills.Lore.total, 1);
+  sheetRules.changeSetupClass(sheet, "Berserker", "Mage");
+  assert.equal(sheetRules.proficiencies("Mage", sheet)[0].known, "Plate");
+  assert.equal(sheet["save:INT"], "Normal");
+  assert.match(languages("Mage"), /Goblin/);
+  sheet.baseArray = "Custom";
+  sheetRules.changeSetupClass(sheet, "Mage", "Berserker");
+  assert.equal(Number(sheet["base:INT"]), sheetRules.baseArray("Mage", "Standard").INT);
+});
+
+test("active subclass proficiency grants and selected weapons drive item warnings", () => {
+  const ironArmory = { level: 3, subclass: "Eidolon of Iron", name: "Iron Armory" };
+  const key = JSON.stringify(["Specter", ironArmory.subclass, ironArmory.level, ironArmory.name]);
+  const picks = { [key]: "Mace", [`${key}:1`]: "Crossbow" };
+  const warn = (className, kind, base, features = [], sheet = {}) =>
+    sheetRules.needsProficiencyWarning({ kind, base, name: base, equipped: true },
+      sheetRules.proficiencies(className, sheet, features, picks));
+  assert.equal(warn("Specter", "weapon", "Mace", [ironArmory]), false);
+  assert.equal(warn("Specter", "weapon", "Crossbow", [ironArmory]), true);
+  assert.equal(warn("Specter", "weapon", "Mace"), true);
+  assert.equal(warn("Specter", "shield", "Wooden Buckler", [ironArmory]), false);
+  assert.equal(warn("Engineer", "armor", "Rusty Mail", [{ name: "Scrapper's Armory" }]), false);
+  assert.equal(warn("Hunter", "weapon", "Handheld Ballista", [{ name: "Crossbow Specialist" }]), false);
+  assert.equal(warn("Shepherd", "weapon", "Mace", [{ name: "Divine Scholar" }]), true);
+  assert.equal(warn("Shepherd", "wand", "Wand", [{ name: "Divine Scholar" }]), false);
+  assert.equal(warn("Virtuoso", "shield", "Wooden Buckler", [{ name: "Guardian" }]), false);
+  assert.equal(warn("Sharpshooter", "weapon", "Mace", [{ name: "Skirmisher" }]), false);
+  assert.equal(warn("Hunter", "armor", "Rusty Mail", [{ name: "Frontliner" }]), false);
+  assert.equal(warn("Hunter", "armor", "Rusty Mail", [{ name: "Frontliner" }], { frontlinerArmor: "hp" }), true);
+  const berserker = { className: "Berserker", level: 3, ancestry: "" };
+  const maxHP = (subclass) => sheetRules.derived({ ...berserker, subclass }, {}, [], {}).metrics["Max HP"].total;
+  assert.equal(maxHP(oakOptions.martial) - maxHP(""), 5);
+});
+
 test("inventory categories come from the template rather than the displayed name or Defense", () => {
   const category = (kind, base) => sheetRules.itemCategory({ kind, base, name: "Renamed", defense: 99 });
   assert.equal(category("armor", "Major Cloth Enchantment"), "Cloth");
@@ -1242,6 +1291,45 @@ test("chosen extra schools and utility spells are options", () => {
   assert.equal(availability(spell("Ice", 1), character("Stormshifter", 3, "Sky & Storm")), "option");
   assert.equal(availability(spell("Fire", 0, {is_utility: 1}), character("Stormshifter", 4, "Cinder & Ash")), "option");
   assert.equal(availability(spell("Wind", 1), character("Stormshifter", 3, "Cinder & Ash")), "option");
+});
+
+test("saved Songweaver school grants tiered spells alongside Wind and respects the level cap", () => {
+  const { coreSchoolPicks } = require("./character.js");
+  const picks = { [JSON.stringify(["Songweaver", "", 2, "Wind Spellcasting and…"])]: "Ice" };
+  const at = (level, subclass = "", extra = {}) => {
+    const current = character("Songweaver", level, subclass);
+    return { ...current, ...coreSchoolPicks(current, picks), ...extra };
+  };
+  assert.equal(availability(spell("Ice", 0), at(1)), null);
+  for (const school of ["Wind", "Ice"]) {
+    assert.equal(availability(spell(school, 1), at(2)), "known");
+    assert.equal(availability(spell(school, 2), at(2)), null);
+    assert.equal(availability(spell(school, 0, { is_utility: 1 }), at(3)), "option");
+    assert.equal(availability(spell(school, 0, { is_utility: 1 }), at(14)), "known");
+  }
+  assert.equal(availability(spell("Fire", 1), at(2)), null);
+  const { illusionist } = require("./homebrew.js");
+  assert.equal(availability(spell("Ice", 1), at(3, illusionist, { droppedSchool: "Ice" })), null);
+  assert.equal(availability(spell("Wind", 1), at(3, illusionist, { droppedSchool: "Ice" })), "known");
+  assert.deepEqual(coreSchoolPicks({ ...at(2), spellRules: "blue" }, picks), {});
+});
+
+test("saved Stormshifter school additions and replacements grant only the intended schools", () => {
+  const { coreSchoolPicks } = require("./character.js");
+  const picks = {
+    [JSON.stringify(["Stormshifter", "Sky & Storm", 3, "Deepening Study"])]: "Radiant",
+    [JSON.stringify(["Stormshifter", "Cinder & Ash", 3, "Wildfire"])]: "Wind",
+    [JSON.stringify(["Stormshifter", "Venom & Web", 3, "Deadly Nature"])]: "Lightning"
+  };
+  const known = (subclass, level = 3) => {
+    const current = character("Stormshifter", level, subclass);
+    return ["Fire", "Ice", "Lightning", "Wind", "Radiant", "Necrotic"].filter((school) =>
+      availability(spell(school, 1), { ...current, ...coreSchoolPicks(current, picks) }) === "known");
+  };
+  assert.deepEqual(known("Sky & Storm", 2), ["Lightning", "Wind"]);
+  assert.deepEqual(known("Sky & Storm"), ["Lightning", "Wind", "Radiant"]);
+  assert.deepEqual(known("Cinder & Ash"), ["Fire", "Lightning"]);
+  assert.deepEqual(known("Venom & Web"), ["Wind", "Necrotic"]);
 });
 
 test("class-exclusive spells, replacements and conditional castings", () => {

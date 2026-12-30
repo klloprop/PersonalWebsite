@@ -204,7 +204,9 @@ they share one use per turn and do not recast the spell. Engineer gadgets
 separate standard and enhanced activations. Shaman Blessings and Homebrewer
 Menu Potions show their shared pool above the individual options.
 Learn or unlearn optional spells under **Feature Choices → Manage
-spell choices**. Select **Upload image** in the portrait square to upload a PNG, JPEG, or WebP.
+spell choices**. Choose the Songweaver's additional school or the Stormshifter's
+subclass school in **Feature Choices**; the unlocked spells appear automatically under **Spells**.
+Select **Upload image** in the portrait square to upload a PNG, JPEG, or WebP.
 Drag the image or use the arrow keys to position it, then use **Zoom** and
 **Rotation** to adjust the square crop. **Reset zoom and rotation** restores
 1× zoom and 0° rotation. Hover over or select the portrait to
@@ -253,7 +255,13 @@ Choose INT languages and applicable ancestry options during
 creation or under **Advanced setup → Origin & abilities**. Fixed ancestry modifiers, such as Dwarf's extra Hit Dice
 and Wound, are included in the displayed totals. Use **Override & Edit** for manual
 adjustments, including reallocating progression skill points and changing the
-maximum inventory slots. Edit the ancestry name on the dashboard for flavor; hover for
+maximum inventory slots. Changing class or level in **Advanced setup** updates automatic
+stats, languages, spells, and proficiencies without replacing equipment or notes.
+Starting arrays are reassigned to the new class's key stats; custom scores and manually
+listed languages stay put. Subclass choices and proficiency overrides are remembered
+for each class, and level-gated choices resume when the character qualifies again.
+Use **Level Up** for guided HP, skill, and feature choices.
+Edit the ancestry name on the dashboard for flavor; hover for
 the original name. On mobile, Exploration, Actions, and Reactions share a bottom
 navigation row, with an equally tall Inventory & languages row beneath. A heading
 above the sheet content shows the active section. In combat, action points and
@@ -264,8 +272,9 @@ The character creator keeps Back, Next, and Cancel visible while its choices
 scroll on desktop and phones. Use **Create Character** to start a new character;
 the **Saved characters** list only switches between existing profiles.
 **Inventory & languages** contains equipment, editable coins
-and used slots, plus known languages and class starting proficiencies. Use **Edit** beside **Known proficiencies**
-to record later features or house rules; clear an override to restore the class default.
+and used slots, plus known languages and proficiencies from the class and supported active features.
+Use **Edit** beside **Known proficiencies** for house rules or grants the app does not track;
+clear an override to restore automatic proficiencies.
 These entries are for reference and do not change equipment calculations. Use **+** to add a catalog or custom item.
 Equipped armor, shields, weapons, wands, weapon kits, and gadgets show a warning if they do not match
 your known proficiencies. Weapons also show the warning on their attack cards. To track an implement,
