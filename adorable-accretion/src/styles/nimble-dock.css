@@ -24,7 +24,7 @@
 	--dock-ready: #f6c07a;
 }
 
-#nimble-mobile-dock :is(.play-tabs > button, .play-dock-bottom > button, .play-turn button) {
+#nimble-mobile-dock :is(.play-tabs > button, .play-dock-bottom > button, .play-turn button, .play-encounter-buttons button) {
 	min-width: 0;
 	padding: 2px 4px;
 	border: 1px solid var(--dock-line);
@@ -77,6 +77,8 @@
 }
 #nimble-mobile-dock .play-turn-buttons { display: contents; }
 #nimble-mobile-dock .play-turn-buttons button { min-height: 44px; }
+#nimble-mobile-dock .play-encounter-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+#nimble-mobile-dock .play-encounter-buttons button { min-height: 44px; }
 #nimble-mobile-dock [data-command="my-end-turn"] { grid-area: 1 / 1 / span 2; }
 #nimble-mobile-dock [data-command="my-next-round"] { grid-area: 1 / 3 / span 2; }
 #nimble-mobile-dock .play-actions-remaining { grid-area: 2 / 2; text-align: center; }

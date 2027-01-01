@@ -1,6 +1,7 @@
 export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, dock: HTMLElement, diceRoller: HTMLDetailsElement | null) {
 	const touch = matchMedia('(any-pointer: coarse)');
 	const viewport = window.visualViewport;
+	const header = document.querySelector('body > header');
 	const editing = 'textarea, input:not([type]), input:is([type="text"], [type="number"], [type="search"], [type="email"], [type="url"], [type="tel"], [type="password"]), [contenteditable]:not([contenteditable="false"])';
 	let disconnect = () => {};
 
@@ -25,12 +26,18 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		const remaining = clone.querySelector('output');
 		const sourceTurn = source.querySelector<HTMLElement>('#my-turn');
 		const sourceRemaining = source.querySelector('#my-actions-remaining');
-		if (!tabs || !turn || !points || !remaining || !sourceTurn || !sourceRemaining) {
-			console.warn('[Nimble] Mobile dock controls could not be mounted.');
+		const sourceEncounter = doc.getElementById('my-encounter');
+		const encounterParent = sourceEncounter?.parentElement;
+		const afterEncounter = sourceEncounter?.nextSibling ?? null;
+		const playBody = source.parentElement;
+		if (!tabs || !turn || !points || !remaining || !sourceTurn || !sourceRemaining || !sourceEncounter || !encounterParent || !playBody) {
+			console.warn('[Nimble] Character dock controls could not be mounted.');
 			return;
 		}
 		const mobile = frameWindow.matchMedia('(max-width: 720px)');
-		dock.append(...clone.children);
+		const encounter = document.importNode(sourceEncounter, true);
+		source.append(sourceEncounter);
+		dock.append(...clone.children, encounter);
 		const inventory = tabs.querySelector('[data-mode="inventory"]');
 		const bottomRow = document.createElement('div');
 		bottomRow.className = 'play-dock-bottom';
@@ -54,6 +61,29 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		let keyboard = false;
 		let loaded = true;
 		let blurTimer: ReturnType<typeof setTimeout>;
+		let active = false;
+		let stickyOffset = 0;
+		let stickyFrame: number | undefined;
+		const syncSticky = () => {
+			if (stickyFrame !== undefined) return;
+			stickyFrame = requestAnimationFrame(() => {
+				stickyFrame = undefined;
+				let offset = 0;
+				if (active && !mobile.matches && !creator.hasAttribute('open')) {
+					// The iframe is sized to its content, so the Tavern page owns the scroll.
+					const dockRect = source.getBoundingClientRect();
+					const naturalTop = dockRect.top - stickyOffset;
+					const headerBottom = Math.max(viewport?.offsetTop ?? 0, header?.getBoundingClientRect().bottom ?? 0);
+					const travel = playBody.getBoundingClientRect().bottom - naturalTop - dockRect.height;
+					offset = Math.max(0, Math.min(travel, headerBottom - frame.getBoundingClientRect().top - naturalTop));
+				}
+				if (offset === stickyOffset) return;
+				stickyOffset = offset;
+				if (offset) source.style.setProperty('--tavern-dock-offset', `${offset}px`);
+				else source.style.removeProperty('--tavern-dock-offset');
+				source.classList.toggle('tavern-dock-pinned', offset > 0);
+			});
+		};
 		const update = () => {
 			const focused = [doc.activeElement, document.activeElement].some(
 				(element) => element?.matches(editing) && !element.matches(':disabled, [readonly], [inputmode="none"]'),
@@ -68,7 +98,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 					update();
 				}, 250);
 			}
-			const active = loaded && !panel.hidden && !view.hidden && !sheet.hidden;
+			active = loaded && !panel.hidden && !view.hidden && !sheet.hidden;
 			const blocked = creator.hasAttribute('open') || keyboard;
 			dock.hidden = !active || !mobile.matches || blocked;
 			if (diceRoller) {
@@ -81,6 +111,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 				if (!active) diceRoller.open = false;
 			}
 			panel.classList.toggle('has-nimble-dock', active && mobile.matches);
+			syncSticky();
 		};
 		const sync = () => {
 			for (const tab of tabs.querySelectorAll<HTMLButtonElement>('button[data-command]')) {
@@ -90,6 +121,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 				button.disabled = doc.getElementById(button.dataset.command ?? '')?.matches(':disabled') ?? true;
 			}
 			turn.hidden = sourceTurn.hidden;
+			encounter.hidden = sourceEncounter.hidden;
 			const count = sourceRemaining.textContent;
 			if (remaining.textContent !== count) remaining.textContent = count;
 			const actions = source.querySelectorAll<HTMLButtonElement>('.play-point');
@@ -123,8 +155,11 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 				panel.style.setProperty('--nimble-dock-height', height);
 				dock.style.setProperty('--nimble-dock-height', height);
 			}
+			syncSticky();
 		});
-		resize.observe(dock, { box: 'border-box' });
+		for (const element of [dock, frame, source, playBody, ...(header ? [header] : [])]) {
+			resize.observe(element, { box: 'border-box' });
+		}
 		const focus = () => queueMicrotask(update);
 		const pagehide = () => { loaded = false; update(); };
 		const pageshow = () => { loaded = true; update(); };
@@ -133,6 +168,8 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			target.addEventListener('focusout', focus);
 		}
 		viewport?.addEventListener('resize', update);
+		viewport?.addEventListener('scroll', syncSticky);
+		window.addEventListener('scroll', syncSticky, { passive: true });
 		mobile.addEventListener('change', update);
 		frameWindow.addEventListener('pagehide', pagehide);
 		frameWindow.addEventListener('pageshow', pageshow);
@@ -143,11 +180,17 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			state.disconnect();
 			resize.disconnect();
 			clearTimeout(blurTimer);
+			if (stickyFrame !== undefined) cancelAnimationFrame(stickyFrame);
+			source.style.removeProperty('--tavern-dock-offset');
+			source.classList.remove('tavern-dock-pinned');
+			encounterParent.insertBefore(sourceEncounter, afterEncounter);
 			for (const target of [doc, document]) {
 				target.removeEventListener('focusin', focus);
 				target.removeEventListener('focusout', focus);
 			}
 			viewport?.removeEventListener('resize', update);
+			viewport?.removeEventListener('scroll', syncSticky);
+			window.removeEventListener('scroll', syncSticky);
 			mobile.removeEventListener('change', update);
 			frameWindow.removeEventListener('pagehide', pagehide);
 			frameWindow.removeEventListener('pageshow', pageshow);

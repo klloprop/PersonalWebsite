@@ -89,6 +89,10 @@ assets. They are extracted from the checked-in offline bundle at build time,
 so the hosted and offline versions use the same artwork. The downloadable
 offline bundle still contains its images.
 
+In the Tavern character sheet, the play tabs and available combat controls
+stick beneath the desktop navbar as you scroll. On mobile they stay in the
+existing bottom bar.
+
 ## Environment Variables
 
 For the scheduling availability feature (SSR):
