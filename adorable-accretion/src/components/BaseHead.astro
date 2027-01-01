@@ -130,8 +130,7 @@ const { title, description, image = FallbackImage } = Astro.props;
 		});
 	});
 </script>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-<link rel="icon" href="/favicon.ico" />
+<link rel="icon" type="image/png" href={FallbackImage.src} />
 <link rel="sitemap" href="/sitemap-index.xml" />
 <link
 	rel="alternate"

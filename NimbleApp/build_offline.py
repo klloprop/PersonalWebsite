@@ -109,10 +109,13 @@ def build() -> str:
         </nav>
       </div>
       <p class="notice">This app is free to use for anyone who already owns the content, is trying the system out, or cannot afford to buy it right now. If you enjoy Nimble and are able, please support the game by purchasing the official content at <a href="https://www.nimblerpg.com/">nimbleRPG.com</a>.</p>
-      <div class="reference-sources" role="group" aria-label="Content sources">
-        <button type="button" class="school-button active" aria-pressed="true" disabled>Core</button>
-        <button type="button" class="school-button" id="my-source-blue" aria-pressed="false">Blue's Codex</button>
-        <button type="button" class="school-button" id="my-source-oak" aria-pressed="false">Oak's Nimble Expansion</button>
+      <div class="reference-tools">
+        <button type="button" class="school-button" id="my-appearance-button" aria-controls="my-appearance" aria-expanded="false" hidden>Sheet Appearance</button>
+        <div class="reference-sources" role="group" aria-label="Content sources">
+          <button type="button" class="school-button active" aria-pressed="true" disabled>Core</button>
+          <button type="button" class="school-button" id="my-source-blue" aria-pressed="false">Blue's Codex</button>
+          <button type="button" class="school-button" id="my-source-oak" aria-pressed="false">Oak's Nimble Expansion</button>
+        </div>
       </div>
       <p class="notice error" id="reference-source-error" role="alert" hidden></p>
       <div id="offline-spell-view">{spells_markup}</div>
@@ -147,6 +150,7 @@ def build() -> str:
         const view = location.hash === "#conditions" ? "condition"
           : location.hash === "#character" && document.getElementById("offline-character-view") ? "character" : "spell";
         const panel = document.getElementById(`offline-${{view}}-view`);
+        document.getElementById("my-appearance-button").hidden = view !== "character";
         for (const id of ["spell", "condition", "character"]) {{
           const section = document.getElementById(`offline-${{id}}-view`);
           if (section) section.hidden = id !== view;

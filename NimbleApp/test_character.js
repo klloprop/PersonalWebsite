@@ -20,6 +20,15 @@ const { availability, spellClass, castingResource, featureCategory, maxTier, fea
 const offlineHtml = readFileSync(join(__dirname, "Nimble-Spellbook-Offline.html"), "utf8");
 const classSheets = JSON.parse(offlineHtml.match(/<script id="offline-features" type="application\/json">(.*?)<\/script>/s)[1]);
 
+test("sheet appearance restores valid accents and falls back for legacy or invalid settings", () => {
+  const { sheetAppearance } = sheetRules;
+  assert.deepEqual(sheetAppearance(), { preset: "tavern", accent: "" });
+  assert.match(sheetAppearance("forest", "ignored").accent, /^#[\da-f]{6}$/);
+  assert.deepEqual(sheetAppearance("custom", "#Ab12Cd"), { preset: "custom", accent: "#ab12cd" });
+  assert.deepEqual(sheetAppearance("custom", "red"), { preset: "tavern", accent: "" });
+  assert.deepEqual(sheetAppearance("constructor", "#123456"), { preset: "tavern", accent: "" });
+});
+
 test("Core flavour stays associated with its sourced class and subclass", () => {
   for (const [name, data] of Object.entries(classSheets)) {
     if (!data.file) continue;

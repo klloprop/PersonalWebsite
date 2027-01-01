@@ -748,7 +748,17 @@
       /\b(?:per|each|every|this|same)\s+encounter\b|\b(?:for|during)\s+(?:an?|the)\s+(?:turn|round)\b/i.test(text);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, changeSetupClass, startingGear, proficiencies, itemCategory, meleeProficiencyWeapons, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
+  const appearancePresets = { forest: "#407b58", arcane: "#6b55a3", crimson: "#a83e52" };
+
+  function sheetAppearance(preset, accent) {
+    if (Object.hasOwn(appearancePresets, preset)) return { preset, accent: appearancePresets[preset] };
+    if (preset === "custom" && typeof accent === "string" && /^#[0-9a-f]{6}$/i.test(accent)) {
+      return { preset, accent: accent.toLowerCase() };
+    }
+    return { preset: "tavern", accent: "" };
+  }
+
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, changeSetupClass, startingGear, proficiencies, itemCategory, meleeProficiencyWeapons, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive, sheetAppearance };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

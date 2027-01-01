@@ -195,3 +195,15 @@
 	}
 }
 #nimble-mobile-dock[hidden], #nimble-mobile-dock [hidden] { display: none !important; }
+
+#nimble-mobile-dock[data-sheet-accent] {
+	--dock-line: color-mix(in srgb, var(--sheet-accent) 48%, #222);
+	--dock-fill: color-mix(in srgb, var(--sheet-accent) 9%, #fffaf4);
+	--dock-accent: var(--sheet-accent);
+	--dock-selected-share: 80%;
+	--dock-hover-share: 87%;
+}
+.dark #nimble-mobile-dock[data-sheet-accent] {
+	--dock-line: color-mix(in srgb, var(--sheet-accent) 48%, #fff);
+	--dock-fill: color-mix(in srgb, var(--sheet-accent) 14%, #221c19);
+}

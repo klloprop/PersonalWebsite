@@ -69,7 +69,9 @@ h1, h2, h3, p { margin-top: 0; }
 .section-intro h1 { margin: 0; font-size: clamp(30px, 4vw, 43px); letter-spacing: -.04em; }
 .offline-reference:not(.tavern-autosize) { scrollbar-gutter: stable; }
 .reference-nav-row { display: flex; max-width: 1160px; margin: 0 auto; padding: 10px 0; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.reference-sources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 1160px; margin: 0 auto 10px; }
+.reference-tools { display: flex; align-items: center; gap: 6px; max-width: 1160px; margin: 0 auto 10px; }
+.reference-sources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-inline-start: auto; }
+#my-appearance-button:not([hidden]) { display: block; }
 .reference-nav-row .page-nav a { display: inline-flex; min-height: 34px; align-items: center; }
 .reference-embedded .library > .section-intro { margin-bottom: 0; }
 .reference-embedded .section-intro h1 {
@@ -1355,6 +1357,50 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 .footer-sources p { margin: 0 0 5px; }
 .footer-sources summary { cursor: pointer; font-weight: bold; }
 .footer-sources ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 3px 20px; margin: 8px 0 0; padding-left: 18px; }
+.appearance-panel { margin: 0 0 16px; padding: 14px; }
+.appearance-panel h2 { margin-bottom: 6px; }
+.appearance-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.appearance-controls label:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; }
+.appearance-controls input[type="color"] { min-height: 34px; }
+.appearance-preview {
+  --appearance-line: #88612c;
+  --appearance-heading: #3e2703;
+  --appearance-fill: #fff4e2;
+  --appearance-selected: #e4c297;
+  margin-block: 12px; padding: 10px; border: 2px solid var(--appearance-line); border-radius: 6px;
+  background: var(--appearance-fill); color: #352305;
+}
+.dark .appearance-preview {
+  --appearance-line: #f6c07a; --appearance-heading: #f5e4c4;
+  --appearance-fill: #3a2818; --appearance-selected: #563f27;
+  color: #fff4e2;
+}
+.appearance-preview strong { color: var(--appearance-heading); }
+.appearance-preview p { margin: 4px 0 8px; }
+.appearance-preview span {
+  display: inline-block; padding: 4px 8px; border: 2px solid var(--appearance-line); border-radius: 6px;
+  background: var(--appearance-selected);
+}
+[data-sheet-accent] {
+  --appearance-line: color-mix(in srgb, var(--sheet-accent) 48%, #222);
+  --appearance-heading: color-mix(in srgb, var(--sheet-accent) 42%, #171717);
+  --appearance-fill: color-mix(in srgb, var(--sheet-accent) 9%, #fffaf4);
+  --appearance-selected: color-mix(in srgb, var(--sheet-accent) 20%, var(--appearance-fill));
+}
+.dark [data-sheet-accent] {
+  --appearance-line: color-mix(in srgb, var(--sheet-accent) 48%, #fff);
+  --appearance-heading: color-mix(in srgb, var(--sheet-accent) 33%, #fff);
+  --appearance-fill: color-mix(in srgb, var(--sheet-accent) 14%, #221c19);
+}
+#my-sheet[data-sheet-accent] {
+  --play-line: var(--appearance-line);
+  --play-fill: var(--appearance-fill);
+  --sheet-card: var(--appearance-fill);
+  --interaction-accent: var(--sheet-accent);
+  --interaction-selected-share: 80%;
+  --interaction-hover-share: 87%;
+}
+#my-sheet[data-sheet-accent] :is(#my-sheet-title, .ability-category h3) { color: var(--appearance-heading); }
 @media (max-width: 900px) { .spell-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 600px) {
   .page-frame { padding: 12px 16px 0; }
@@ -1363,6 +1409,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .reference-sources { flex: 1; }
+  #my-appearance-button { flex: 0 1 min-content; align-self: stretch; padding-inline: 8px; }
   :is(.reference-nav-row .page-nav a, .reference-sources .school-button) {
     display: flex;
     align-items: center;
@@ -1436,10 +1484,13 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         </nav>
       </div>
       <p class="notice">This app is free to use for anyone who already owns the content, is trying the system out, or cannot afford to buy it right now. If you enjoy Nimble and are able, please support the game by purchasing the official content at <a href="https://www.nimblerpg.com/">nimbleRPG.com</a>.</p>
-      <div class="reference-sources" role="group" aria-label="Content sources">
-        <button type="button" class="school-button active" aria-pressed="true" disabled>Core</button>
-        <button type="button" class="school-button" id="my-source-blue" aria-pressed="false">Blue's Codex</button>
-        <button type="button" class="school-button" id="my-source-oak" aria-pressed="false">Oak's Nimble Expansion</button>
+      <div class="reference-tools">
+        <button type="button" class="school-button" id="my-appearance-button" aria-controls="my-appearance" aria-expanded="false" hidden>Sheet Appearance</button>
+        <div class="reference-sources" role="group" aria-label="Content sources">
+          <button type="button" class="school-button active" aria-pressed="true" disabled>Core</button>
+          <button type="button" class="school-button" id="my-source-blue" aria-pressed="false">Blue's Codex</button>
+          <button type="button" class="school-button" id="my-source-oak" aria-pressed="false">Oak's Nimble Expansion</button>
+        </div>
       </div>
       <p class="notice error" id="reference-source-error" role="alert" hidden></p>
       <div id="offline-spell-view">
@@ -1523,6 +1574,32 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     </div>
       <!-- character-view-start --><div id="offline-character-view" hidden>
   <section class="library" aria-labelledby="my-character-title">
+    <form class="character-options appearance-panel" id="my-appearance" aria-labelledby="my-appearance-title" hidden>
+      <h2 id="my-appearance-title">Sheet Appearance</h2>
+      <p class="character-note">Only this character changes. The palette follows light and dark mode automatically.</p>
+      <div class="appearance-controls">
+        <label>Palette
+          <select id="my-appearance-preset" name="preset">
+            <option value="tavern">Default Tavern</option>
+            <option value="forest">Forest</option>
+            <option value="arcane">Arcane</option>
+            <option value="crimson">Crimson</option>
+            <option value="custom">Custom accent</option>
+          </select>
+        </label>
+        <label id="my-appearance-custom" hidden>Accent color <input type="color" name="accent" value="#88612c"></label>
+      </div>
+      <div class="appearance-preview" id="my-appearance-preview">
+        <strong>Preview</strong>
+        <p>Sample character card</p>
+        <span>Selected tab</span>
+      </div>
+      <div class="appearance-controls">
+        <button type="submit" class="school-button">Apply appearance</button>
+        <button type="button" id="my-appearance-reset" class="school-button">Reset to Tavern</button>
+        <button type="button" id="my-appearance-cancel" class="school-button">Cancel</button>
+      </div>
+    </form>
     <div class="section-intro">
       <h1 id="my-character-title">My Character</h1>
     </div>
@@ -6054,7 +6131,17 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       /\b(?:per|each|every|this|same)\s+encounter\b|\b(?:for|during)\s+(?:an?|the)\s+(?:turn|round)\b/i.test(text);
   }
 
-  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, changeSetupClass, startingGear, proficiencies, itemCategory, meleeProficiencyWeapons, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive };
+  const appearancePresets = { forest: "#407b58", arcane: "#6b55a3", crimson: "#a83e52" };
+
+  function sheetAppearance(preset, accent) {
+    if (Object.hasOwn(appearancePresets, preset)) return { preset, accent: appearancePresets[preset] };
+    if (preset === "custom" && typeof accent === "string" && /^#[0-9a-f]{6}$/i.test(accent)) {
+      return { preset, accent: accent.toLowerCase() };
+    }
+    return { preset: "tavern", accent: "" };
+  }
+
+  const api = { stats, arrays, skills, classes, armor, shields, weapons, firearms, itemKinds, number, baseArray, changeSetupClass, startingGear, proficiencies, itemCategory, meleeProficiencyWeapons, lacksItemProficiency, needsProficiencyWarning, inventoryItems, equipInventoryItem, writeInventory, derived, dashboardForm, keyStats, resolveKey, resolveSheetText, sheetFormulaParts, saveMode, knownLanguages, languageOptions, languageSlots, activeBackgrounds, backgroundRest, ancestryChoices, ancestryMovement, capstone, skillSlots, skillGrants, spellTiming, spellActionCost, abilityCost, actionCostLabel, actionCount, abilityUseLimits, spellUseRules, spellUseTrackers, usePayment, isCombatPassive, sheetAppearance };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CharacterSheetRules = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
@@ -10981,6 +11068,61 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     }
   }
 
+  const appearanceButton = byId("my-appearance-button");
+  const appearanceForm = byId("my-appearance");
+  const appearancePreset = byId("my-appearance-preset");
+  const appearanceColor = appearanceForm.elements.namedItem("accent");
+  const appearanceCustom = byId("my-appearance-custom");
+  const appearancePreview = byId("my-appearance-preview");
+  const appearanceSheet = byId("my-sheet");
+  const currentAppearance = () => sheetRules.sheetAppearance(sheet.appearancePreset, sheet.appearanceAccent);
+
+  function paintAppearance(element, { accent }) {
+    element.toggleAttribute("data-sheet-accent", Boolean(accent));
+    if (accent) element.style.setProperty("--sheet-accent", accent);
+    else element.style.removeProperty("--sheet-accent");
+  }
+
+  function previewAppearance() {
+    appearanceCustom.hidden = appearancePreset.value !== "custom";
+    paintAppearance(appearancePreview, sheetRules.sheetAppearance(appearancePreset.value, appearanceColor.value));
+  }
+
+  function closeAppearance(restoreFocus = false) {
+    appearanceForm.hidden = true;
+    appearanceButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus) appearanceButton.focus();
+  }
+
+  appearanceButton.addEventListener("click", () => {
+    if (!appearanceForm.hidden) return closeAppearance(true);
+    const appearance = currentAppearance();
+    appearancePreset.value = appearance.preset;
+    appearanceColor.value = appearance.accent || "#88612c";
+    previewAppearance();
+    appearanceForm.hidden = false;
+    appearanceButton.setAttribute("aria-expanded", "true");
+    appearancePreset.focus();
+  });
+  appearanceForm.addEventListener("input", previewAppearance);
+  byId("my-appearance-reset").addEventListener("click", () => {
+    appearancePreset.value = "tavern";
+    appearanceColor.value = "#88612c";
+    previewAppearance();
+  });
+  byId("my-appearance-cancel").addEventListener("click", () => closeAppearance(true));
+  appearanceForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const { preset, accent } = sheetRules.sheetAppearance(appearancePreset.value, appearanceColor.value);
+    if (preset === "tavern") delete sheet.appearancePreset;
+    else sheet.appearancePreset = preset;
+    if (preset === "custom") sheet.appearanceAccent = accent;
+    else delete sheet.appearanceAccent;
+    paintAppearance(appearanceSheet, { accent });
+    autosave();
+    closeAppearance(true);
+  });
+
   function showProfile(name, saved = Object.hasOwn(profiles, name) ? profiles[name] : null) {
     const legacyNotes = Object.entries(saved?.featureNotes || {}).flatMap(([key, text]) => {
       if (!text) return [];
@@ -11008,6 +11150,8 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     resetExtraForm();
     renderExtraChoices();
     sheet = { ...saved?.sheet };
+    closeAppearance();
+    paintAppearance(appearanceSheet, currentAppearance());
     restWater.checked = restWild.checked = false;
     closePortraitCrop();
     portrait = saved?.portrait || "";
@@ -11869,6 +12013,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         const view = location.hash === "#conditions" ? "condition"
           : location.hash === "#character" && document.getElementById("offline-character-view") ? "character" : "spell";
         const panel = document.getElementById(`offline-${view}-view`);
+        document.getElementById("my-appearance-button").hidden = view !== "character";
         for (const id of ["spell", "condition", "character"]) {
           const section = document.getElementById(`offline-${id}-view`);
           if (section) section.hidden = id !== view;

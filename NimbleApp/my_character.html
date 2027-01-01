@@ -1,5 +1,31 @@
 <main>
   <section class="library" aria-labelledby="my-character-title">
+    <form class="character-options appearance-panel" id="my-appearance" aria-labelledby="my-appearance-title" hidden>
+      <h2 id="my-appearance-title">Sheet Appearance</h2>
+      <p class="character-note">Only this character changes. The palette follows light and dark mode automatically.</p>
+      <div class="appearance-controls">
+        <label>Palette
+          <select id="my-appearance-preset" name="preset">
+            <option value="tavern">Default Tavern</option>
+            <option value="forest">Forest</option>
+            <option value="arcane">Arcane</option>
+            <option value="crimson">Crimson</option>
+            <option value="custom">Custom accent</option>
+          </select>
+        </label>
+        <label id="my-appearance-custom" hidden>Accent color <input type="color" name="accent" value="#88612c"></label>
+      </div>
+      <div class="appearance-preview" id="my-appearance-preview">
+        <strong>Preview</strong>
+        <p>Sample character card</p>
+        <span>Selected tab</span>
+      </div>
+      <div class="appearance-controls">
+        <button type="submit" class="school-button">Apply appearance</button>
+        <button type="button" id="my-appearance-reset" class="school-button">Reset to Tavern</button>
+        <button type="button" id="my-appearance-cancel" class="school-button">Cancel</button>
+      </div>
+    </form>
     <div class="section-intro">
       <h1 id="my-character-title">My Character</h1>
     </div>

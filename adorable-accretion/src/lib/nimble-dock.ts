@@ -13,6 +13,8 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 	function connect() {
 		disconnect();
 		dock.hidden = true;
+		dock.removeAttribute('data-sheet-accent');
+		dock.style.removeProperty('--sheet-accent');
 		dockHome.after(dock);
 		if (diceRoller && dock.contains(diceRoller)) dockHome.before(diceRoller);
 		dock.replaceChildren();
@@ -115,6 +117,10 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			measureTrack();
 		};
 		const sync = () => {
+			const accent = sheet.style.getPropertyValue('--sheet-accent');
+			dock.toggleAttribute('data-sheet-accent', Boolean(accent));
+			if (accent) dock.style.setProperty('--sheet-accent', accent);
+			else dock.style.removeProperty('--sheet-accent');
 			for (const tab of tabs.querySelectorAll<HTMLButtonElement>('button[data-command]')) {
 				tab.setAttribute('aria-pressed', String(doc.getElementById(tab.dataset.command ?? '')?.getAttribute('aria-selected') === 'true'));
 			}
@@ -149,7 +155,8 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		};
 		const state = new MutationObserver(sync);
 		state.observe(source, { attributes: true, attributeFilter: ['aria-selected', 'aria-pressed', 'aria-label', 'disabled', 'hidden'], characterData: true, childList: true, subtree: true });
-		for (const element of [sheet, view, creator, panel]) state.observe(element, { attributes: true, attributeFilter: ['hidden', 'open'] });
+		for (const element of [view, creator, panel]) state.observe(element, { attributes: true, attributeFilter: ['hidden', 'open'] });
+		state.observe(sheet, { attributes: true, attributeFilter: ['hidden', 'style'] });
 		const resize = new ResizeObserver(() => {
 			if (!dock.hidden && mobile.matches) {
 				const height = `${dock.offsetHeight}px`;

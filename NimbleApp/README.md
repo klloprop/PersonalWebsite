@@ -302,6 +302,13 @@ their ability cards rather than being applied unconditionally.
 From Hunter level 2, **Actions** and **Reactions** show the Thrill of the Hunt
 charge rules. The dashboard keeps the editable charge counter.
 
+Use **Sheet Appearance**, to the left of the content sources on the Characters
+view, to preview and apply a preset or a custom accent. **Reset to Tavern**
+previews the original palette; **Apply appearance** saves the change with the
+character. Account characters carry their palette across devices, while guest
+drafts and offline profiles keep it in their browser. The palette follows
+light and dark mode without recoloring spell schools or combat indicators.
+
 ## Live character-sheet styling preview
 
 From the repository root, run `node .\NimbleApp\preview.mjs` and open
