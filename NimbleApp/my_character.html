@@ -1,25 +1,5 @@
 <main>
   <section class="library" aria-labelledby="my-character-title">
-    <section class="character-options appearance-panel" id="my-appearance" aria-labelledby="my-appearance-title" hidden>
-      <h2 id="my-appearance-title">Sheet Appearance</h2>
-      <p class="character-note">Only this character changes. The palette follows light and dark mode automatically.</p>
-      <div class="appearance-controls">
-        <label>Palette
-          <select id="my-appearance-preset" name="preset">
-            <option value="tavern">Default Tavern</option>
-            <option value="forest">Forest</option>
-            <option value="arcane">Arcane</option>
-            <option value="crimson">Crimson</option>
-            <option value="custom">Custom accent</option>
-          </select>
-        </label>
-        <label id="my-appearance-custom" hidden>Accent color <input type="color" id="my-appearance-color" value="#88612c"></label>
-      </div>
-      <div class="appearance-controls">
-        <button type="button" id="my-appearance-reset" class="school-button">Reset to Tavern</button>
-        <button type="button" id="my-appearance-close" class="school-button">Close</button>
-      </div>
-    </section>
     <div class="section-intro">
       <h1 id="my-character-title">My Character</h1>
     </div>
@@ -140,8 +120,51 @@
     <section id="my-sheet" class="hero-sheet" aria-labelledby="my-sheet-title" hidden>
       <header class="sheet-heading">
         <h2 id="my-sheet-title" tabindex="-1">Character sheet</h2>
-        <button type="button" class="school-button" id="my-sheet-override" aria-pressed="false">Override &amp; Edit</button>
+        <div class="sheet-heading-controls">
+          <button type="button" class="school-button" id="my-appearance-button" aria-controls="my-appearance" aria-expanded="false">Sheet Appearance</button>
+          <button type="button" class="school-button" id="my-sheet-override" aria-pressed="false">Override &amp; Edit</button>
+        </div>
       </header>
+      <section class="character-options appearance-panel" id="my-appearance" aria-labelledby="my-appearance-title" hidden>
+        <h2 id="my-appearance-title">Sheet Appearance</h2>
+        <p class="character-note">Only this character changes. The palette follows light and dark mode automatically.</p>
+        <div class="appearance-controls">
+          <label>Palette
+            <select id="my-appearance-preset">
+              <option value="tavern">Default Tavern</option>
+              <option value="forest">Forest</option>
+              <option value="arcane">Arcane</option>
+              <option value="lilac">Lilac</option>
+              <option value="crimson-red">Crimson</option>
+              <option value="custom">Custom accent</option>
+            </select>
+          </label>
+        </div>
+        <fieldset class="appearance-picker" id="my-appearance-custom" hidden>
+          <legend>Custom accent</legend>
+          <div class="appearance-swatches" role="group" aria-label="Accent swatches">
+            <button type="button" data-accent="#88612c" style="--swatch:#88612c" aria-label="Amber" aria-pressed="false"></button>
+            <button type="button" data-accent="#407b58" style="--swatch:#407b58" aria-label="Forest green" aria-pressed="false"></button>
+            <button type="button" data-accent="#287b8b" style="--swatch:#287b8b" aria-label="Teal" aria-pressed="false"></button>
+            <button type="button" data-accent="#355eab" style="--swatch:#355eab" aria-label="Sapphire" aria-pressed="false"></button>
+            <button type="button" data-accent="#9d68ad" style="--swatch:#9d68ad" aria-label="Lilac" aria-pressed="false"></button>
+            <button type="button" data-accent="#b52229" style="--swatch:#b52229" aria-label="Crimson" aria-pressed="false"></button>
+          </div>
+          <div class="appearance-channels">
+            <label>Red <input type="range" min="0" max="255" data-channel="red"></label>
+            <label>Green <input type="range" min="0" max="255" data-channel="green"></label>
+            <label>Blue <input type="range" min="0" max="255" data-channel="blue"></label>
+          </div>
+          <label class="appearance-hex"><span id="my-appearance-swatch" aria-hidden="true"></span> Hex color
+            <input type="text" id="my-appearance-color" value="#88612c" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="my-appearance-color-hint">
+          </label>
+          <p id="my-appearance-color-hint" class="character-note" aria-live="polite">Use six hexadecimal digits, such as #88612c.</p>
+        </fieldset>
+        <div class="appearance-controls">
+          <button type="button" id="my-appearance-reset" class="school-button">Reset to Tavern</button>
+          <button type="button" id="my-appearance-close" class="school-button">Close</button>
+        </div>
+      </section>
       <section id="my-level-guide" class="character-options" aria-labelledby="my-level-guide-title" hidden>
         <h3 id="my-level-guide-title" tabindex="-1"></h3>
         <ol>

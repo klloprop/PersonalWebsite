@@ -69,9 +69,7 @@ h1, h2, h3, p { margin-top: 0; }
 .section-intro h1 { margin: 0; font-size: clamp(30px, 4vw, 43px); letter-spacing: -.04em; }
 .offline-reference:not(.tavern-autosize) { scrollbar-gutter: stable; }
 .reference-nav-row { display: flex; max-width: 1160px; margin: 0 auto; padding: 10px 0; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.reference-tools { display: flex; align-items: center; gap: 6px; max-width: 1160px; margin: 0 auto 10px; }
-.reference-sources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-inline-start: auto; }
-#my-appearance-button:not([hidden]) { display: block; }
+.reference-sources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 1160px; margin: 0 auto 10px; }
 .reference-nav-row .page-nav a { display: inline-flex; min-height: 34px; align-items: center; }
 .reference-embedded .library > .section-intro { margin-bottom: 0; }
 .reference-embedded .section-intro h1 {
@@ -305,6 +303,8 @@ h1, h2, h3, p { margin-top: 0; }
 #my-create-error { color: var(--red); }
 .sheet-heading { justify-content: space-between; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
 .sheet-heading h2, .sheet-heading p { margin: 0; }
+.sheet-heading { flex-wrap: wrap; }
+.sheet-heading-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 #my-sheet-override { flex: none; white-space: nowrap; }
 .sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 8px; }
 .sheet-grid > * { min-width: 0; }
@@ -1357,12 +1357,29 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 .footer-sources p { margin: 0 0 5px; }
 .footer-sources summary { cursor: pointer; font-weight: bold; }
 .footer-sources ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 3px 20px; margin: 8px 0 0; padding-left: 18px; }
-.appearance-panel { margin: 0 0 16px; padding: 14px; }
+.appearance-panel { margin: 12px 0 16px; padding: 14px; }
 .appearance-panel h2 { margin-bottom: 6px; }
 .appearance-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.appearance-controls + .appearance-controls { margin-top: 12px; }
+.appearance-panel > .appearance-controls:last-child { margin-top: 12px; }
 .appearance-controls label:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; }
-.appearance-controls input[type="color"] { min-height: 34px; }
+.appearance-picker { min-inline-size: 0; margin: 12px 0; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; }
+.appearance-picker legend { padding-inline: 6px; font-weight: bold; }
+.appearance-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.page-frame #my-appearance-custom .appearance-swatches button {
+  --interaction-surface: var(--swatch);
+  width: 36px; height: 36px; padding: 0; background-color: var(--swatch);
+  border: 2px solid var(--ink); border-radius: 50%;
+}
+.page-frame #my-appearance-custom .appearance-swatches button[aria-pressed="true"] {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+.appearance-channels { display: grid; gap: 4px; max-width: 360px; margin-block: 12px; }
+.appearance-channels label { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; gap: 8px; }
+.appearance-channels input { width: 100%; min-height: 28px; accent-color: var(--play-line); }
+.appearance-hex { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.appearance-hex input { width: 8ch; padding: 5px; font-family: monospace; }
+#my-appearance-swatch { width: 26px; height: 26px; border: 1px solid var(--ink); border-radius: 6px; background: var(--swatch); }
+#my-appearance-color-hint { margin: 6px 0 0; }
 [data-sheet-accent] {
   --appearance-line: color-mix(in srgb, var(--sheet-accent) 48%, #222);
   --appearance-heading: color-mix(in srgb, var(--sheet-accent) 42%, #171717);
@@ -1374,38 +1391,32 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   --appearance-heading: color-mix(in srgb, var(--sheet-accent) 33%, #fff);
   --appearance-fill: color-mix(in srgb, var(--sheet-accent) 14%, #221c19);
 }
-[data-sheet-accent].library {
+#my-sheet[data-sheet-accent] {
   --card: var(--appearance-fill);
   --inset: var(--appearance-fill);
   --rule: var(--appearance-line);
-}
-[data-sheet-accent].library :is(.character-filter.character-setup, .hero-sheet .play-body) {
-  --rule: var(--appearance-line);
-}
-.page-frame [data-sheet-accent].library :is(.character-setup, .hero-sheet, #my-appearance) {
   --interaction-accent: var(--sheet-accent);
   --interaction-selected-share: 80%;
   --interaction-hover-share: 87%;
-}
-[data-sheet-accent].library #my-sheet {
   --play-line: var(--appearance-line);
   --play-fill: var(--appearance-fill);
   --sheet-card: var(--appearance-fill);
 }
-[data-sheet-accent].library :is(#my-character-title, #my-sheet-title, #my-setup-title, #my-appearance-title, .ability-category h3) {
+#my-sheet[data-sheet-accent] .play-body { --rule: var(--appearance-line); }
+#my-sheet[data-sheet-accent] :is(#my-sheet-title, #my-appearance-title, .ability-category h3) {
   color: var(--appearance-heading);
 }
-[data-sheet-accent].library :is(.character-setup, #my-appearance, #my-origin-abilities .arsenal-feature, .spell-card) {
+#my-sheet[data-sheet-accent] :is(#my-appearance, #my-origin-abilities .arsenal-feature, .spell-card) {
   background-color: var(--appearance-fill);
   border-color: var(--appearance-line);
 }
-.page-frame :is(#my-appearance-button[data-sheet-accent], [data-sheet-accent].library #my-appearance .school-button) {
+.page-frame #my-sheet[data-sheet-accent] :is(#my-appearance-button, #my-appearance .school-button) {
   --interaction-surface: var(--appearance-fill);
   --interaction-accent: var(--sheet-accent);
   background-color: var(--appearance-fill);
   border-color: var(--appearance-line);
 }
-.page-frame #my-appearance-button[data-sheet-accent][aria-expanded="true"] {
+.page-frame #my-sheet[data-sheet-accent] #my-appearance-button[aria-expanded="true"] {
   background-color: var(--appearance-selected);
 }
 @media (max-width: 900px) { .spell-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -1416,8 +1427,6 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .reference-sources { flex: 1; }
-  #my-appearance-button { flex: 0 1 min-content; align-self: stretch; padding-inline: 8px; }
   :is(.reference-nav-row .page-nav a, .reference-sources .school-button) {
     display: flex;
     align-items: center;
@@ -1491,13 +1500,10 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         </nav>
       </div>
       <p class="notice">This app is free to use for anyone who already owns the content, is trying the system out, or cannot afford to buy it right now. If you enjoy Nimble and are able, please support the game by purchasing the official content at <a href="https://www.nimblerpg.com/">nimbleRPG.com</a>.</p>
-      <div class="reference-tools">
-        <button type="button" class="school-button" id="my-appearance-button" aria-controls="my-appearance" aria-expanded="false" hidden>Sheet Appearance</button>
-        <div class="reference-sources" role="group" aria-label="Content sources">
-          <button type="button" class="school-button active" aria-pressed="true" disabled>Core</button>
-          <button type="button" class="school-button" id="my-source-blue" aria-pressed="false">Blue's Codex</button>
-          <button type="button" class="school-button" id="my-source-oak" aria-pressed="false">Oak's Nimble Expansion</button>
-        </div>
+      <div class="reference-sources" role="group" aria-label="Content sources">
+        <button type="button" class="school-button active" aria-pressed="true" disabled>Core</button>
+        <button type="button" class="school-button" id="my-source-blue" aria-pressed="false">Blue's Codex</button>
+        <button type="button" class="school-button" id="my-source-oak" aria-pressed="false">Oak's Nimble Expansion</button>
       </div>
       <p class="notice error" id="reference-source-error" role="alert" hidden></p>
       <div id="offline-spell-view">
@@ -1581,26 +1587,6 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     </div>
       <!-- character-view-start --><div id="offline-character-view" hidden>
   <section class="library" aria-labelledby="my-character-title">
-    <section class="character-options appearance-panel" id="my-appearance" aria-labelledby="my-appearance-title" hidden>
-      <h2 id="my-appearance-title">Sheet Appearance</h2>
-      <p class="character-note">Only this character changes. The palette follows light and dark mode automatically.</p>
-      <div class="appearance-controls">
-        <label>Palette
-          <select id="my-appearance-preset" name="preset">
-            <option value="tavern">Default Tavern</option>
-            <option value="forest">Forest</option>
-            <option value="arcane">Arcane</option>
-            <option value="crimson">Crimson</option>
-            <option value="custom">Custom accent</option>
-          </select>
-        </label>
-        <label id="my-appearance-custom" hidden>Accent color <input type="color" id="my-appearance-color" value="#88612c"></label>
-      </div>
-      <div class="appearance-controls">
-        <button type="button" id="my-appearance-reset" class="school-button">Reset to Tavern</button>
-        <button type="button" id="my-appearance-close" class="school-button">Close</button>
-      </div>
-    </section>
     <div class="section-intro">
       <h1 id="my-character-title">My Character</h1>
     </div>
@@ -1721,8 +1707,51 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     <section id="my-sheet" class="hero-sheet" aria-labelledby="my-sheet-title" hidden>
       <header class="sheet-heading">
         <h2 id="my-sheet-title" tabindex="-1">Character sheet</h2>
-        <button type="button" class="school-button" id="my-sheet-override" aria-pressed="false">Override &amp; Edit</button>
+        <div class="sheet-heading-controls">
+          <button type="button" class="school-button" id="my-appearance-button" aria-controls="my-appearance" aria-expanded="false">Sheet Appearance</button>
+          <button type="button" class="school-button" id="my-sheet-override" aria-pressed="false">Override &amp; Edit</button>
+        </div>
       </header>
+      <section class="character-options appearance-panel" id="my-appearance" aria-labelledby="my-appearance-title" hidden>
+        <h2 id="my-appearance-title">Sheet Appearance</h2>
+        <p class="character-note">Only this character changes. The palette follows light and dark mode automatically.</p>
+        <div class="appearance-controls">
+          <label>Palette
+            <select id="my-appearance-preset">
+              <option value="tavern">Default Tavern</option>
+              <option value="forest">Forest</option>
+              <option value="arcane">Arcane</option>
+              <option value="lilac">Lilac</option>
+              <option value="crimson-red">Crimson</option>
+              <option value="custom">Custom accent</option>
+            </select>
+          </label>
+        </div>
+        <fieldset class="appearance-picker" id="my-appearance-custom" hidden>
+          <legend>Custom accent</legend>
+          <div class="appearance-swatches" role="group" aria-label="Accent swatches">
+            <button type="button" data-accent="#88612c" style="--swatch:#88612c" aria-label="Amber" aria-pressed="false"></button>
+            <button type="button" data-accent="#407b58" style="--swatch:#407b58" aria-label="Forest green" aria-pressed="false"></button>
+            <button type="button" data-accent="#287b8b" style="--swatch:#287b8b" aria-label="Teal" aria-pressed="false"></button>
+            <button type="button" data-accent="#355eab" style="--swatch:#355eab" aria-label="Sapphire" aria-pressed="false"></button>
+            <button type="button" data-accent="#9d68ad" style="--swatch:#9d68ad" aria-label="Lilac" aria-pressed="false"></button>
+            <button type="button" data-accent="#b52229" style="--swatch:#b52229" aria-label="Crimson" aria-pressed="false"></button>
+          </div>
+          <div class="appearance-channels">
+            <label>Red <input type="range" min="0" max="255" data-channel="red"></label>
+            <label>Green <input type="range" min="0" max="255" data-channel="green"></label>
+            <label>Blue <input type="range" min="0" max="255" data-channel="blue"></label>
+          </div>
+          <label class="appearance-hex"><span id="my-appearance-swatch" aria-hidden="true"></span> Hex color
+            <input type="text" id="my-appearance-color" value="#88612c" maxlength="7" spellcheck="false" autocomplete="off" aria-describedby="my-appearance-color-hint">
+          </label>
+          <p id="my-appearance-color-hint" class="character-note" aria-live="polite">Use six hexadecimal digits, such as #88612c.</p>
+        </fieldset>
+        <div class="appearance-controls">
+          <button type="button" id="my-appearance-reset" class="school-button">Reset to Tavern</button>
+          <button type="button" id="my-appearance-close" class="school-button">Close</button>
+        </div>
+      </section>
       <section id="my-level-guide" class="character-options" aria-labelledby="my-level-guide-title" hidden>
         <h3 id="my-level-guide-title" tabindex="-1"></h3>
         <ol>
@@ -6132,9 +6161,10 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       /\b(?:per|each|every|this|same)\s+encounter\b|\b(?:for|during)\s+(?:an?|the)\s+(?:turn|round)\b/i.test(text);
   }
 
-  const appearancePresets = { forest: "#407b58", arcane: "#6b55a3", crimson: "#a83e52" };
+  const appearancePresets = { forest: "#407b58", arcane: "#6b55a3", lilac: "#9d68ad", "crimson-red": "#b52229" };
 
   function sheetAppearance(preset, accent) {
+    if (preset === "crimson") preset = "lilac";
     if (Object.hasOwn(appearancePresets, preset)) return { preset, accent: appearancePresets[preset] };
     if (preset === "custom" && typeof accent === "string" && /^#[0-9a-f]{6}$/i.test(accent)) {
       return { preset, accent: accent.toLowerCase() };
@@ -11074,14 +11104,28 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   const appearancePreset = byId("my-appearance-preset");
   const appearanceColor = byId("my-appearance-color");
   const appearanceCustom = byId("my-appearance-custom");
+  const appearanceChannels = [...appearanceCustom.querySelectorAll("[data-channel]")];
+  const appearanceSwatches = [...appearanceCustom.querySelectorAll("[data-accent]")];
+  const appearanceHint = byId("my-appearance-color-hint");
+  const defaultAccent = "#88612c";
+  const appearanceSheet = byId("my-sheet");
   const currentAppearance = () => sheetRules.sheetAppearance(sheet.appearancePreset, sheet.appearanceAccent);
 
   function paintAppearance({ accent }) {
-    for (const element of [editor, appearanceButton]) {
-      element.toggleAttribute("data-sheet-accent", Boolean(accent));
-      if (accent) element.style.setProperty("--sheet-accent", accent);
-      else element.style.removeProperty("--sheet-accent");
-    }
+    appearanceSheet.toggleAttribute("data-sheet-accent", Boolean(accent));
+    if (accent) appearanceSheet.style.setProperty("--sheet-accent", accent);
+    else appearanceSheet.style.removeProperty("--sheet-accent");
+  }
+
+  function syncAccentPicker(accent) {
+    appearanceColor.value = accent;
+    appearanceColor.removeAttribute("aria-invalid");
+    appearanceHint.textContent = "Use six hexadecimal digits, such as #88612c.";
+    appearanceChannels.forEach((channel, index) => {
+      channel.value = String(parseInt(accent.slice(1 + index * 2, 3 + index * 2), 16));
+    });
+    byId("my-appearance-swatch").style.setProperty("--swatch", accent);
+    for (const swatch of appearanceSwatches) swatch.setAttribute("aria-pressed", String(swatch.dataset.accent === accent));
   }
 
   function applyAppearance() {
@@ -11105,17 +11149,39 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     if (!appearancePanel.hidden) return closeAppearance(true);
     const appearance = currentAppearance();
     appearancePreset.value = appearance.preset;
-    appearanceColor.value = appearance.accent || "#88612c";
+    syncAccentPicker(appearance.accent || defaultAccent);
     appearanceCustom.hidden = appearance.preset !== "custom";
     appearancePanel.hidden = false;
     appearanceButton.setAttribute("aria-expanded", "true");
     appearancePreset.focus();
   });
-  appearancePreset.addEventListener("change", applyAppearance);
-  appearanceColor.addEventListener("change", applyAppearance);
+  appearancePreset.addEventListener("change", () => {
+    syncAccentPicker(currentAppearance().accent || defaultAccent);
+    applyAppearance();
+  });
+  const setAccent = (accent) => {
+    syncAccentPicker(accent);
+    applyAppearance();
+  };
+  for (const swatch of appearanceSwatches) swatch.addEventListener("click", () => setAccent(swatch.dataset.accent));
+  for (const channel of appearanceChannels) channel.addEventListener("input", () => {
+    const accent = "#" + appearanceChannels.map(({ valueAsNumber }) => valueAsNumber.toString(16).padStart(2, "0")).join("");
+    syncAccentPicker(accent);
+    paintAppearance({ accent });
+  });
+  for (const channel of appearanceChannels) channel.addEventListener("change", applyAppearance);
+  appearanceColor.addEventListener("input", () => {
+    const accent = appearanceColor.value.trim().replace(/^#?/, "#");
+    const normalized = sheetRules.sheetAppearance("custom", accent).accent;
+    if (normalized) setAccent(normalized);
+    else {
+      appearanceColor.setAttribute("aria-invalid", "true");
+      appearanceHint.textContent = "Enter a six-digit hex color. The last valid color is still applied.";
+    }
+  });
   byId("my-appearance-reset").addEventListener("click", () => {
     appearancePreset.value = "tavern";
-    appearanceColor.value = "#88612c";
+    syncAccentPicker(defaultAccent);
     applyAppearance();
   });
   byId("my-appearance-close").addEventListener("click", () => closeAppearance(true));
@@ -12010,7 +12076,6 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
         const view = location.hash === "#conditions" ? "condition"
           : location.hash === "#character" && document.getElementById("offline-character-view") ? "character" : "spell";
         const panel = document.getElementById(`offline-${view}-view`);
-        document.getElementById("my-appearance-button").hidden = view !== "character";
         for (const id of ["spell", "condition", "character"]) {
           const section = document.getElementById(`offline-${id}-view`);
           if (section) section.hidden = id !== view;

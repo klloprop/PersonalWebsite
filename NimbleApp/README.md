@@ -302,8 +302,9 @@ their ability cards rather than being applied unconditionally.
 From Hunter level 2, **Actions** and **Reactions** show the Thrill of the Hunt
 charge rules. The dashboard keeps the editable charge counter.
 
-Use **Sheet Appearance**, to the left of the content sources on the Characters
-view, to choose a preset or a custom accent. Changes apply immediately.
+Use **Sheet Appearance**, just left of **Override & Edit**, to choose a preset
+or a custom accent from swatches, RGB sliders, or a hex value. Changes apply
+immediately; Character Setup keeps the Tavern palette.
 **Reset to Tavern** restores the original palette, and **Close** hides the
 controls without undoing changes. Account characters carry their palette across devices, while guest
 drafts and offline profiles keep it in their browser. The palette follows

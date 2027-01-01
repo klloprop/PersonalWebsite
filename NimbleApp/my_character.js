@@ -4216,14 +4216,28 @@
   const appearancePreset = byId("my-appearance-preset");
   const appearanceColor = byId("my-appearance-color");
   const appearanceCustom = byId("my-appearance-custom");
+  const appearanceChannels = [...appearanceCustom.querySelectorAll("[data-channel]")];
+  const appearanceSwatches = [...appearanceCustom.querySelectorAll("[data-accent]")];
+  const appearanceHint = byId("my-appearance-color-hint");
+  const defaultAccent = "#88612c";
+  const appearanceSheet = byId("my-sheet");
   const currentAppearance = () => sheetRules.sheetAppearance(sheet.appearancePreset, sheet.appearanceAccent);
 
   function paintAppearance({ accent }) {
-    for (const element of [editor, appearanceButton]) {
-      element.toggleAttribute("data-sheet-accent", Boolean(accent));
-      if (accent) element.style.setProperty("--sheet-accent", accent);
-      else element.style.removeProperty("--sheet-accent");
-    }
+    appearanceSheet.toggleAttribute("data-sheet-accent", Boolean(accent));
+    if (accent) appearanceSheet.style.setProperty("--sheet-accent", accent);
+    else appearanceSheet.style.removeProperty("--sheet-accent");
+  }
+
+  function syncAccentPicker(accent) {
+    appearanceColor.value = accent;
+    appearanceColor.removeAttribute("aria-invalid");
+    appearanceHint.textContent = "Use six hexadecimal digits, such as #88612c.";
+    appearanceChannels.forEach((channel, index) => {
+      channel.value = String(parseInt(accent.slice(1 + index * 2, 3 + index * 2), 16));
+    });
+    byId("my-appearance-swatch").style.setProperty("--swatch", accent);
+    for (const swatch of appearanceSwatches) swatch.setAttribute("aria-pressed", String(swatch.dataset.accent === accent));
   }
 
   function applyAppearance() {
@@ -4247,17 +4261,39 @@
     if (!appearancePanel.hidden) return closeAppearance(true);
     const appearance = currentAppearance();
     appearancePreset.value = appearance.preset;
-    appearanceColor.value = appearance.accent || "#88612c";
+    syncAccentPicker(appearance.accent || defaultAccent);
     appearanceCustom.hidden = appearance.preset !== "custom";
     appearancePanel.hidden = false;
     appearanceButton.setAttribute("aria-expanded", "true");
     appearancePreset.focus();
   });
-  appearancePreset.addEventListener("change", applyAppearance);
-  appearanceColor.addEventListener("change", applyAppearance);
+  appearancePreset.addEventListener("change", () => {
+    syncAccentPicker(currentAppearance().accent || defaultAccent);
+    applyAppearance();
+  });
+  const setAccent = (accent) => {
+    syncAccentPicker(accent);
+    applyAppearance();
+  };
+  for (const swatch of appearanceSwatches) swatch.addEventListener("click", () => setAccent(swatch.dataset.accent));
+  for (const channel of appearanceChannels) channel.addEventListener("input", () => {
+    const accent = "#" + appearanceChannels.map(({ valueAsNumber }) => valueAsNumber.toString(16).padStart(2, "0")).join("");
+    syncAccentPicker(accent);
+    paintAppearance({ accent });
+  });
+  for (const channel of appearanceChannels) channel.addEventListener("change", applyAppearance);
+  appearanceColor.addEventListener("input", () => {
+    const accent = appearanceColor.value.trim().replace(/^#?/, "#");
+    const normalized = sheetRules.sheetAppearance("custom", accent).accent;
+    if (normalized) setAccent(normalized);
+    else {
+      appearanceColor.setAttribute("aria-invalid", "true");
+      appearanceHint.textContent = "Enter a six-digit hex color. The last valid color is still applied.";
+    }
+  });
   byId("my-appearance-reset").addEventListener("click", () => {
     appearancePreset.value = "tavern";
-    appearanceColor.value = "#88612c";
+    syncAccentPicker(defaultAccent);
     applyAppearance();
   });
   byId("my-appearance-close").addEventListener("click", () => closeAppearance(true));

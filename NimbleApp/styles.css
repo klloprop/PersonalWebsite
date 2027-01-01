@@ -62,9 +62,7 @@ h1, h2, h3, p { margin-top: 0; }
 .section-intro h1 { margin: 0; font-size: clamp(30px, 4vw, 43px); letter-spacing: -.04em; }
 .offline-reference:not(.tavern-autosize) { scrollbar-gutter: stable; }
 .reference-nav-row { display: flex; max-width: 1160px; margin: 0 auto; padding: 10px 0; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.reference-tools { display: flex; align-items: center; gap: 6px; max-width: 1160px; margin: 0 auto 10px; }
-.reference-sources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-inline-start: auto; }
-#my-appearance-button:not([hidden]) { display: block; }
+.reference-sources { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 1160px; margin: 0 auto 10px; }
 .reference-nav-row .page-nav a { display: inline-flex; min-height: 34px; align-items: center; }
 .reference-embedded .library > .section-intro { margin-bottom: 0; }
 .reference-embedded .section-intro h1 {
@@ -298,6 +296,8 @@ h1, h2, h3, p { margin-top: 0; }
 #my-create-error { color: var(--red); }
 .sheet-heading { justify-content: space-between; border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
 .sheet-heading h2, .sheet-heading p { margin: 0; }
+.sheet-heading { flex-wrap: wrap; }
+.sheet-heading-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 #my-sheet-override { flex: none; white-space: nowrap; }
 .sheet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 8px; }
 .sheet-grid > * { min-width: 0; }
@@ -1350,12 +1350,29 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 .footer-sources p { margin: 0 0 5px; }
 .footer-sources summary { cursor: pointer; font-weight: bold; }
 .footer-sources ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 3px 20px; margin: 8px 0 0; padding-left: 18px; }
-.appearance-panel { margin: 0 0 16px; padding: 14px; }
+.appearance-panel { margin: 12px 0 16px; padding: 14px; }
 .appearance-panel h2 { margin-bottom: 6px; }
 .appearance-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
-.appearance-controls + .appearance-controls { margin-top: 12px; }
+.appearance-panel > .appearance-controls:last-child { margin-top: 12px; }
 .appearance-controls label:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; }
-.appearance-controls input[type="color"] { min-height: 34px; }
+.appearance-picker { min-inline-size: 0; margin: 12px 0; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; }
+.appearance-picker legend { padding-inline: 6px; font-weight: bold; }
+.appearance-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.page-frame #my-appearance-custom .appearance-swatches button {
+  --interaction-surface: var(--swatch);
+  width: 36px; height: 36px; padding: 0; background-color: var(--swatch);
+  border: 2px solid var(--ink); border-radius: 50%;
+}
+.page-frame #my-appearance-custom .appearance-swatches button[aria-pressed="true"] {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+.appearance-channels { display: grid; gap: 4px; max-width: 360px; margin-block: 12px; }
+.appearance-channels label { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; gap: 8px; }
+.appearance-channels input { width: 100%; min-height: 28px; accent-color: var(--play-line); }
+.appearance-hex { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.appearance-hex input { width: 8ch; padding: 5px; font-family: monospace; }
+#my-appearance-swatch { width: 26px; height: 26px; border: 1px solid var(--ink); border-radius: 6px; background: var(--swatch); }
+#my-appearance-color-hint { margin: 6px 0 0; }
 [data-sheet-accent] {
   --appearance-line: color-mix(in srgb, var(--sheet-accent) 48%, #222);
   --appearance-heading: color-mix(in srgb, var(--sheet-accent) 42%, #171717);
@@ -1367,38 +1384,32 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   --appearance-heading: color-mix(in srgb, var(--sheet-accent) 33%, #fff);
   --appearance-fill: color-mix(in srgb, var(--sheet-accent) 14%, #221c19);
 }
-[data-sheet-accent].library {
+#my-sheet[data-sheet-accent] {
   --card: var(--appearance-fill);
   --inset: var(--appearance-fill);
   --rule: var(--appearance-line);
-}
-[data-sheet-accent].library :is(.character-filter.character-setup, .hero-sheet .play-body) {
-  --rule: var(--appearance-line);
-}
-.page-frame [data-sheet-accent].library :is(.character-setup, .hero-sheet, #my-appearance) {
   --interaction-accent: var(--sheet-accent);
   --interaction-selected-share: 80%;
   --interaction-hover-share: 87%;
-}
-[data-sheet-accent].library #my-sheet {
   --play-line: var(--appearance-line);
   --play-fill: var(--appearance-fill);
   --sheet-card: var(--appearance-fill);
 }
-[data-sheet-accent].library :is(#my-character-title, #my-sheet-title, #my-setup-title, #my-appearance-title, .ability-category h3) {
+#my-sheet[data-sheet-accent] .play-body { --rule: var(--appearance-line); }
+#my-sheet[data-sheet-accent] :is(#my-sheet-title, #my-appearance-title, .ability-category h3) {
   color: var(--appearance-heading);
 }
-[data-sheet-accent].library :is(.character-setup, #my-appearance, #my-origin-abilities .arsenal-feature, .spell-card) {
+#my-sheet[data-sheet-accent] :is(#my-appearance, #my-origin-abilities .arsenal-feature, .spell-card) {
   background-color: var(--appearance-fill);
   border-color: var(--appearance-line);
 }
-.page-frame :is(#my-appearance-button[data-sheet-accent], [data-sheet-accent].library #my-appearance .school-button) {
+.page-frame #my-sheet[data-sheet-accent] :is(#my-appearance-button, #my-appearance .school-button) {
   --interaction-surface: var(--appearance-fill);
   --interaction-accent: var(--sheet-accent);
   background-color: var(--appearance-fill);
   border-color: var(--appearance-line);
 }
-.page-frame #my-appearance-button[data-sheet-accent][aria-expanded="true"] {
+.page-frame #my-sheet[data-sheet-accent] #my-appearance-button[aria-expanded="true"] {
   background-color: var(--appearance-selected);
 }
 @media (max-width: 900px) { .spell-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -1409,8 +1420,6 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .reference-sources { flex: 1; }
-  #my-appearance-button { flex: 0 1 min-content; align-self: stretch; padding-inline: 8px; }
   :is(.reference-nav-row .page-nav a, .reference-sources .school-button) {
     display: flex;
     align-items: center;

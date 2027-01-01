@@ -24,6 +24,8 @@ test("sheet appearance restores valid accents and falls back for legacy or inval
   const { sheetAppearance } = sheetRules;
   assert.deepEqual(sheetAppearance(), { preset: "tavern", accent: "" });
   assert.match(sheetAppearance("forest", "ignored").accent, /^#[\da-f]{6}$/);
+  assert.deepEqual(sheetAppearance("crimson"), sheetAppearance("lilac"));
+  assert.notEqual(sheetAppearance("crimson-red").accent, sheetAppearance("lilac").accent);
   assert.deepEqual(sheetAppearance("custom", "#Ab12Cd"), { preset: "custom", accent: "#ab12cd" });
   assert.deepEqual(sheetAppearance("custom", "red"), { preset: "tavern", accent: "" });
   assert.deepEqual(sheetAppearance("constructor", "#123456"), { preset: "tavern", accent: "" });

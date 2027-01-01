@@ -22,11 +22,10 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		const doc = frame.contentDocument;
 		const source = doc?.querySelector<HTMLElement>('.play-dock');
 		const sheet = doc?.getElementById('my-sheet');
-		const editor = sheet?.closest<HTMLElement>('.library');
 		const view = doc?.getElementById('offline-character-view');
 		const creator = doc?.getElementById('my-create-dialog');
 		const frameWindow = doc?.defaultView;
-		if (!doc || !source || !sheet || !editor || !view || !creator || !frameWindow) return;
+		if (!doc || !source || !sheet || !view || !creator || !frameWindow) return;
 
 		const clone = document.importNode(source, true);
 		const tabs = clone.querySelector<HTMLElement>('.play-tabs');
@@ -118,7 +117,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			measureTrack();
 		};
 		const sync = () => {
-			const accent = editor.style.getPropertyValue('--sheet-accent');
+			const accent = sheet.style.getPropertyValue('--sheet-accent');
 			dock.toggleAttribute('data-sheet-accent', Boolean(accent));
 			if (accent) dock.style.setProperty('--sheet-accent', accent);
 			else dock.style.removeProperty('--sheet-accent');
@@ -157,8 +156,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		const state = new MutationObserver(sync);
 		state.observe(source, { attributes: true, attributeFilter: ['aria-selected', 'aria-pressed', 'aria-label', 'disabled', 'hidden'], characterData: true, childList: true, subtree: true });
 		for (const element of [view, creator, panel]) state.observe(element, { attributes: true, attributeFilter: ['hidden', 'open'] });
-		state.observe(sheet, { attributes: true, attributeFilter: ['hidden'] });
-		state.observe(editor, { attributes: true, attributeFilter: ['style'] });
+		state.observe(sheet, { attributes: true, attributeFilter: ['hidden', 'style'] });
 		const resize = new ResizeObserver(() => {
 			if (!dock.hidden && mobile.matches) {
 				const height = `${dock.offsetHeight}px`;
