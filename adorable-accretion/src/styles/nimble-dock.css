@@ -109,11 +109,12 @@
 }
 #nimble-mobile-dock .play-point[aria-pressed="true"] + .play-point[aria-pressed="true"]::before { opacity: 1; }
 .nimble-dock-track {
+	--dock-top-padding: 8px;
 	position: absolute;
-	top: var(--dock-top);
+	top: calc(var(--dock-top) - var(--dock-top-padding));
 	left: var(--dock-left);
 	width: var(--dock-width, 0px);
-	height: var(--dock-travel-height, 0px);
+	height: calc(var(--dock-travel-height, 0px) + var(--dock-top-padding));
 	z-index: 20;
 	pointer-events: none;
 }
@@ -128,7 +129,8 @@
 	position: sticky;
 	inset: var(--dock-header-height, 0px) auto auto;
 	box-sizing: border-box;
-	min-height: var(--dock-anchor-height);
+	min-height: calc(var(--dock-anchor-height) + var(--dock-top-padding));
+	padding-block-start: var(--dock-top-padding);
 	display: flow-root;
 	background: var(--dock-page);
 	color: var(--dock-ink);
