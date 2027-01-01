@@ -90,6 +90,9 @@ h1, h2, h3, p { margin-top: 0; }
   display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; gap: 8px;
   width: 100%; min-height: 100%; padding: 8px; text-align: start; line-height: 1.35; overflow-wrap: anywhere;
 }
+.page-frame .character-profile-list .character-profile-card.character-profile-accent {
+  border-color: var(--profile-accent);
+}
 .character-profile-card[aria-current="true"] { outline: 1px solid currentColor; outline-offset: -2px; }
 .character-profile-card small { display: block; margin-block-start: 2px; font-weight: normal; font-size: inherit; }
 .character-profile-avatar {
@@ -1357,15 +1360,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 .appearance-controls label:not([hidden]) { display: inline-flex; align-items: center; gap: 8px; }
 .appearance-picker { min-inline-size: 0; margin: 12px 0; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; }
 .appearance-picker legend { padding-inline: 6px; font-weight: bold; }
-.appearance-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.page-frame #my-appearance-custom .appearance-swatches button {
-  --interaction-surface: var(--swatch);
-  width: 36px; height: 36px; padding: 0; background-color: var(--swatch);
-  border: 2px solid var(--ink); border-radius: 50%;
-}
-.page-frame #my-appearance-custom .appearance-swatches button[aria-pressed="true"] {
-  outline: 2px solid var(--ink); outline-offset: 2px;
-}
+#my-appearance-wheel { inline-size: fit-content; }
 .appearance-channels { display: grid; gap: 4px; max-width: 360px; margin-block: 12px; }
 .appearance-channels label { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; gap: 8px; }
 .appearance-channels input { width: 100%; min-height: 28px; accent-color: var(--play-line); }

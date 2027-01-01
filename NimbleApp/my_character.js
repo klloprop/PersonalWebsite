@@ -410,6 +410,11 @@
       const { portrait, sheet } = profiles[name];
       const item = node("li");
       const button = node("button", "school-button character-profile-card");
+      const { accent } = sheetRules.sheetAppearance(sheet?.appearancePreset, sheet?.appearanceAccent);
+      if (accent) {
+        button.classList.add("character-profile-accent");
+        button.style.setProperty("--profile-accent", accent);
+      }
       button.type = "button";
       button.dataset.profileName = name;
       button.disabled = profileBusy;
@@ -4217,7 +4222,7 @@
   const appearanceColor = byId("my-appearance-color");
   const appearanceCustom = byId("my-appearance-custom");
   const appearanceChannels = [...appearanceCustom.querySelectorAll("[data-channel]")];
-  const appearanceSwatches = [...appearanceCustom.querySelectorAll("[data-accent]")];
+  let appearancePicker;
   const appearanceHint = byId("my-appearance-color-hint");
   const defaultAccent = "#88612c";
   const appearanceSheet = byId("my-sheet");
@@ -4237,11 +4242,26 @@
       channel.value = String(parseInt(accent.slice(1 + index * 2, 3 + index * 2), 16));
     });
     byId("my-appearance-swatch").style.setProperty("--swatch", accent);
-    for (const swatch of appearanceSwatches) swatch.setAttribute("aria-pressed", String(swatch.dataset.accent === accent));
+    if (appearancePicker && appearancePicker.color.hexString !== accent) appearancePicker.color.hexString = accent;
+  }
+
+  function showAccentPicker() {
+    appearanceCustom.hidden = appearancePreset.value !== "custom";
+    if (appearanceCustom.hidden || appearancePicker) return;
+    const iro = window.iro;
+    appearancePicker = new iro.ColorPicker(byId("my-appearance-wheel"), {
+      width: 180,
+      color: appearanceColor.value,
+      wheelLightness: false
+    });
+    appearancePicker.on("input:change", ({ hexString }) => {
+      syncAccentPicker(hexString);
+      paintAppearance({ accent: hexString });
+    });
+    appearancePicker.on("input:end", () => applyAppearance());
   }
 
   function applyAppearance() {
-    appearanceCustom.hidden = appearancePreset.value !== "custom";
     const { preset, accent } = sheetRules.sheetAppearance(appearancePreset.value, appearanceColor.value);
     if (preset === "tavern") delete sheet.appearancePreset;
     else sheet.appearancePreset = preset;
@@ -4262,20 +4282,20 @@
     const appearance = currentAppearance();
     appearancePreset.value = appearance.preset;
     syncAccentPicker(appearance.accent || defaultAccent);
-    appearanceCustom.hidden = appearance.preset !== "custom";
     appearancePanel.hidden = false;
+    showAccentPicker();
     appearanceButton.setAttribute("aria-expanded", "true");
     appearancePreset.focus();
   });
   appearancePreset.addEventListener("change", () => {
     syncAccentPicker(currentAppearance().accent || defaultAccent);
+    showAccentPicker();
     applyAppearance();
   });
   const setAccent = (accent) => {
     syncAccentPicker(accent);
     applyAppearance();
   };
-  for (const swatch of appearanceSwatches) swatch.addEventListener("click", () => setAccent(swatch.dataset.accent));
   for (const channel of appearanceChannels) channel.addEventListener("input", () => {
     const accent = "#" + appearanceChannels.map(({ valueAsNumber }) => valueAsNumber.toString(16).padStart(2, "0")).join("");
     syncAccentPicker(accent);
@@ -4294,6 +4314,7 @@
   byId("my-appearance-reset").addEventListener("click", () => {
     appearancePreset.value = "tavern";
     syncAccentPicker(defaultAccent);
+    showAccentPicker();
     applyAppearance();
   });
   byId("my-appearance-close").addEventListener("click", () => closeAppearance(true));
@@ -4439,6 +4460,8 @@
           rememberProfile(name);
         }
         if (name !== previousName || !previous || previous.sheet?.portraitCrop !== profile.sheet.portraitCrop ||
+          previous.sheet?.appearancePreset !== profile.sheet.appearancePreset ||
+          previous.sheet?.appearanceAccent !== profile.sheet.appearanceAccent ||
           previous.portrait !== profile.portrait || characterSubtitle(previous, previous.sheet ?? {}) !== characterSubtitle(profile, profile.sheet)) {
           refreshProfiles(name);
         }

@@ -79,7 +79,11 @@ def build() -> str:
         css += (f'\n{selector}[data-class-emblem="{name}"]{{'
                 f'--class-emblem-full:url(data:image/png;base64,{full});'
                 f'--class-emblem-small:url(data:image/png;base64,{small});}}')
-    scripts = "\n".join(
+    picker_path = ROOT.parent / "node_modules" / "@jaames" / "iro" / "dist" / "iro.min.js"
+    if not picker_path.is_file():
+        raise FileNotFoundError("Run npm ci at the repository root to install the offline color picker.")
+    picker = picker_path.read_text(encoding="utf-8").split("//# sourceMappingURL=", 1)[0]
+    scripts = f"<script>\n{picker}\n</script>\n" + "\n".join(
         f"<script{ ' id=\"offline-character-script\"' if filename == 'my_character.js' else ''}>\n{(ROOT / filename).read_text(encoding='utf-8')}\n</script>"
         for filename in ("homebrew.js", "oak_spells.js", "oak_conduit.js", "oak_homebrewer.js", "oak_shaman.js", "oak_sharpshooter.js",
                          "oak_virtuoso.js", "oak_classes.js", "oak_options.js", "blue_rules.js", "blue_spells.js",

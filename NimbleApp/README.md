@@ -303,11 +303,14 @@ From Hunter level 2, **Actions** and **Reactions** show the Thrill of the Hunt
 charge rules. The dashboard keeps the editable charge counter.
 
 Use **Sheet Appearance**, just left of **Override & Edit**, to choose a preset
-or a custom accent from swatches, RGB sliders, or a hex value. Changes apply
+or a custom accent with the color wheel, brightness and RGB sliders, or a hex value. Changes apply
 immediately; Character Setup keeps the Tavern palette.
+The offline bundle embeds the [iro.js](https://iro.js.org/) picker (MPL-2.0).
+Run `npm ci` from the repository root before regenerating the bundle.
 **Reset to Tavern** restores the original palette, and **Close** hides the
-controls without undoing changes. Account characters carry their palette across devices, while guest
-drafts and offline profiles keep it in their browser. The palette follows
+controls without undoing changes. Each saved character button uses that character's
+accent for its border. Account characters carry their palette across devices,
+while guest drafts and offline profiles keep it in their browser. The palette follows
 light and dark mode without recoloring spell schools or combat indicators.
 
 ## Live character-sheet styling preview
