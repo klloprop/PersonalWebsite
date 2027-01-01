@@ -100,6 +100,9 @@ h1, h2, h3, p { margin-top: 0; }
 .page-frame .character-profile-list .character-profile-card.character-profile-accent {
   border-color: var(--profile-accent);
 }
+.dark .page-frame .character-profile-list .character-profile-card.character-profile-accent {
+  border-color: var(--profile-accent-dark, var(--profile-accent));
+}
 .character-profile-card[aria-current="true"] { outline: 1px solid currentColor; outline-offset: -2px; }
 .character-profile-card small { display: block; margin-block-start: 2px; font-weight: normal; font-size: inherit; }
 .character-profile-avatar {
@@ -1376,21 +1379,23 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 #my-appearance-swatch { width: 26px; height: 26px; border: 1px solid var(--ink); border-radius: 6px; background: var(--swatch); }
 #my-appearance-color-hint { margin: 6px 0 0; }
 [data-sheet-accent] {
-  --appearance-line: color-mix(in srgb, var(--sheet-accent) 48%, #222);
-  --appearance-heading: color-mix(in srgb, var(--sheet-accent) 42%, #171717);
-  --appearance-fill: color-mix(in srgb, var(--sheet-accent) 9%, #fffaf4);
-  --appearance-selected: color-mix(in srgb, var(--sheet-accent) 20%, var(--appearance-fill));
+  --appearance-accent: var(--sheet-accent);
+  --appearance-line: color-mix(in srgb, var(--appearance-accent) 48%, #222);
+  --appearance-heading: color-mix(in srgb, var(--appearance-accent) 42%, #171717);
+  --appearance-fill: color-mix(in srgb, var(--appearance-accent) 9%, #fffaf4);
+  --appearance-selected: color-mix(in srgb, var(--appearance-accent) 20%, var(--appearance-fill));
 }
 .dark [data-sheet-accent] {
-  --appearance-line: color-mix(in srgb, var(--sheet-accent) 48%, #fff);
-  --appearance-heading: color-mix(in srgb, var(--sheet-accent) 33%, #fff);
-  --appearance-fill: color-mix(in srgb, var(--sheet-accent) 14%, #221c19);
+  --appearance-accent: var(--sheet-accent-dark, var(--sheet-accent));
+  --appearance-line: color-mix(in srgb, var(--appearance-accent) 48%, #fff);
+  --appearance-heading: color-mix(in srgb, var(--appearance-accent) 33%, #fff);
+  --appearance-fill: color-mix(in srgb, var(--appearance-accent) 14%, #221c19);
 }
-#my-sheet[data-sheet-accent] {
+.page-frame #my-sheet[data-sheet-accent] {
   --card: var(--appearance-fill);
   --inset: var(--appearance-fill);
   --rule: var(--appearance-line);
-  --interaction-accent: var(--sheet-accent);
+  --interaction-accent: var(--appearance-accent);
   --interaction-selected-share: 80%;
   --interaction-hover-share: 87%;
   --play-line: var(--appearance-line);
@@ -1407,7 +1412,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 }
 .page-frame #my-sheet[data-sheet-accent] :is(#my-appearance-button, #my-appearance .school-button) {
   --interaction-surface: var(--appearance-fill);
-  --interaction-accent: var(--sheet-accent);
+  --interaction-accent: var(--appearance-accent);
   background-color: var(--appearance-fill);
   border-color: var(--appearance-line);
 }
@@ -6159,11 +6164,16 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       /\b(?:per|each|every|this|same)\s+encounter\b|\b(?:for|during)\s+(?:an?|the)\s+(?:turn|round)\b/i.test(text);
   }
 
-  const appearancePresets = { forest: "#407b58", arcane: "#6b55a3", lilac: "#9d68ad", "crimson-red": "#b52229" };
+  const appearancePresets = {
+    forest: { accent: "#397454", darkAccent: "#79c599" },
+    arcane: { accent: "#327bb3", darkAccent: "#8dcfff" },
+    lilac: { accent: "#865197", darkAccent: "#d0a1e0" },
+    "crimson-red": { accent: "#b52229", darkAccent: "#fa8589" }
+  };
 
   function sheetAppearance(preset, accent) {
     if (preset === "crimson") preset = "lilac";
-    if (Object.hasOwn(appearancePresets, preset)) return { preset, accent: appearancePresets[preset] };
+    if (Object.hasOwn(appearancePresets, preset)) return { preset, ...appearancePresets[preset] };
     if (preset === "custom" && typeof accent === "string" && /^#[0-9a-f]{6}$/i.test(accent)) {
       return { preset, accent: accent.toLowerCase() };
     }
@@ -7296,10 +7306,11 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
       const { portrait, sheet } = profiles[name];
       const item = node("li");
       const button = node("button", "school-button character-profile-card");
-      const { accent } = sheetRules.sheetAppearance(sheet?.appearancePreset, sheet?.appearanceAccent);
+      const { accent, darkAccent } = sheetRules.sheetAppearance(sheet?.appearancePreset, sheet?.appearanceAccent);
       if (accent) {
         button.classList.add("character-profile-accent");
         button.style.setProperty("--profile-accent", accent);
+        if (darkAccent) button.style.setProperty("--profile-accent-dark", darkAccent);
       }
       button.type = "button";
       button.dataset.profileName = name;
@@ -11114,10 +11125,12 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   const appearanceSheet = byId("my-sheet");
   const currentAppearance = () => sheetRules.sheetAppearance(sheet.appearancePreset, sheet.appearanceAccent);
 
-  function paintAppearance({ accent }) {
+  function paintAppearance({ accent, darkAccent }) {
     appearanceSheet.toggleAttribute("data-sheet-accent", Boolean(accent));
     if (accent) appearanceSheet.style.setProperty("--sheet-accent", accent);
     else appearanceSheet.style.removeProperty("--sheet-accent");
+    if (darkAccent) appearanceSheet.style.setProperty("--sheet-accent-dark", darkAccent);
+    else appearanceSheet.style.removeProperty("--sheet-accent-dark");
   }
 
   function syncAccentPicker(accent) {
@@ -11148,12 +11161,13 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
   }
 
   function applyAppearance() {
-    const { preset, accent } = sheetRules.sheetAppearance(appearancePreset.value, appearanceColor.value);
+    const appearance = sheetRules.sheetAppearance(appearancePreset.value, appearanceColor.value);
+    const { preset, accent } = appearance;
     if (preset === "tavern") delete sheet.appearancePreset;
     else sheet.appearancePreset = preset;
     if (preset === "custom") sheet.appearanceAccent = accent;
     else delete sheet.appearanceAccent;
-    paintAppearance({ accent });
+    paintAppearance(appearance);
     autosave();
   }
 

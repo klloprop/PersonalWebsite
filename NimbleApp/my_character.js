@@ -410,10 +410,11 @@
       const { portrait, sheet } = profiles[name];
       const item = node("li");
       const button = node("button", "school-button character-profile-card");
-      const { accent } = sheetRules.sheetAppearance(sheet?.appearancePreset, sheet?.appearanceAccent);
+      const { accent, darkAccent } = sheetRules.sheetAppearance(sheet?.appearancePreset, sheet?.appearanceAccent);
       if (accent) {
         button.classList.add("character-profile-accent");
         button.style.setProperty("--profile-accent", accent);
+        if (darkAccent) button.style.setProperty("--profile-accent-dark", darkAccent);
       }
       button.type = "button";
       button.dataset.profileName = name;
@@ -4228,10 +4229,12 @@
   const appearanceSheet = byId("my-sheet");
   const currentAppearance = () => sheetRules.sheetAppearance(sheet.appearancePreset, sheet.appearanceAccent);
 
-  function paintAppearance({ accent }) {
+  function paintAppearance({ accent, darkAccent }) {
     appearanceSheet.toggleAttribute("data-sheet-accent", Boolean(accent));
     if (accent) appearanceSheet.style.setProperty("--sheet-accent", accent);
     else appearanceSheet.style.removeProperty("--sheet-accent");
+    if (darkAccent) appearanceSheet.style.setProperty("--sheet-accent-dark", darkAccent);
+    else appearanceSheet.style.removeProperty("--sheet-accent-dark");
   }
 
   function syncAccentPicker(accent) {
@@ -4262,12 +4265,13 @@
   }
 
   function applyAppearance() {
-    const { preset, accent } = sheetRules.sheetAppearance(appearancePreset.value, appearanceColor.value);
+    const appearance = sheetRules.sheetAppearance(appearancePreset.value, appearanceColor.value);
+    const { preset, accent } = appearance;
     if (preset === "tavern") delete sheet.appearancePreset;
     else sheet.appearancePreset = preset;
     if (preset === "custom") sheet.appearanceAccent = accent;
     else delete sheet.appearanceAccent;
-    paintAppearance({ accent });
+    paintAppearance(appearance);
     autosave();
   }
 

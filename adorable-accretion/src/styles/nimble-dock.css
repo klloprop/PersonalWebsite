@@ -204,6 +204,7 @@
 	--dock-hover-share: 87%;
 }
 .dark #nimble-mobile-dock[data-sheet-accent] {
-	--dock-line: color-mix(in srgb, var(--sheet-accent) 48%, #fff);
-	--dock-fill: color-mix(in srgb, var(--sheet-accent) 14%, #221c19);
+	--dock-accent: var(--sheet-accent-dark, var(--sheet-accent));
+	--dock-line: color-mix(in srgb, var(--dock-accent) 48%, #fff);
+	--dock-fill: color-mix(in srgb, var(--dock-accent) 14%, #221c19);
 }

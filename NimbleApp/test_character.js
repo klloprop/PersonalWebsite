@@ -23,7 +23,12 @@ const classSheets = JSON.parse(offlineHtml.match(/<script id="offline-features" 
 test("sheet appearance restores valid accents and falls back for legacy or invalid settings", () => {
   const { sheetAppearance } = sheetRules;
   assert.deepEqual(sheetAppearance(), { preset: "tavern", accent: "" });
-  assert.match(sheetAppearance("forest", "ignored").accent, /^#[\da-f]{6}$/);
+  for (const preset of ["forest", "arcane", "lilac", "crimson-red"]) {
+    const { accent, darkAccent } = sheetAppearance(preset, "ignored");
+    assert.match(accent, /^#[\da-f]{6}$/);
+    assert.match(darkAccent, /^#[\da-f]{6}$/);
+    assert.notEqual(accent, darkAccent);
+  }
   assert.deepEqual(sheetAppearance("crimson"), sheetAppearance("lilac"));
   assert.notEqual(sheetAppearance("crimson-red").accent, sheetAppearance("lilac").accent);
   assert.deepEqual(sheetAppearance("custom", "#Ab12Cd"), { preset: "custom", accent: "#ab12cd" });

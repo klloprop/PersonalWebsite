@@ -93,6 +93,9 @@ h1, h2, h3, p { margin-top: 0; }
 .page-frame .character-profile-list .character-profile-card.character-profile-accent {
   border-color: var(--profile-accent);
 }
+.dark .page-frame .character-profile-list .character-profile-card.character-profile-accent {
+  border-color: var(--profile-accent-dark, var(--profile-accent));
+}
 .character-profile-card[aria-current="true"] { outline: 1px solid currentColor; outline-offset: -2px; }
 .character-profile-card small { display: block; margin-block-start: 2px; font-weight: normal; font-size: inherit; }
 .character-profile-avatar {
@@ -1369,21 +1372,23 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 #my-appearance-swatch { width: 26px; height: 26px; border: 1px solid var(--ink); border-radius: 6px; background: var(--swatch); }
 #my-appearance-color-hint { margin: 6px 0 0; }
 [data-sheet-accent] {
-  --appearance-line: color-mix(in srgb, var(--sheet-accent) 48%, #222);
-  --appearance-heading: color-mix(in srgb, var(--sheet-accent) 42%, #171717);
-  --appearance-fill: color-mix(in srgb, var(--sheet-accent) 9%, #fffaf4);
-  --appearance-selected: color-mix(in srgb, var(--sheet-accent) 20%, var(--appearance-fill));
+  --appearance-accent: var(--sheet-accent);
+  --appearance-line: color-mix(in srgb, var(--appearance-accent) 48%, #222);
+  --appearance-heading: color-mix(in srgb, var(--appearance-accent) 42%, #171717);
+  --appearance-fill: color-mix(in srgb, var(--appearance-accent) 9%, #fffaf4);
+  --appearance-selected: color-mix(in srgb, var(--appearance-accent) 20%, var(--appearance-fill));
 }
 .dark [data-sheet-accent] {
-  --appearance-line: color-mix(in srgb, var(--sheet-accent) 48%, #fff);
-  --appearance-heading: color-mix(in srgb, var(--sheet-accent) 33%, #fff);
-  --appearance-fill: color-mix(in srgb, var(--sheet-accent) 14%, #221c19);
+  --appearance-accent: var(--sheet-accent-dark, var(--sheet-accent));
+  --appearance-line: color-mix(in srgb, var(--appearance-accent) 48%, #fff);
+  --appearance-heading: color-mix(in srgb, var(--appearance-accent) 33%, #fff);
+  --appearance-fill: color-mix(in srgb, var(--appearance-accent) 14%, #221c19);
 }
-#my-sheet[data-sheet-accent] {
+.page-frame #my-sheet[data-sheet-accent] {
   --card: var(--appearance-fill);
   --inset: var(--appearance-fill);
   --rule: var(--appearance-line);
-  --interaction-accent: var(--sheet-accent);
+  --interaction-accent: var(--appearance-accent);
   --interaction-selected-share: 80%;
   --interaction-hover-share: 87%;
   --play-line: var(--appearance-line);
@@ -1400,7 +1405,7 @@ footer span:nth-child(2) { font: italic 13px Georgia, serif; letter-spacing: 0; 
 }
 .page-frame #my-sheet[data-sheet-accent] :is(#my-appearance-button, #my-appearance .school-button) {
   --interaction-surface: var(--appearance-fill);
-  --interaction-accent: var(--sheet-accent);
+  --interaction-accent: var(--appearance-accent);
   background-color: var(--appearance-fill);
   border-color: var(--appearance-line);
 }

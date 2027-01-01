@@ -312,6 +312,8 @@ controls without undoing changes. Each saved character button uses that characte
 accent for its border. Account characters carry their palette across devices,
 while guest drafts and offline profiles keep it in their browser. The palette follows
 light and dark mode without recoloring spell schools or combat indicators.
+Presets switch between light and dark variants automatically; custom accents
+keep the chosen color in both modes.
 
 ## Live character-sheet styling preview
 

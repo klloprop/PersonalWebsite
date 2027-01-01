@@ -15,6 +15,7 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		dock.hidden = true;
 		dock.removeAttribute('data-sheet-accent');
 		dock.style.removeProperty('--sheet-accent');
+		dock.style.removeProperty('--sheet-accent-dark');
 		dockHome.after(dock);
 		if (diceRoller && dock.contains(diceRoller)) dockHome.before(diceRoller);
 		dock.replaceChildren();
@@ -121,6 +122,9 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			dock.toggleAttribute('data-sheet-accent', Boolean(accent));
 			if (accent) dock.style.setProperty('--sheet-accent', accent);
 			else dock.style.removeProperty('--sheet-accent');
+			const darkAccent = sheet.style.getPropertyValue('--sheet-accent-dark');
+			if (darkAccent) dock.style.setProperty('--sheet-accent-dark', darkAccent);
+			else dock.style.removeProperty('--sheet-accent-dark');
 			for (const tab of tabs.querySelectorAll<HTMLButtonElement>('button[data-command]')) {
 				tab.setAttribute('aria-pressed', String(doc.getElementById(tab.dataset.command ?? '')?.getAttribute('aria-selected') === 'true'));
 			}

@@ -748,11 +748,16 @@
       /\b(?:per|each|every|this|same)\s+encounter\b|\b(?:for|during)\s+(?:an?|the)\s+(?:turn|round)\b/i.test(text);
   }
 
-  const appearancePresets = { forest: "#407b58", arcane: "#6b55a3", lilac: "#9d68ad", "crimson-red": "#b52229" };
+  const appearancePresets = {
+    forest: { accent: "#397454", darkAccent: "#79c599" },
+    arcane: { accent: "#327bb3", darkAccent: "#8dcfff" },
+    lilac: { accent: "#865197", darkAccent: "#d0a1e0" },
+    "crimson-red": { accent: "#b52229", darkAccent: "#fa8589" }
+  };
 
   function sheetAppearance(preset, accent) {
     if (preset === "crimson") preset = "lilac";
-    if (Object.hasOwn(appearancePresets, preset)) return { preset, accent: appearancePresets[preset] };
+    if (Object.hasOwn(appearancePresets, preset)) return { preset, ...appearancePresets[preset] };
     if (preset === "custom" && typeof accent === "string" && /^#[0-9a-f]{6}$/i.test(accent)) {
       return { preset, accent: accent.toLowerCase() };
     }
