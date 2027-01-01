@@ -752,7 +752,7 @@
     forest: { accent: "#397454", darkAccent: "#79c599" },
     arcane: { accent: "#327bb3", darkAccent: "#8dcfff" },
     lilac: { accent: "#865197", darkAccent: "#d0a1e0" },
-    "crimson-red": { accent: "#b52229", darkAccent: "#fa8589" }
+    "crimson-red": { accent: "#ad2119", darkAccent: "#f34d3d" }
   };
 
   function sheetAppearance(preset, accent) {
