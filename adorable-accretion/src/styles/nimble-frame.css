@@ -38,14 +38,7 @@
 	.tavern-host-dock .play-dock { display: none; }
 }
 @media (width > 720px) {
-	.tavern-host-dock .play-dock { display: flow-root; }
-	.tavern-host-dock .play-dock.tavern-dock-pinned {
-		position: relative;
-		z-index: 5;
-		transform: translateY(var(--tavern-dock-offset));
-		background: var(--shell);
-		box-shadow: 0 1px var(--rule);
-	}
+	.tavern-host-dock .play-dock { display: flow-root; visibility: hidden; }
 }
 .tavern-reference.tavern-autosize .page-frame {
 	min-height: 0;

@@ -2,13 +2,19 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 	const touch = matchMedia('(any-pointer: coarse)');
 	const viewport = window.visualViewport;
 	const header = document.querySelector('body > header');
+	const dockHome = document.createComment('Nimble dock');
+	dock.before(dockHome);
+	const track = document.createElement('div');
+	track.className = 'nimble-dock-track';
+	panel.append(track);
 	const editing = 'textarea, input:not([type]), input:is([type="text"], [type="number"], [type="search"], [type="email"], [type="url"], [type="tel"], [type="password"]), [contenteditable]:not([contenteditable="false"])';
 	let disconnect = () => {};
 
 	function connect() {
 		disconnect();
 		dock.hidden = true;
-		if (diceRoller && dock.contains(diceRoller)) dock.before(diceRoller);
+		dockHome.after(dock);
+		if (diceRoller && dock.contains(diceRoller)) dockHome.before(diceRoller);
 		dock.replaceChildren();
 		if (diceRoller) diceRoller.hidden = true;
 		const doc = frame.contentDocument;
@@ -61,28 +67,18 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		let keyboard = false;
 		let loaded = true;
 		let blurTimer: ReturnType<typeof setTimeout>;
-		let active = false;
-		let stickyOffset = 0;
-		let stickyFrame: number | undefined;
-		const syncSticky = () => {
-			if (stickyFrame !== undefined) return;
-			stickyFrame = requestAnimationFrame(() => {
-				stickyFrame = undefined;
-				let offset = 0;
-				if (active && !mobile.matches && !creator.hasAttribute('open')) {
-					// The iframe is sized to its content, so the Tavern page owns the scroll.
-					const dockRect = source.getBoundingClientRect();
-					const naturalTop = dockRect.top - stickyOffset;
-					const headerBottom = Math.max(viewport?.offsetTop ?? 0, header?.getBoundingClientRect().bottom ?? 0);
-					const travel = playBody.getBoundingClientRect().bottom - naturalTop - dockRect.height;
-					offset = Math.max(0, Math.min(travel, headerBottom - frame.getBoundingClientRect().top - naturalTop));
-				}
-				if (offset === stickyOffset) return;
-				stickyOffset = offset;
-				if (offset) source.style.setProperty('--tavern-dock-offset', `${offset}px`);
-				else source.style.removeProperty('--tavern-dock-offset');
-				source.classList.toggle('tavern-dock-pinned', offset > 0);
-			});
+		const measureTrack = () => {
+			if (dock.hidden || mobile.matches) return;
+			// Keep the in-frame dock's layout space, but let the parent page own sticky positioning.
+			const anchor = source.getBoundingClientRect();
+			const origin = frame.getBoundingClientRect();
+			const container = panel.getBoundingClientRect();
+			track.style.setProperty('--dock-top', `${origin.top - container.top + anchor.top}px`);
+			track.style.setProperty('--dock-left', `${origin.left - container.left + anchor.left}px`);
+			track.style.setProperty('--dock-width', `${anchor.width}px`);
+			track.style.setProperty('--dock-travel-height', `${playBody.getBoundingClientRect().bottom - anchor.top}px`);
+			track.style.setProperty('--dock-anchor-height', `${anchor.height}px`);
+			track.style.setProperty('--dock-header-height', `${header?.getBoundingClientRect().height ?? 0}px`);
 		};
 		const update = () => {
 			const focused = [doc.activeElement, document.activeElement].some(
@@ -98,20 +94,25 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 					update();
 				}, 250);
 			}
-			active = loaded && !panel.hidden && !view.hidden && !sheet.hidden;
+			const active = loaded && !panel.hidden && !view.hidden && !sheet.hidden;
 			const blocked = creator.hasAttribute('open') || keyboard;
-			dock.hidden = !active || !mobile.matches || blocked;
+			if (mobile.matches) {
+				if (dock.parentElement === track) dockHome.after(dock);
+			} else if (dock.parentElement !== track) {
+				track.append(dock);
+			}
+			dock.hidden = !active || (mobile.matches ? blocked : creator.hasAttribute('open'));
 			if (diceRoller) {
 				if (mobile.matches && bottomRow.isConnected && diceRoller.parentElement !== bottomRow) {
 					bottomRow.append(diceRoller);
 				} else if (!mobile.matches && dock.contains(diceRoller)) {
-					dock.before(diceRoller);
+					dockHome.before(diceRoller);
 				}
 				diceRoller.hidden = !active || blocked;
 				if (!active) diceRoller.open = false;
 			}
 			panel.classList.toggle('has-nimble-dock', active && mobile.matches);
-			syncSticky();
+			measureTrack();
 		};
 		const sync = () => {
 			for (const tab of tabs.querySelectorAll<HTMLButtonElement>('button[data-command]')) {
@@ -150,14 +151,14 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 		state.observe(source, { attributes: true, attributeFilter: ['aria-selected', 'aria-pressed', 'aria-label', 'disabled', 'hidden'], characterData: true, childList: true, subtree: true });
 		for (const element of [sheet, view, creator, panel]) state.observe(element, { attributes: true, attributeFilter: ['hidden', 'open'] });
 		const resize = new ResizeObserver(() => {
-			if (!dock.hidden) {
+			if (!dock.hidden && mobile.matches) {
 				const height = `${dock.offsetHeight}px`;
 				panel.style.setProperty('--nimble-dock-height', height);
 				dock.style.setProperty('--nimble-dock-height', height);
 			}
-			syncSticky();
+			measureTrack();
 		});
-		for (const element of [dock, frame, source, playBody, ...(header ? [header] : [])]) {
+		for (const element of [dock, panel, frame, source, playBody, ...(header ? [header] : [])]) {
 			resize.observe(element, { box: 'border-box' });
 		}
 		const focus = () => queueMicrotask(update);
@@ -168,8 +169,6 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			target.addEventListener('focusout', focus);
 		}
 		viewport?.addEventListener('resize', update);
-		viewport?.addEventListener('scroll', syncSticky);
-		window.addEventListener('scroll', syncSticky, { passive: true });
 		mobile.addEventListener('change', update);
 		frameWindow.addEventListener('pagehide', pagehide);
 		frameWindow.addEventListener('pageshow', pageshow);
@@ -180,17 +179,12 @@ export function mountNimbleDock(frame: HTMLIFrameElement, panel: HTMLElement, do
 			state.disconnect();
 			resize.disconnect();
 			clearTimeout(blurTimer);
-			if (stickyFrame !== undefined) cancelAnimationFrame(stickyFrame);
-			source.style.removeProperty('--tavern-dock-offset');
-			source.classList.remove('tavern-dock-pinned');
 			encounterParent.insertBefore(sourceEncounter, afterEncounter);
 			for (const target of [doc, document]) {
 				target.removeEventListener('focusin', focus);
 				target.removeEventListener('focusout', focus);
 			}
 			viewport?.removeEventListener('resize', update);
-			viewport?.removeEventListener('scroll', syncSticky);
-			window.removeEventListener('scroll', syncSticky);
 			mobile.removeEventListener('change', update);
 			frameWindow.removeEventListener('pagehide', pagehide);
 			frameWindow.removeEventListener('pageshow', pageshow);

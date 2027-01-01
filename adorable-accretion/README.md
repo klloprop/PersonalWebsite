@@ -90,8 +90,8 @@ so the hosted and offline versions use the same artwork. The downloadable
 offline bundle still contains its images.
 
 In the Tavern character sheet, the play tabs and available combat controls
-stick beneath the desktop navbar as you scroll. On mobile they stay in the
-existing bottom bar.
+use native sticky positioning beneath the desktop navbar, even though the
+sheet itself is in an iframe. On mobile they stay in the existing bottom bar.
 
 ## Environment Variables
 
