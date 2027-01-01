@@ -4212,59 +4212,55 @@
   }
 
   const appearanceButton = byId("my-appearance-button");
-  const appearanceForm = byId("my-appearance");
+  const appearancePanel = byId("my-appearance");
   const appearancePreset = byId("my-appearance-preset");
-  const appearanceColor = appearanceForm.elements.namedItem("accent");
+  const appearanceColor = byId("my-appearance-color");
   const appearanceCustom = byId("my-appearance-custom");
-  const appearancePreview = byId("my-appearance-preview");
-  const appearanceSheet = byId("my-sheet");
   const currentAppearance = () => sheetRules.sheetAppearance(sheet.appearancePreset, sheet.appearanceAccent);
 
-  function paintAppearance(element, { accent }) {
-    element.toggleAttribute("data-sheet-accent", Boolean(accent));
-    if (accent) element.style.setProperty("--sheet-accent", accent);
-    else element.style.removeProperty("--sheet-accent");
+  function paintAppearance({ accent }) {
+    for (const element of [editor, appearanceButton]) {
+      element.toggleAttribute("data-sheet-accent", Boolean(accent));
+      if (accent) element.style.setProperty("--sheet-accent", accent);
+      else element.style.removeProperty("--sheet-accent");
+    }
   }
 
-  function previewAppearance() {
+  function applyAppearance() {
     appearanceCustom.hidden = appearancePreset.value !== "custom";
-    paintAppearance(appearancePreview, sheetRules.sheetAppearance(appearancePreset.value, appearanceColor.value));
-  }
-
-  function closeAppearance(restoreFocus = false) {
-    appearanceForm.hidden = true;
-    appearanceButton.setAttribute("aria-expanded", "false");
-    if (restoreFocus) appearanceButton.focus();
-  }
-
-  appearanceButton.addEventListener("click", () => {
-    if (!appearanceForm.hidden) return closeAppearance(true);
-    const appearance = currentAppearance();
-    appearancePreset.value = appearance.preset;
-    appearanceColor.value = appearance.accent || "#88612c";
-    previewAppearance();
-    appearanceForm.hidden = false;
-    appearanceButton.setAttribute("aria-expanded", "true");
-    appearancePreset.focus();
-  });
-  appearanceForm.addEventListener("input", previewAppearance);
-  byId("my-appearance-reset").addEventListener("click", () => {
-    appearancePreset.value = "tavern";
-    appearanceColor.value = "#88612c";
-    previewAppearance();
-  });
-  byId("my-appearance-cancel").addEventListener("click", () => closeAppearance(true));
-  appearanceForm.addEventListener("submit", (event) => {
-    event.preventDefault();
     const { preset, accent } = sheetRules.sheetAppearance(appearancePreset.value, appearanceColor.value);
     if (preset === "tavern") delete sheet.appearancePreset;
     else sheet.appearancePreset = preset;
     if (preset === "custom") sheet.appearanceAccent = accent;
     else delete sheet.appearanceAccent;
-    paintAppearance(appearanceSheet, { accent });
+    paintAppearance({ accent });
     autosave();
-    closeAppearance(true);
+  }
+
+  function closeAppearance(restoreFocus = false) {
+    appearancePanel.hidden = true;
+    appearanceButton.setAttribute("aria-expanded", "false");
+    if (restoreFocus) appearanceButton.focus();
+  }
+
+  appearanceButton.addEventListener("click", () => {
+    if (!appearancePanel.hidden) return closeAppearance(true);
+    const appearance = currentAppearance();
+    appearancePreset.value = appearance.preset;
+    appearanceColor.value = appearance.accent || "#88612c";
+    appearanceCustom.hidden = appearance.preset !== "custom";
+    appearancePanel.hidden = false;
+    appearanceButton.setAttribute("aria-expanded", "true");
+    appearancePreset.focus();
   });
+  appearancePreset.addEventListener("change", applyAppearance);
+  appearanceColor.addEventListener("change", applyAppearance);
+  byId("my-appearance-reset").addEventListener("click", () => {
+    appearancePreset.value = "tavern";
+    appearanceColor.value = "#88612c";
+    applyAppearance();
+  });
+  byId("my-appearance-close").addEventListener("click", () => closeAppearance(true));
 
   function showProfile(name, saved = Object.hasOwn(profiles, name) ? profiles[name] : null) {
     const legacyNotes = Object.entries(saved?.featureNotes || {}).flatMap(([key, text]) => {
@@ -4294,7 +4290,7 @@
     renderExtraChoices();
     sheet = { ...saved?.sheet };
     closeAppearance();
-    paintAppearance(appearanceSheet, currentAppearance());
+    paintAppearance(currentAppearance());
     restWater.checked = restWild.checked = false;
     closePortraitCrop();
     portrait = saved?.portrait || "";
